@@ -1,0 +1,102 @@
+package com.acegears.drifter.core.database
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Mirror of one MediaStore audio row. Rewritten freely by library scans, so nothing the user
+ * created is stored here; favourites, play counts, hidden flags and playlists have their own
+ * tables keyed by track id and survive a rescan.
+ */
+@Entity(
+    tableName = "tracks",
+    indices = [
+        Index("album_id"),
+        Index("artist"),
+        Index("genre"),
+        Index("folder_path"),
+        Index("date_added"),
+        Index("sort_title"),
+    ],
+)
+data class TrackEntity(
+    @PrimaryKey val id: Long,
+    val uri: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    @ColumnInfo(name = "album_artist") val albumArtist: String,
+    val genre: String,
+    val composer: String,
+    @ColumnInfo(name = "album_id") val albumId: Long,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    @ColumnInfo(name = "track_number") val trackNumber: Int,
+    @ColumnInfo(name = "disc_number") val discNumber: Int,
+    val year: Int,
+    @ColumnInfo(name = "size_bytes") val sizeBytes: Long,
+    @ColumnInfo(name = "mime_type") val mimeType: String,
+    @ColumnInfo(name = "folder_path") val folderPath: String,
+    @ColumnInfo(name = "file_name") val fileName: String,
+    @ColumnInfo(name = "date_added") val dateAddedSec: Long,
+    @ColumnInfo(name = "date_modified") val dateModifiedSec: Long,
+    val bitrate: Int,
+    @ColumnInfo(name = "sort_title") val sortTitle: String,
+)
+
+@Entity(tableName = "favorites")
+data class FavoriteEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "added_at") val addedAtMs: Long,
+)
+
+@Entity(tableName = "hidden_tracks")
+data class HiddenTrackEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+)
+
+@Entity(tableName = "play_stats")
+data class PlayStatEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "play_count") val playCount: Int,
+    @ColumnInfo(name = "last_played_at") val lastPlayedAtMs: Long,
+)
+
+@Entity(tableName = "playlists")
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(name = "created_at") val createdAtMs: Long,
+    @ColumnInfo(name = "updated_at") val updatedAtMs: Long,
+)
+
+@Entity(tableName = "playlist_tracks", indices = [Index("playlist_id"), Index("track_id")])
+data class PlaylistTrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "playlist_id") val playlistId: Long,
+    @ColumnInfo(name = "track_id") val trackId: Long,
+    val position: Int,
+)
+
+@Entity(tableName = "search_history")
+data class SearchHistoryEntity(
+    @PrimaryKey val term: String,
+    @ColumnInfo(name = "used_at") val usedAtMs: Long,
+)
+
+// Query result shapes
+
+data class StampRow(
+    val id: Long,
+    @ColumnInfo(name = "date_modified") val dateModifiedSec: Long,
+    @ColumnInfo(name = "size_bytes") val sizeBytes: Long,
+)
+
+data class AlbumRow(val id: Long, val title: String, val artist: String, val trackCount: Int, val year: Int)
+
+data class ArtistRow(val name: String, val albumCount: Int, val trackCount: Int)
+
+data class NameCountRow(val name: String, val trackCount: Int)
+
+data class PlaylistRow(val id: Long, val name: String, val createdAt: Long, val updatedAt: Long, val trackCount: Int)

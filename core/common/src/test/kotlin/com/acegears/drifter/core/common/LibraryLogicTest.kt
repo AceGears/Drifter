@@ -14,11 +14,12 @@ internal fun track(
     modified: Long = 100,
     size: Long = 1_000,
     fileName: String = "file$id.mp3",
+    folder: String = "/storage/emulated/0/Music",
 ) = Track(
     id = id, uri = "content://media/external/audio/media/$id", title = title, artist = artist,
     album = "Album", albumArtist = "", genre = "", composer = "", albumId = 1, durationMs = durationMs,
     trackNumber = 0, discNumber = 0, year = 0, sizeBytes = size, mimeType = "audio/mpeg",
-    folderPath = "/storage/emulated/0/Music", fileName = fileName, dateAddedSec = 1,
+    folderPath = folder, fileName = fileName, dateAddedSec = 1,
     dateModifiedSec = modified, bitrate = 0, artworkUri = "",
 )
 
