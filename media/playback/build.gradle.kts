@@ -25,8 +25,9 @@ dependencies {
     implementation(project(":media:library"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.media3.exoplayer)
-    implementation(libs.media3.session)
-    implementation(libs.media3.common)
+    // api: the service's supertypes must be visible to the module that builds the Hilt graph.
+    api(libs.media3.session)
+    api(libs.media3.common)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.coroutines.android)

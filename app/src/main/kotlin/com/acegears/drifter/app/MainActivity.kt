@@ -1,0 +1,113 @@
+package com.acegears.drifter.app
+
+import android.app.Application
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.datastore.UserPreferences
+import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.core.designsystem.DrifterTheme
+import com.acegears.drifter.core.designsystem.LocalHapticsEnabled
+import com.acegears.drifter.core.designsystem.ThemeCatalog
+import com.acegears.drifter.core.designsystem.ThemeId
+import com.acegears.drifter.core.model.AppMode
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.HiltAndroidApp
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+@HiltAndroidApp
+class DrifterApplication : Application()
+
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val preferences: UserPreferencesRepository,
+) : ViewModel() {
+
+    /** Null until the saved settings have been read, so nothing is drawn with wrong defaults. */
+    val preferencesState: StateFlow<UserPreferences?> = run {
+        val nullable: Flow<UserPreferences?> = preferences.preferences
+        nullable.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }
+
+    fun setLastMode(mode: AppMode) {
+        viewModelScope.launch { preferences.setLastMode(mode) }
+    }
+}
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        // The system-wide "remove animations" accessibility setting sets this scale to zero.
+        val systemAnimationsOff =
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+        setContent {
+            val appViewModel: AppViewModel = viewModel()
+            val prefs by appViewModel.preferencesState.collectAsStateWithLifecycle()
+            val loaded = prefs
+            val systemDark = isSystemInDarkTheme()
+            val spec = remember(loaded?.themeKey, loaded?.lightThemeInLightMode, systemDark) {
+                when {
+                    loaded == null -> ThemeCatalog.spec(ThemeId.SIGNATURE)
+                    loaded.lightThemeInLightMode && !systemDark -> ThemeCatalog.spec(ThemeId.PURE_LIGHT)
+                    else -> ThemeCatalog.spec(ThemeId.fromKey(loaded.themeKey))
+                }
+            }
+
+            // Status and navigation bar icons must contrast with the theme behind them.
+            DisposableEffect(spec.isDark) {
+                val style = if (spec.isDark) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
+            }
+
+            DrifterTheme(
+                spec = spec,
+                animationsEnabled = (loaded?.animationsEnabled ?: true) && !systemAnimationsOff,
+                reducedMotion = loaded?.reducedMotion ?: false,
+            ) {
+                CompositionLocalProvider(LocalHapticsEnabled provides (loaded?.hapticsEnabled ?: true)) {
+                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+                        if (loaded != null) {
+                            DrifterRoot(
+                                preferences = loaded,
+                                versionName = BuildConfig.VERSION_NAME,
+                                onModeShown = appViewModel::setLastMode,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

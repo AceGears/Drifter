@@ -1,9 +1,12 @@
+@file:OptIn(UnstableApi::class)
+
 package com.acegears.drifter.media.playback
 
 import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import com.acegears.drifter.core.model.Track
 
 internal const val EXTRA_DURATION_MS = "com.acegears.drifter.DURATION_MS"

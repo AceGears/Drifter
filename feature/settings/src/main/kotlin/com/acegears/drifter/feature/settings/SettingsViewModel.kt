@@ -1,0 +1,71 @@
+package com.acegears.drifter.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.acegears.drifter.core.datastore.UserPreferences
+import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.model.Folder
+import com.acegears.drifter.core.model.Track
+import com.acegears.drifter.media.library.MusicRepository
+import com.acegears.drifter.media.library.ScanState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Reads and writes every setting. Each change is persisted immediately. */
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val preferences: UserPreferencesRepository,
+    private val repository: MusicRepository,
+) : ViewModel() {
+
+    /** Null until the saved settings have been read. */
+    val preferencesState: StateFlow<UserPreferences?> = run {
+        val nullable: Flow<UserPreferences?> = preferences.preferences
+        nullable.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }
+
+    val scanState: StateFlow<ScanState> = repository.scanState
+
+    val folders: StateFlow<List<Folder>> =
+        repository.folders().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val hiddenTracks: StateFlow<List<Track>> =
+        repository.hiddenTracks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val trackCount: StateFlow<Int> =
+        repository.trackCount().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun hasLibraryAccess(): Boolean = repository.hasPermission()
+
+    // Appearance
+    fun setTheme(themeKey: String) = save { preferences.setTheme(themeKey) }
+    fun setLightThemeInLightMode(on: Boolean) = save { preferences.setLightThemeInLightMode(on) }
+    fun setShowNavLabels(on: Boolean) = save { preferences.setShowNavLabels(on) }
+    fun setAnimationsEnabled(on: Boolean) = save { preferences.setAnimationsEnabled(on) }
+    fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
+    fun setHapticsEnabled(on: Boolean) = save { preferences.setHapticsEnabled(on) }
+
+    // General
+    fun setOpenLastMode(on: Boolean) = save { preferences.setOpenLastMode(on) }
+    fun setDefaultMode(mode: AppMode) = save { preferences.setDefaultMode(mode) }
+
+    // Music library. Changing the minimum length or the excluded folders triggers a rescan
+    // from the repository, which watches those two settings.
+    fun setMinTrackDurationSec(seconds: Int) = save { preferences.setMinTrackDurationSec(seconds) }
+    fun excludeFolder(path: String) = save { preferences.addExcludedFolder(path) }
+    fun includeFolder(path: String) = save { preferences.removeExcludedFolder(path) }
+    fun unhide(trackId: Long) = save { repository.setHidden(trackId, false) }
+    fun rescan() = save { repository.rescan() }
+    fun clearSearchHistory() = save { repository.clearSearchHistory() }
+    fun clearPlayHistory() = save { repository.clearPlayHistory() }
+
+    private fun save(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+}
