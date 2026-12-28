@@ -1,0 +1,28 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "Drifter"
+
+include(":app")
+include(":core:model")
+include(":core:common")
+include(":core:designsystem")
+include(":core:database")
+include(":core:datastore")
+include(":media:library")
+include(":media:playback")
+include(":feature:musicplayer")
+include(":feature:settings")
