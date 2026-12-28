@@ -1,0 +1,349 @@
+package com.acegears.drifter.media.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
+import com.acegears.drifter.core.common.QueueSnapshot
+import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.core.model.RepeatMode
+import com.acegears.drifter.media.library.MusicRepository
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Owns the one ExoPlayer and its media session. Everything else (the UI, widgets, the
+ * notification, Bluetooth and headset buttons, Android Auto) controls playback through the
+ * session, so there is a single source of truth for what is playing.
+ */
+@AndroidEntryPoint
+class PlaybackService : MediaLibraryService() {
+
+    @Inject lateinit var repository: MusicRepository
+    @Inject lateinit var preferences: UserPreferencesRepository
+    @Inject lateinit var queueStore: QueueStore
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var player: ExoPlayer
+    private var session: MediaLibrarySession? = null
+
+    /** False until the saved queue has been put back; nothing is saved before that. */
+    private var restored = false
+    private var startedTrackId = -1L
+    private var consecutiveErrors = 0
+    private var periodicSave: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+        player.addListener(playerListener)
+
+        val builder = MediaLibrarySession.Builder(this, player, sessionCallback)
+        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+            builder.setSessionActivity(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    launch,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+        }
+        session = builder.build()
+
+        val notifications = DefaultMediaNotificationProvider.Builder(this).build()
+        notifications.setSmallIcon(R.drawable.ic_stat_drifter)
+        setMediaNotificationProvider(notifications)
+
+        scope.launch { restoreState() }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep playing when the app is swiped away mid-song; stop if nothing is playing.
+        if (!player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) {
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        saveQueue()
+        periodicSave?.cancel()
+        session?.release()
+        session = null
+        player.removeListener(playerListener)
+        player.release()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    // State restore and save
+
+    private suspend fun restoreState() {
+        val prefs = preferences.preferences.first()
+        player.shuffleModeEnabled = prefs.shuffle
+        player.repeatMode = prefs.repeatMode.toPlayer()
+        player.setPlaybackSpeed(prefs.playbackSpeed)
+        val saved = queueStore.restore()
+        // A controller may have started something while the queue was loading; that wins.
+        if (saved != null && player.mediaItemCount == 0) {
+            // Deliberately not prepared: restoring must not start playback or post a notification.
+            player.setMediaItems(saved.tracks.map { it.toMediaItem() }, saved.index, saved.positionMs)
+        }
+        restored = true
+    }
+
+    private fun saveQueue() {
+        if (!restored) return
+        val count = player.mediaItemCount
+        if (count == 0) {
+            queueStore.save(null)
+            return
+        }
+        val ids = ArrayList<Long>(count)
+        for (index in 0 until count) ids += player.getMediaItemAt(index).trackId
+        queueStore.save(
+            QueueSnapshot(
+                ids = ids,
+                index = player.currentMediaItemIndex.coerceIn(0, count - 1),
+                positionMs = player.currentPosition.coerceAtLeast(0),
+            ),
+        )
+    }
+
+    private fun markStartedIfNeeded() {
+        val id = player.currentMediaItem?.trackId ?: return
+        if (id < 0 || id == startedTrackId) return
+        startedTrackId = id
+        scope.launch { repository.recordPlayStarted(id) }
+    }
+
+    private val playerListener = object : Player.Listener {
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val finished = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            if (finished && startedTrackId >= 0) {
+                val completedId = startedTrackId
+                scope.launch { repository.recordPlayCompleted(completedId) }
+            }
+            startedTrackId = -1
+            if (player.isPlaying) markStartedIfNeeded()
+            saveQueue()
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            periodicSave?.cancel()
+            if (isPlaying) {
+                markStartedIfNeeded()
+                periodicSave = scope.launch {
+                    while (isActive) {
+                        delay(SAVE_INTERVAL_MS)
+                        saveQueue()
+                    }
+                }
+            } else {
+                saveQueue()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            when (playbackState) {
+                Player.STATE_READY -> consecutiveErrors = 0
+                Player.STATE_ENDED -> {
+                    if (startedTrackId >= 0) {
+                        val completedId = startedTrackId
+                        startedTrackId = -1
+                        scope.launch { repository.recordPlayCompleted(completedId) }
+                    }
+                    saveQueue()
+                }
+                else -> Unit
+            }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveQueue()
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            if (restored) scope.launch { preferences.setShuffle(shuffleModeEnabled) }
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            if (restored) scope.launch { preferences.setRepeatMode(repeatMode.toModel()) }
+        }
+
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            if (restored) scope.launch { preferences.setPlaybackSpeed(playbackParameters.speed) }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            // Usually a file that was deleted or cannot be decoded. Move on rather than stall,
+            // but give up after a few failures in a row so a broken queue cannot spin forever.
+            consecutiveErrors++
+            if (consecutiveErrors <= MAX_CONSECUTIVE_ERRORS && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+                player.prepare()
+            }
+        }
+    }
+
+    // Session
+
+    private val sessionCallback = object : MediaLibrarySession.Callback {
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult {
+            val allowed = controller.packageName == packageName ||
+                controller.isTrusted ||
+                session.isMediaNotificationController(controller) ||
+                session.isAutoCompanionController(controller) ||
+                session.isAutomotiveController(controller)
+            return if (allowed) super.onConnect(session, controller) else MediaSession.ConnectionResult.reject()
+        }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> = scope.future { resolve(mediaItems).toMutableList() }
+
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            val saved = queueStore.restore() ?: throw UnsupportedOperationException("No saved queue")
+            MediaSession.MediaItemsWithStartPosition(
+                saved.tracks.map { it.toMediaItem() },
+                saved.index,
+                saved.positionMs,
+            )
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(rootItem(), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            if (parentId != ROOT_ID) {
+                LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            } else {
+                val all = repository.tracks().first()
+                val size = pageSize.coerceAtLeast(1)
+                val from = (page.coerceAtLeast(0).toLong() * size).coerceAtMost(all.size.toLong()).toInt()
+                val to = (from + size).coerceAtMost(all.size)
+                LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to).map { it.toMediaItem() }), params)
+            }
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
+            val track = mediaId.toLongOrNull()?.let { repository.tracksByIds(listOf(it)).firstOrNull() }
+            when {
+                mediaId == ROOT_ID -> LibraryResult.ofItem(rootItem(), null)
+                track != null -> LibraryResult.ofItem(track.toMediaItem(), null)
+                else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            }
+        }
+    }
+
+    /** Gives controller-supplied items their playable URI back. Unknown ids are dropped. */
+    private suspend fun resolve(items: List<MediaItem>): List<MediaItem> {
+        val lookups = items
+            .filter { it.localConfiguration == null && it.requestMetadata.mediaUri == null }
+            .mapNotNull { it.mediaId.toLongOrNull() }
+        val byId = if (lookups.isEmpty()) emptyMap() else repository.tracksByIds(lookups).associateBy { it.id }
+        return items.mapNotNull { item ->
+            val requested = item.requestMetadata.mediaUri
+            when {
+                item.localConfiguration != null -> item
+                requested != null -> item.buildUpon().setUri(requested).build()
+                else -> byId[item.mediaId.toLongOrNull()]?.toMediaItem()
+            }
+        }
+    }
+
+    private fun rootItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(ROOT_ID)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle("Drifter")
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                .build(),
+        )
+        .build()
+
+    private companion object {
+        const val ROOT_ID = "drifter_root"
+        const val SAVE_INTERVAL_MS = 10_000L
+        const val MAX_CONSECUTIVE_ERRORS = 5
+    }
+}
+
+internal fun RepeatMode.toPlayer(): Int = when (this) {
+    RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+    RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+    RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+}
+
+internal fun Int.toModel(): RepeatMode = when (this) {
+    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+    else -> RepeatMode.OFF
+}
