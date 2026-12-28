@@ -1,0 +1,247 @@
+# Drifter — project guide
+
+Read this first. It is kept current at the end of every phase. The owner's full
+specification is `documentation/product-spec.md`; where this file and the spec disagree,
+the spec wins and this file is wrong.
+
+## 1. Project objectives
+
+Drifter is an original, offline, ad-free Android multimedia app with four modes — Music
+Player, Music Editor, Video Player, Video Editor — on one shared media engine, with
+home-screen widgets, twelve themes and audio-reactive visualizers. It must be usable every
+day, not a demonstration.
+
+## 2. Product requirements (the rules that never bend)
+
+- No placeholder buttons, simulated processing, demo libraries or settings that do nothing.
+- A feature is "verified" only with a test result. See §25 for the status vocabulary.
+- Local-first: no account, no ads, no analytics, no network permission.
+- Original media is never modified unless the user explicitly authorises an overwrite.
+- Priority order when things conflict: reliability and data integrity → playback quality →
+  editing accuracy → export reliability → widgets → responsiveness → security/privacy →
+  battery/thermal → visual consistency → customisation and effects.
+
+## 3. Application architecture
+
+Clean Architecture, MVVM, unidirectional data flow.
+
+```
+UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnection
+                                                      ↓                 ↓
+                                             Room + DataStore     MediaController
+                                                      ↑                 ↓
+                                              MediaStore scan     PlaybackService (ExoPlayer)
+```
+
+- Pure logic (diffing, sorting, parsing) lives in JVM-only modules and is unit-tested.
+- The UI never touches ExoPlayer; it talks to `PlayerConnection`, which wraps a
+  `MediaController` connected to the one `PlaybackService`.
+- MediaStore is the source of truth for files. Room mirrors it for fast grouped queries.
+  User state (favourites, play counts, hidden flags, playlists) is in separate tables keyed
+  by track id, so a rescan never destroys it.
+
+## 4. Project structure
+
+| Module | Kind | Contents |
+|---|---|---|
+| `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
+| `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `QueueSnapshot` + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
+| `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
+| `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection` |
+| `:feature:musicplayer` | Android lib | Library, search, collection, mini player, Now Playing, queue |
+| `:feature:settings` | Android lib | Settings screen |
+
+Modules for the editors, video, widgets, recording, export and visualizers are added in the
+phase that fills them. There are no empty modules.
+
+## 5. Technology stack
+
+Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
+Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session) ·
+Room 2.8.0 · DataStore 1.1.7 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
+coroutines 1.10.2 · JUnit 4.13.2.
+
+## 6. Dependency management
+
+- Every version is in `gradle/libs.versions.toml`. Nothing is versioned in a module.
+- This toolchain is deliberately one generation behind (the current AGP is 9.x). It was
+  chosen because the first version of the project was written where it could not be
+  compiled, and every version here is known to exist and to work with the others.
+  **Upgrade to the current stable toolchain is the first task after the first green build.**
+- Before adding a dependency: check it is maintained, check its licence, add it to
+  `documentation/third-party-licenses.md`.
+
+## 7. Coding standards
+
+- Kotlin official style. No file over ~400 lines; split by responsibility.
+- Structured concurrency only: `viewModelScope`, or a `SupervisorJob` scope owned by a
+  `@Singleton`. No `GlobalScope`.
+- Errors are handled where they can be explained to the user; nothing is swallowed
+  silently. Cancellation is never caught.
+- Comments explain why, or a constraint the code cannot show. No comments that restate code.
+- Pure modules must also compile with Kotlin 2.0.21 (see §22).
+
+## 8. UI/UX design principles
+
+- All colours, shapes, spacing and motion come from `:core:designsystem`. Screens use
+  `MaterialTheme`, `Spacing`, `LocalMotion`, `DrifterIcons`; no ad-hoc values.
+- Every icon button has a 48 dp target and a spoken description (`DrifterIconButton`).
+- Artwork is fitted, never cropped or stretched (`Artwork`, `ContentScale.Fit`).
+- Empty, loading, denied and failed states are designed states (`MessagePanel`).
+- A destructive action asks first and says exactly what is and is not removed.
+
+## 9. Navigation architecture
+
+- `DrifterRoot` holds a `HorizontalPager` with exactly four pages and a four-item
+  `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
+- Each mode owns a `BackStack` (saveable list of route strings): independent history,
+  restored after process death; screen scroll state is kept per route.
+- Now Playing and Settings are overlays above the pager. While one is open, swiping between
+  modes is disabled and the system back gesture closes the overlay.
+- Navigation-Compose is not used: nested `NavHost`s inside a pager compete for the back
+  gesture.
+- Future editors must disable pager swiping while a timeline or waveform is being touched
+  (`userScrollEnabled` on the pager is the single switch).
+
+## 10. Audio playback architecture
+
+- `PlaybackService` (`MediaLibraryService`) owns one ExoPlayer: audio focus handled,
+  pause on headphones unplugged, partial wake lock while playing.
+- Controllers that are not this app, not the system notification/Auto, and not trusted by
+  the system are rejected in `onConnect`.
+- Queue, index and position are saved through `QueueStore` (conflated writes to DataStore)
+  on track change, pause, queue edits and every 10 s while playing. On start the queue is
+  restored **unprepared**: nothing plays and no notification appears until the user acts.
+- A track that fails to play is skipped; after five failures in a row playback stops.
+- `PlayerConnection` publishes `PlaybackUiState` and, separately, the position (polled at
+  2 Hz only while playing).
+
+## 11. Video playback architecture
+
+Not started (phase 7). Planned: the same service pattern with a video-capable player and a
+`SurfaceView` host; subtitle rendering through Media3; decoder choice by capability.
+
+## 12. Audio editing architecture
+
+Not started (phase 9). Planned: non-destructive edit decision list over source files,
+waveform peaks cached per file, native DSP where it measurably helps.
+
+## 13. Video editing architecture
+
+Not started (phase 10). Planned: Media3 Transformer / `CompositionPlayer` for preview and
+export, proxy files for heavy sources.
+
+## 14. Recording architecture
+
+Not started (phases 9 and 11): `AudioRecord`, CameraX, `MediaProjection`.
+
+## 15. Rendering architecture
+
+Not started. Compose draws all current UI; no custom GPU rendering yet.
+
+## 16. Export pipeline
+
+Not started (phase 8). The only "export" today is writing a playlist as M3U8 to a document
+the user picks.
+
+## 17. Widget architecture
+
+Not started (phase 6). Planned: Glance or RemoteViews widgets driven by the media session,
+event-driven updates, per-instance settings in DataStore.
+
+## 18. Storage management
+
+- Read access only, through MediaStore (`READ_MEDIA_AUDIO`, or `READ_EXTERNAL_STORAGE` up
+  to Android 12). No broad storage permission.
+- Files are never copied; a `Track` carries the content URI of the original.
+- Playlist import/export uses the Storage Access Framework, so no extra permission.
+- System backup and device transfer are switched off: rows are keyed by this device's
+  MediaStore ids. A portable backup is a later feature.
+
+## 19. Performance requirements
+
+Targets are in spec §16. **None has been measured.** Design choices made for them so far:
+incremental scan (only changed rows are written), position updates isolated to the
+components that show them, list keys and content types on every lazy list, queue writes
+conflated.
+
+## 20. Security requirements
+
+No network permission. One exported component (the media service) with a controller
+allow-list. Immutable `PendingIntent`. SQL parameters always bound; `LIKE` input escaped.
+Imported playlist files are size-capped (4 MB) and parsed leniently. Release build is
+minified.
+
+## 21. Accessibility requirements
+
+Spoken descriptions on all controls; state is never shown by colour alone (shuffle and
+repeat announce their state, repeat-one changes glyph, the playing queue row is labelled);
+gestures always have a button or accessibility-action alternative; text contrast of every
+theme is checked by `tools/check-contrast.py` (AA or better); system "remove animations"
+is honoured, plus in-app reduced-motion and animations-off settings.
+
+## 22. Testing procedures
+
+- `./gradlew :core:common:test` — unit tests for all pure logic.
+- `tools/verify-pure.sh` — the same tests on a machine with no access to Maven, using the
+  Kotlin compiler and JUnit bundled in a Gradle distribution.
+- `tools/static-check.py` — XML well-formedness, version-catalog references, module graph,
+  project imports. Not a compiler.
+- `tools/check-contrast.py` — theme contrast. `tools/render-icons.py` — icon contact sheet.
+- New pure logic is written test-first. Android behaviour needs instrumentation tests,
+  which do not exist yet.
+
+## 23. Build instructions
+
+See `documentation/build-and-release.md`. Short form: open in Android Studio, or
+`./gradlew :app:assembleDebug`. `.github/workflows/build.yml` builds the debug APK on every
+push and uploads it as an artifact.
+
+## 24. Release procedures
+
+See `documentation/build-and-release.md`. No signing configuration is committed.
+
+## 25. Feature implementation status
+
+The full table is `documentation/feature-completion.md`. Vocabulary:
+
+- **verified** — exercised by a test whose result is recorded.
+- **implemented, uncompiled** — written and reviewed but never compiled or run.
+- **partial** — some of the feature exists; the missing part is named.
+- **device-dependent** — can only be confirmed on hardware.
+- **pending** — not started. **blocked** — cannot proceed, with the reason.
+
+As of 2026-12-28: pure logic is verified (32 tests). Every Android module is
+implemented, uncompiled. Phases 5–15 are pending.
+
+## 26. Known limitations
+
+See `documentation/known-limitations.md`.
+
+## 27. Technical decisions
+
+| Decision | Reason |
+|---|---|
+| Conservative toolchain (AGP 8.13.2 / Kotlin 2.2.20) | First build had to succeed without a compile loop |
+| Package `com.acegears.drifter` | From the owner's GitHub organisation; change before first release if wanted |
+| minSdk 26 | Adaptive icons, notification channels, stable MediaStore columns |
+| Own `BackStack` instead of Navigation-Compose | Four independent histories inside a pager; back-gesture ownership |
+| Queue restored unprepared | No surprise playback or notification at launch |
+| User state in separate tables, no foreign keys to `tracks` | A rescan or a temporarily missing file must not delete favourites or playlists |
+| Two-statement play-count update instead of SQL UPSERT | Android 8–10 ship SQLite older than 3.24 |
+| No system backup | MediaStore ids are per device |
+| System font | A bundled typeface is a phase 12 decision |
+
+## 28. Remaining development tasks
+
+1. Get a real build: push to a repository with Actions enabled (or open in Android Studio),
+   fix whatever the first compile reports, record the result here.
+2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
+3. Upgrade the toolchain to current stable.
+4. Phase 5: carousel home, full Now Playing, lyrics UI (parser exists), equalizer.
+5. Phase 6: widgets, Android Auto browse tree.
+6. Phases 7–15 as in the spec.

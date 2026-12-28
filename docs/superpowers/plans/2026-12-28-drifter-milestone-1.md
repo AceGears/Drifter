@@ -6,7 +6,7 @@
 
 **Architecture:** Clean Architecture + MVVM + unidirectional flow. Pure logic in JVM modules; Room mirrors MediaStore; one Media3 `MediaLibraryService`; Compose UI talks to it through a `MediaController` wrapper.
 
-**Tech Stack:** Kotlin 2.2.20, AGP 8.13.2, Gradle 8.14.3, Compose BOM 2025.10.00 (Material 3), Media3 1.8.0, Room 2.8.2, DataStore 1.1.7, Hilt 2.57.2 (KSP 2.2.20-2.0.4), Coil 3.3.0, coroutines 1.10.2, JUnit 4.13.2.
+**Tech Stack:** Kotlin 2.2.20, AGP 8.13.2, Gradle 8.14.3, Compose BOM 2025.08.00 (Material 3), Media3 1.8.0, Room 2.8.0, DataStore 1.1.7, Hilt 2.57.2 (KSP 2.2.20-2.0.4), Coil 3.3.0, coroutines 1.10.2, JUnit 4.13.2.
 
 **Spec:** `documentation/product-spec.md`; design: `docs/superpowers/specs/2026-12-28-drifter-design.md`.
 

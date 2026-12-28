@@ -75,7 +75,11 @@ internal fun TrackList(
             }
             itemsIndexed(
                 items = tracks,
-                key = if (uniqueTracks) { _, track -> track.id } else null,
+                key = if (uniqueTracks) {
+                    { _: Int, track: Track -> track.id }
+                } else {
+                    null
+                },
                 contentType = { _, _ -> "track" },
             ) { index, track ->
                 TrackRow(

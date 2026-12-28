@@ -40,7 +40,7 @@ nothing may be reported as done unless it was verified.
    Kotlin). High risk of a first build that fails for toolchain reasons.
 2. **Conservative, mutually-proven toolchain (chosen).** AGP 8.13.2, Gradle
    8.14.3, Kotlin 2.2.20, KSP 2.2.20-2.0.4, Hilt 2.57.2, compileSdk/targetSdk 36,
-   Compose BOM 2025.10.00, Media3 1.8.0, Room 2.8.2. Every version is one that is
+   Compose BOM 2025.08.00, Media3 1.8.0, Room 2.8.0. Every version is one that is
    known to exist and to work with the others. Upgrade to the current toolchain
    is a planned task immediately after the first green build.
 3. **Single-module app.** Fewest build files, but contradicts the spec's modular
