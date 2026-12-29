@@ -79,6 +79,19 @@ sound is not, the video plays silently and the player says why.
 | MicroDVD `.sub` (frame-numbered text) | Yes | Uses the video's frame rate, or a `{1}{1}fps` first line |
 | VobSub `.sub`/`.idx`, `.sup` | No | Picture formats |
 
+## Export (what Drifter can write)
+
+| Output | Container | Codecs | Expected | Notes |
+|---|---|---|---|---|
+| Video | MP4 | H.264 video, AAC sound | Works on every device with an H.264 encoder (all Android phones) | Size and bitrate limits are the encoder's |
+| Video | MP4 | H.265 video, AAC sound | Offered only when the phone has an H.265 encoder | |
+| Sound only | M4A (MP4 container) | AAC, 96–320 kbit/s | Works on every device | From a video's sound track |
+| MP3, FLAC, WAV, OGG, Opus | — | — | Not available | Planned with the Music Editor |
+| MKV, WebM, AV1, VP9 | — | — | Not available | |
+
+Sources an export can read are the same as playback: if the player cannot decode a file's
+picture or sound, the exporter cannot either, and says so.
+
 ## How unsupported files behave
 
 They may still appear in the library if Android's media scanner lists them. Playing one

@@ -243,6 +243,9 @@ class ExportPlanTest {
         assertEquals(47_589_120, ExportPlan.estimateBytes(silent))
         val audioOnly = video.copy(output = ExportOutput.AUDIO_ONLY)
         assertEquals(1_468_800, ExportPlan.estimateBytes(audioOnly))
+        // A source of unknown picture size is budgeted as 1080p, not as a postage stamp.
+        val unknown = video.copy(clips = video.clips.map { it.copy(width = 0, height = 0) })
+        assertEquals(6_220_800, ExportPlan.videoBitrate(unknown))
     }
 }
 

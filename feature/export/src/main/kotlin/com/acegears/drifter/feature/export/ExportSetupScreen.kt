@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +82,12 @@ fun ExportSetupScreen(onClose: () -> Unit, onExportStarted: () -> Unit, modifier
     val scope = rememberCoroutineScope()
     var saveElsewhere by rememberSaveable { mutableStateOf(false) }
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+
+    // Nothing to set up, for example after Android restarted the app: there is nothing to show.
+    val currentOnClose by rememberUpdatedState(onClose)
+    LaunchedEffect(ui.project, ui.problem, ui.loading) {
+        if (ui.project == null && ui.problem == null && !ui.loading) currentOnClose()
+    }
 
     // Leaving the screen writes any save that was still waiting.
     DisposableEffect(Unit) { onDispose { viewModel.flush() } }

@@ -41,6 +41,8 @@ data class ExportSetupUi(
     val problem: String? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
+    /** A project is being read or prepared. */
+    val loading: Boolean = false,
     val h265Available: Boolean = false,
     val hasDefaultLocation: Boolean = true,
     val defaultFolder: String = "",
@@ -59,41 +61,72 @@ class ExportSetupViewModel @Inject constructor(
 ) : ViewModel() {
 
     private var history: EditHistory<Project>? = null
-    private val h265 = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
-        codec.isEncoder && codec.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) }
-    }
+
+    @Volatile private var h265 = false
 
     private val _ui = MutableStateFlow(blank())
     val ui: StateFlow<ExportSetupUi> = _ui.asStateFlow()
 
-    /** Starts a new project for one video from the library. */
+    init {
+        // Listing the device's encoders can take a moment; keep it off the main thread.
+        viewModelScope.launch(Dispatchers.Default) {
+            h265 = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
+                codec.isEncoder && codec.supportedTypes.any { it.equals("video/hevc", ignoreCase = true) }
+            }
+            _ui.update { it.copy(h265Available = h265) }
+        }
+    }
+
+    /**
+     * Starts a new project for one video from the library. It is saved as a project once
+     * something is changed or it is exported, not merely for having been looked at.
+     */
     fun startFor(video: Video) {
-        val now = System.currentTimeMillis()
-        val clip = Clip(
-            id = store.newId(),
-            sourceUri = video.uri,
-            sourceName = video.fileName,
-            sourceDurationMs = video.durationMs,
-            startMs = 0,
-            endMs = video.durationMs,
-            width = video.width,
-            height = video.height,
-        )
-        val project = Project(
-            id = store.newId(),
-            name = video.title.take(80).ifBlank { "Untitled" },
-            kind = ProjectKind.VIDEO,
-            createdAtMs = now,
-            updatedAtMs = now,
-            clips = listOf(ProjectEditor.sanitize(clip)),
-        )
-        show(project, recovered = false)
-        store.autosave(project)
+        _ui.value = blank().copy(loading = true)
+        history = null
+        viewModelScope.launch {
+            var durationMs = video.durationMs
+            var width = video.width
+            var height = video.height
+            // The media library does not always know a file's length or picture size; the file does.
+            if (durationMs <= 0 || width <= 0 || height <= 0) {
+                val found = withContext(Dispatchers.IO) { describe(Uri.parse(video.uri)) }
+                if (found != null) {
+                    durationMs = found.durationMs
+                    width = found.width
+                    height = found.height
+                }
+            }
+            if (durationMs <= 0) {
+                _ui.value = blank().copy(problem = "Drifter cannot read this video's length, so it cannot be exported.")
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            val clip = Clip(
+                id = store.newId(),
+                sourceUri = video.uri,
+                sourceName = video.fileName,
+                sourceDurationMs = durationMs,
+                startMs = 0,
+                endMs = durationMs,
+                width = width,
+                height = height,
+            )
+            val project = Project(
+                id = store.newId(),
+                name = video.title.take(80).ifBlank { "Untitled" },
+                kind = ProjectKind.VIDEO,
+                createdAtMs = now,
+                updatedAtMs = now,
+                clips = listOf(ProjectEditor.sanitize(clip)),
+            )
+            show(project, recovered = false)
+        }
     }
 
     /** Reopens a saved project. */
     fun openProject(id: String) {
-        _ui.value = blank()
+        _ui.value = blank().copy(loading = true)
         history = null
         viewModelScope.launch {
             val entry = store.load(id)
@@ -173,6 +206,8 @@ class ExportSetupViewModel @Inject constructor(
         val project = history?.current ?: return false
         if (!project.isExportable || _ui.value.sourceMissing) return false
         store.flush()
+        // An exported setup is always kept as a project, changed or not.
+        store.save(project)
         exports.enqueue(project, FileNames.sanitize(_ui.value.fileName), destination)
         return true
     }

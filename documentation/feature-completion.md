@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 7. Phases 1–7 are written; phases 8–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 8. Phases 1–8 are written; phases 9–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -21,12 +21,12 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Video editing | Pending | — | — |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
 | Recording systems | Pending | — | — |
-| Export systems | Pending | — | — |
+| Export systems | Partial (one video at a time: trim, resize, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC/WAV output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (99 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (127 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -55,6 +55,12 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD, format detection, ordering | 7 |
 | Subtitle timing: which cues show at a position, with a delay | 2 |
 | Subtitle text encodings: byte-order marks, UTF-8 detection, chosen encoding | 3 |
+| Project edits: trim, split, add, remove, move, duplicate, rename, timeline lookup | 8 |
+| Undo and redo history | 4 |
+| JSON reader and writer for Drifter's own files | 3 |
+| Project file format: round trip, unknown fields, newer format refused, damaged files, repair of bad clip times | 5 |
+| Export sums: sizes on offer, output dimensions, bitrates, size estimates | 5 |
+| Export file names: unsafe characters, suggestions, never reusing a taken name | 3 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -258,10 +264,41 @@ otherwise.
 All pending: brightness, contrast, saturation, sharpness, hue, gamma, colour temperature,
 noise reduction, upscaling, presets.
 
-## Phases 8–15
+## Phase 8 — projects and exporting
 
-All pending: shared
-editing/project/export infrastructure, the whole Music Editor and voice recorder, the whole
+The groundwork both editors will stand on, with one thing a user can do with it today:
+export a video from the Video tab (its menu → "Trim, convert or extract sound").
+Everything is **implemented, builds** and unverified on a device unless it says otherwise.
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Non-destructive projects: clips point at source files; trim, split, move, duplicate, mute | Implemented, builds. Only single-clip projects can be made from the screens so far | 8 unit tests |
+| Undo and redo | Implemented, builds (in export setup) | 4 unit tests |
+| Automatic saving | Implemented, builds: saved shortly after each change and when leaving | None |
+| Versioned project files | Implemented, builds | 5 unit tests |
+| Project recovery | Implemented, builds: saves are atomic and the previous save is kept; a damaged file falls back to it and says so | Format handling tested; the file swapping is not |
+| Recent projects, continue, rename, duplicate, delete (never touches media) | Implemented, builds | None |
+| Missing source detection and relinking | Implemented, builds: says the file is gone and lets you choose it again | None |
+| Storage used by projects and working files; removing working files | Implemented, builds | None |
+| Project thumbnails, manual save, "save as new project" | Pending (duplicate covers the last in part) | — |
+| Export a video: choose the part, picture size, H.264 or H.265, three quality levels, keep or drop the sound | Implemented, builds (Media3 Transformer) | Sums tested; no export run |
+| Extract the sound of a video as M4A (AAC) at 96–320 kbit/s | Implemented, builds | No export run |
+| Real progress, cancel, queue of several exports | Implemented, builds | None |
+| Exporting in the background with a progress notification and a completion notice | Implemented, builds (foreground service, wake lock) | Device-dependent |
+| Output is always a new file: Movies/Drifter or Music/Drifter, or a place you choose | Implemented, builds. Android 8–9 always ask where to save | None |
+| Estimated output size | Implemented, builds: a rough figure, labelled as such | Unit tests |
+| Copy without re-encoding when nothing needs changing | Transformer does this itself when the format, size and length are unchanged | Device-dependent |
+| Hardware encoding with fallback to the nearest supported settings | Transformer's default encoder selection with fallback | Device-dependent |
+| Export history; run an export again; exports cut short are marked interrupted | Implemented, builds | None |
+| Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None |
+| No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction |
+| Audio-file conversion (MP3, FLAC, WAV, OGG out; bit depth; metadata; artwork) | Pending (phase 9) | — |
+| Frame rate, exact bitrate fields, HDR choice, estimated time, batch setup, 8K presets | Pending | — |
+| Joining several clips, transitions, effects, text | Pending (phases 9–10); the model and exporter accept several clips but no screen builds them | — |
+
+## Phases 9–15
+
+All pending: the whole Music Editor and voice recorder, the whole
 Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
 visualizers, performance measurement, instrumentation and UI tests, release build
 verification.
@@ -304,6 +341,15 @@ Once an APK exists, these are the first things to try, in order:
     button. Tap it to return.
 22. Try the largest and oddest files you have (4K, HEVC, MKV with AC-3 sound, AVI). Note
     which fail and what the message says.
-23. Android Auto, if available: Drifter in the media apps, the six categories, play an
+23. Export: in the Video tab open a video's menu → "Trim, convert or extract sound". Keep
+    10 seconds, 720p, Export. Watch the progress in Exports and projects and in the
+    notification; press Play when it finishes; find the file in Movies/Drifter.
+24. Export again as "Sound only"; play it; find it in Music/Drifter.
+25. Start a long export and cancel it. Start another, swipe Drifter away from recents, and
+    see whether it finishes. Start one, force-stop Drifter, reopen: it should say
+    "Interrupted" and offer "Export again".
+26. In Exports and projects: continue a project, rename, duplicate and delete one. Move the
+    source video in a file manager, continue its project: it should ask for the file.
+27. Android Auto, if available: Drifter in the media apps, the six categories, play an
     album. A sideloaded build appears only after "Unknown sources" is switched on in
     Android Auto's developer settings.

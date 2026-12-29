@@ -46,25 +46,27 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
+| `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 
-Modules for the editors, recording, export and visualizers are added in the
+Modules for the editors, recording and visualizers are added in the
 phase that fills them. There are no empty modules.
 
 ## 5. Technology stack
 
 Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
-Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session) ·
+Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session, transformer, effect) ·
 Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
 coroutines 1.10.2 · JUnit 4.13.2.
 
@@ -103,8 +105,10 @@ coroutines 1.10.2 · JUnit 4.13.2.
   `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
-- Now Playing, Settings, Equalizer, Lyrics and the video player are overlays above the
-  pager, kept as a stack so one can open over another. While any is open, swiping between
+- Now Playing, Settings, Equalizer, Lyrics, Exports, export setup and the video player are
+  overlays above the pager, kept as a stack so one can open over another. They are drawn
+  in the order written in `DrifterRoot`, so an overlay that opens from another must be
+  declared after it. While any is open, swiping between
   modes is disabled and the system back gesture closes the top one. The video player takes
   back itself (it has a screen lock and must save and release on leaving).
 - Messages (the snackbar) are drawn above the overlays, not inside the scaffold.
@@ -167,13 +171,16 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 12. Audio editing architecture
 
-Not started (phase 9). Planned: non-destructive edit decision list over source files,
-waveform peaks cached per file, native DSP where it measurably helps.
+Not started (phase 9). It builds on §16: an audio `Project`, `ProjectEditor`, `EditHistory`
+and `ProjectStore` already exist. Still to design: waveform peaks cached per file, a
+preview player for a project, audio effects, and an audio exporter for formats
+Transformer cannot write.
 
 ## 13. Video editing architecture
 
-Not started (phase 10). Planned: Media3 Transformer / `CompositionPlayer` for preview and
-export, proxy files for heavy sources.
+Not started (phase 10). It builds on §16; `ExportEngine` already turns a multi-clip project
+into a Transformer `Composition`. Still to design: the timeline, preview with
+`CompositionPlayer`, effects and transitions, proxy files for heavy sources.
 
 ## 14. Recording architecture
 
@@ -183,10 +190,37 @@ Not started (phases 9 and 11): `AudioRecord`, CameraX, `MediaProjection`.
 
 Not started. Compose draws all current UI; no custom GPU rendering yet.
 
-## 16. Export pipeline
+## 16. Projects and the export pipeline
 
-Not started (phase 8). The only "export" today is writing a playlist as M3U8 to a document
-the user picks.
+- A `Project` (pure, `:core:common`) is an ordered list of `Clip`s, each a reference to a
+  source URI plus the part used, and the export settings. Every edit is a function in
+  `ProjectEditor` that returns a new project; `EditHistory` gives undo and redo. Editing
+  never opens, copies or writes a source file.
+- `ProjectCodec` writes a project as JSON with a `format` number (`MiniJson`, also pure).
+  Unknown fields are ignored, unknown values fall back, a higher format is refused, and
+  out-of-range clip times are repaired on load. **Bump `FORMAT` and keep reading the old
+  one whenever the meaning of a field changes.**
+- `ProjectStore` keeps one file per project in `filesDir/projects`: written to a temporary
+  file, synced, then swapped in, with the previous good save kept as `.bak` and used when
+  the newest is damaged. `autosave` debounces 800 ms; `flush` before anything depends on
+  the file. Deleting a project deletes those files only.
+- Exporting: `ExportRepository.enqueue` stores the request (the project as JSON, the file
+  name, an optional destination document) as a `QUEUED` row in the `exports` table and
+  starts `ExportService`. The service (foreground; `mediaProcessing` on Android 15+,
+  `dataSync` before; wake lock; not exported) calls `ExportCoordinator.runQueue`, which
+  runs rows oldest first: free-space check → `ExportEngine` (Media3 Transformer, on the
+  main thread, progress polled twice a second) writes to `cacheDir/export-tmp` →
+  `MediaOutput` copies it into a new MediaStore entry (`Movies/Drifter`, `Music/Drifter`,
+  pending until complete) or into the document the user created → the row becomes `DONE`,
+  `FAILED`, `CANCELLED` or `INTERRUPTED`.
+- An export never overwrites: MediaStore picks a free name, and a chosen document is one
+  the system picker created for this export. Nothing draws on the picture.
+- Cancel cancels the engine's coroutine, which calls `Transformer.cancel()`; the partial
+  file is deleted. On app start, rows still `QUEUED`/`RUNNING` from before are marked
+  `INTERRUPTED` (`recoverAfterRestart`) and can be run again from their stored request.
+- The exact Transformer API for 1.8.0 was checked against the library's source at that tag
+  (cloned to a scratch directory) before writing `ExportEngine`. Do the same before using
+  any Media3 API not already in the code: guessing costs a CI round trip.
 
 ## 17. Widget architecture
 
@@ -221,6 +255,11 @@ the user picks.
   broad storage permission.
 - A subtitle file is opened through the system picker; Drifter keeps read access to that
   one document (persistable URI permission) so it can be reopened with the video.
+- Writing: only new files, only from an export. Either a new MediaStore entry in
+  `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
+  the user created with the system picker. No write-storage permission is requested.
+- Private storage: `filesDir/projects` (project files) and `cacheDir/export-tmp` (the
+  export being written; cleared on start and from the Exports screen).
 - Files are never copied; a `Track` carries the content URI of the original.
 - Playlist import/export uses the Storage Access Framework, so no extra permission.
 - System backup and device transfer are switched off: rows are keyed by this device's
@@ -238,7 +277,10 @@ conflated.
 - No network permission.
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
-  widget provider and the widget settings activity.
+  widget provider and the widget settings activity. The export service is not exported.
+- Permissions beyond reading media: foreground service (playback, and data sync / media
+  processing for exports), wake lock, and notifications (asked when the first export
+  starts; an export runs without it).
 - Every `PendingIntent` Drifter creates is immutable. The picture-in-picture button's
   broadcast is limited to this package and received by a receiver that is not exported.
   Widget buttons use Glance's own pending intents, which name this app's components.
@@ -287,8 +329,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–7 are implemented and build in CI; pure logic is verified
-(99 tests). Nothing has run on a device. Phases 8–15 are pending.
+As of 2026-12-29 (UTC): phases 1–8 are implemented and build in CI; pure logic is verified
+(127 tests). Nothing has run on a device. Phases 9–15 are pending.
 
 ## 26. Known limitations
 
@@ -318,6 +360,11 @@ See `documentation/known-limitations.md`.
 | Video list read from MediaStore each time, not mirrored in Room | Far fewer files than music; no sync to get wrong |
 | Subtitles parsed and drawn by Drifter, not Media3's `SubtitleView` | One style for every source, a timing delay, encoding choice, and parsers that are unit-tested |
 | Database version 3 with a hand-written migration | Adds `video_state` without touching existing rows |
+| Projects as JSON files, not Room rows | A project is one document that is saved whole, copied whole and must survive a half-written save; a file with a backup does that simply |
+| Own small JSON reader/writer instead of a library | The project format lives in a pure module tested without Android or a compiler plugin |
+| Export to a working file, then copy to its destination | Transformer writes to a path; MediaStore and picked documents are streams. Costs twice the space for a moment |
+| Export in a foreground service, queue in the database | An export must outlive the screen, and an interrupted one must be visible and repeatable after a restart |
+| Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
 
 ## 28. Remaining development tasks
 
@@ -334,6 +381,9 @@ See `documentation/known-limitations.md`.
    multi-select, background audio for video, screenshots, chapters, frame stepping,
    thumbnail seek preview, audio delay, sleep timer, saved subtitle delay, subtitle fonts,
    partial media access on Android 14+.
-7. Next: phase 8, shared editing, project and export infrastructure. Then 9–15 as in the spec.
-8. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
+   conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
+   estimated time; resuming an interrupted export.
+8. Next: phase 9, the Music Editor and voice recorder. Then 10–15 as in the spec.
+9. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

@@ -55,7 +55,9 @@ object ExportPlan {
     /** The video bitrate an export of [project] asks the encoder for, judged from its first clip. */
     fun videoBitrate(project: Project): Int {
         val first = project.clips.firstOrNull() ?: return MIN_VIDEO_BITRATE
-        val (width, height) = outputSize(first.width, first.height, project.video.shortSide)
+        // A source whose picture size is not known is budgeted as 1080p rather than as nothing.
+        val known = first.width > 0 && first.height > 0
+        val (width, height) = outputSize(if (known) first.width else 1920, if (known) first.height else 1080, project.video.shortSide)
         return videoBitrate(width, height, project.video.codec, project.video.quality)
     }
 

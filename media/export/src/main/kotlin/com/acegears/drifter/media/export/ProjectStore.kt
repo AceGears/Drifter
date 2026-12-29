@@ -46,7 +46,7 @@ data class ProjectEntry(
  * as a backup, so a crash or a full disk mid-save leaves a project that still opens.
  */
 @Singleton
-class ProjectStore @Inject constructor(@param:ApplicationContext context: Context) {
+class ProjectStore @Inject constructor(@ApplicationContext context: Context) {
     private val directory = File(context.filesDir, "projects")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()

@@ -77,6 +77,36 @@ Updated 2026-12-29 (UTC).
   frame-by-frame stepping, sleep timer, video playlists or audio delay yet.
 - Formats: see `documentation/format-compatibility.md`. WMV and OGV (Theora) do not play.
 
+## Exporting and projects
+
+- No export has ever been run: this code was compiled, not tried. Which sizes, codecs and
+  bitrates a phone's encoder accepts is decided by the phone; where it refuses, Drifter
+  asks for the nearest it supports, and otherwise reports the failure.
+- Only one video per export, from the Video tab. There is no way yet to join clips, or to
+  convert an audio file.
+- Output is MP4 (H.264 or H.265 with AAC sound) or M4A (AAC). No MP3, FLAC, WAV, OGG, MKV
+  or WebM output.
+- Trimming re-encodes the video. A video is copied without re-encoding only when its
+  length, size and format are all left as they are.
+- The part to keep is chosen with a slider and one-second buttons, without a preview of the
+  picture. Precise, previewed trimming comes with the Video Editor.
+- The size estimate is rough. The quality levels are bitrate targets worked out for 30
+  frames a second; there are no fields for an exact bitrate or frame rate.
+- HDR videos: what happens when the chosen format cannot carry HDR depends on the phone.
+- An export needs about twice the size of the result in free space while it runs, because
+  the file is written to working storage and then copied to where it is kept.
+- Android 15 and later stop this kind of background work after six hours in a day; an
+  export still running then is marked interrupted.
+- If the app is killed during an export, the export is lost and marked interrupted; it can
+  be run again from the list but does not resume where it stopped.
+- "Export again" always saves to Drifter's own folder, also when the first run went to a
+  place you chose. On Android 8–9 it is not available; start a new export instead.
+- Without the notification permission an export still runs, but its progress notification
+  is not shown.
+- A sound file saved to a place you chose can only be played from the exports list if that
+  place is part of the music library.
+- Projects have no thumbnails, and a project is one clip with its export settings.
+
 ## Widget and Android Auto
 
 - The widget has never been placed on a home screen. Which of the five layouts a launcher
