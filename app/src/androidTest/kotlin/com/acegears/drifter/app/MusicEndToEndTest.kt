@@ -1,6 +1,7 @@
 package com.acegears.drifter.app
 
 import android.content.ComponentName
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.acegears.drifter.core.designsystem.shortLabel
@@ -49,7 +51,7 @@ class MusicEndToEndTest {
     @Before
     fun putASoundOnThePhoneAndOpenTheApp() {
         allow(readAudioPermission)
-        TestMedia.removeFromLibrary(appContext, mime, folder)
+        TestMedia.removeFromLibrary(appContext, mime, folder, title)
         val file = TestMedia.scratch(appContext, "tone.wav")
         TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
         TestMedia.addToLibrary(appContext, file, "$title.wav", mime, folder)
@@ -60,7 +62,7 @@ class MusicEndToEndTest {
     fun tidyUp() {
         onPlayer { it.pause() }
         scenario.close()
-        TestMedia.removeFromLibrary(appContext, mime, folder)
+        TestMedia.removeFromLibrary(appContext, mime, folder, title)
     }
 
     /** Runs [block] with a controller of the playback service, on the thread the player lives on. */
@@ -120,5 +122,18 @@ class MusicEndToEndTest {
         val paused = onPlayer { it.currentPosition }
         Thread.sleep(700)
         assertEquals("the position moved while paused", paused, onPlayer { it.currentPosition })
+
+        // The mini player opens Now Playing, which shows the same sound and closes with Back.
+        compose.onAllNodes(hasText(title) and hasClickAction()).onFirst().performClick()
+        compose.waitFor("Now Playing") { shows("Now playing") && says("Show queue") && says("Artwork for $title") }
+        compose.onNode(hasContentDescription("Show queue")).performClick()
+        compose.waitFor("the queue with the tone in it") {
+            compose.onAllNodes(hasText(title, substring = true) or hasContentDescription(title, substring = true)).fetchSemanticsNodes().size >= 2
+        }
+        // The queue is a sheet in its own window: the phone's Back key closes it, then Now Playing.
+        Espresso.pressBack()
+        compose.waitFor("the queue to close") { says("Show queue") }
+        Espresso.pressBack()
+        compose.waitFor("the music home after Now Playing") { !shows("Now playing") && says("Search music") }
     }
 }

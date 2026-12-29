@@ -48,13 +48,37 @@ object TestMedia {
         return uri
     }
 
-    /** Removes what [addToLibrary] put under [relativePath]. */
-    fun removeFromLibrary(context: Context, mimeType: String, relativePath: String) {
+    /**
+     * Removes this app's own files under [relativePath] whose names start with [namePrefix].
+     * The prefix is required so that a test run on a real phone can never remove anything
+     * but what the tests made.
+     */
+    fun removeFromLibrary(context: Context, mimeType: String, relativePath: String, namePrefix: String) {
+        require(namePrefix.length >= 8) { "a name prefix too short to be safe" }
         context.contentResolver.delete(
             collectionFor(mimeType),
-            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-            arrayOf(relativePath.trimEnd('/') + "/%"),
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+            arrayOf(relativePath.trimEnd('/') + "/%", "$namePrefix%"),
         )
+    }
+
+    /** A file in the shared media library, as Android describes it. */
+    data class LibraryFile(val name: String, val durationMs: Long, val sizeBytes: Long)
+
+    /** The files under [relativePath] whose names start with [namePrefix]. */
+    fun findInLibrary(context: Context, mimeType: String, relativePath: String, namePrefix: String): List<LibraryFile> {
+        val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE)
+        val found = ArrayList<LibraryFile>()
+        context.contentResolver.query(
+            collectionFor(mimeType),
+            columns,
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+            arrayOf(relativePath.trimEnd('/') + "/%", "$namePrefix%"),
+            null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) found += LibraryFile(cursor.getString(0).orEmpty(), cursor.getLong(1), cursor.getLong(2))
+        }
+        return found
     }
 
     private fun collectionFor(mimeType: String): Uri =

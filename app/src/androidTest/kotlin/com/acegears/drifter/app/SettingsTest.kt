@@ -1,0 +1,77 @@
+package com.acegears.drifter.app
+
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.label
+import com.acegears.drifter.core.designsystem.shortLabel
+import com.acegears.drifter.core.model.AppMode
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Settings open, a change takes effect at once, survives the screen being rebuilt, and can be undone. */
+@RunWith(AndroidJUnit4::class)
+class SettingsTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun says(description: String) = compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openSettings() {
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onAllNodes(isSelectable())[1].performClick()
+        compose.waitFor("the Music Editor's home") { says("Settings") }
+        compose.onNode(hasContentDescription("Settings")).performClick()
+        compose.waitFor("the settings screen") { compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun row(text: String) {
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(text))
+        compose.onNode(hasText(text)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun turningTabLabelsOffAndOnChangesTheTabsAtOnce() {
+        openSettings()
+        row("Navigation labels")
+        Espresso.pressBack()
+        // Without labels each tab is named for screen readers instead.
+        compose.waitFor("tabs without labels") { !exists(AppMode.VIDEO_EDITOR.shortLabel) && says(AppMode.VIDEO_EDITOR.label) }
+
+        // Still so after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("tabs without labels after a rebuild") { says(AppMode.VIDEO_EDITOR.label) && !exists(AppMode.VIDEO_EDITOR.shortLabel) }
+
+        openSettings()
+        row("Navigation labels")
+        Espresso.pressBack()
+        compose.waitFor("tabs with labels again") { exists(AppMode.VIDEO_EDITOR.shortLabel) }
+    }
+
+    @Test
+    fun aPerformanceModeCanBeChosenAndIsRemembered() {
+        openSettings()
+        row("High performance")
+        compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
+        Espresso.pressBack()
+
+        openSettings()
+        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("High performance"))
+        compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
+        row("Automatic")
+        compose.onNode(hasText("Automatic") and isSelectable()).assertIsSelected()
+        Espresso.pressBack()
+    }
+}

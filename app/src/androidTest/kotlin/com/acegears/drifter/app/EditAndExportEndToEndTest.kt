@@ -1,0 +1,151 @@
+package com.acegears.drifter.app
+
+import android.Manifest
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.shortLabel
+import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.testing.TestMedia
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The two editors' shortest whole journeys, through the screen: open a file from the phone,
+ * change it, export it, and find the new file in the phone's library with the length the
+ * edit should give. This is the export service, its queue, the encoders and the saving of
+ * the file, run for real. The originals are checked to be untouched.
+ */
+@RunWith(AndroidJUnit4::class)
+class EditAndExportEndToEndTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    private val soundTitle = "Drifter test edit tone"
+    private val soundFolder = "Music/DrifterTest"
+    private val videoTitle = "Drifter test convert clip"
+    private val videoFolder = "Movies/DrifterTest"
+
+    @Before
+    fun allowWhatAUserWould() {
+        allow(readAudioPermission, readVideoPermission, Manifest.permission.POST_NOTIFICATIONS)
+        removeEverything()
+    }
+
+    @After
+    fun tidyUp() {
+        scenario?.close()
+        removeEverything()
+    }
+
+    private fun removeEverything() {
+        TestMedia.removeFromLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
+        TestMedia.removeFromLibrary(appContext, "audio/x-wav", "Music/Drifter", soundTitle)
+        TestMedia.removeFromLibrary(appContext, "video/mp4", videoFolder, videoTitle)
+        TestMedia.removeFromLibrary(appContext, "video/mp4", "Movies/Drifter", videoTitle)
+    }
+
+    private fun shows(text: String, substring: Boolean = false) =
+        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openMode(mode: AppMode) {
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(mode.shortLabel) and isSelectable()).performClick()
+    }
+
+    private fun waitForSavedExport() {
+        compose.waitFor("the exports list") { shows("Exports and projects") }
+        compose.waitFor("the export to be saved", timeoutMs = 120_000) { shows("Saved · ", substring = true) || shows("Failed. ", substring = true) }
+        assertTrue("the export failed. On screen: ${compose.screenText()}", shows("Saved · ", substring = true))
+    }
+
+    @Test
+    fun aSoundIsDoubledInTheMusicEditorAndExportedAsANewFile() {
+        val seconds = 3
+        val file = TestMedia.scratch(appContext, "edit-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$soundTitle.wav", "audio/x-wav", soundFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        // The library has to know the file before the editor can offer it.
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the music library to have scanned", timeoutMs = 60_000) { compose.onAllNodes(hasContentDescription("Search music")).fetchSemanticsNodes().isNotEmpty() }
+
+        openMode(AppMode.MUSIC_EDITOR)
+        compose.waitFor("the Music Editor's home") { shows("Edit a song from your library") }
+        compose.onNode(hasText("Edit a song from your library")).performClick()
+        compose.waitFor("the tone among the songs to pick", timeoutMs = 60_000) { shows(soundTitle) }
+        compose.onAllNodes(hasText(soundTitle) and hasClickAction()).onFirst().performClick()
+
+        // Decoded and shown; then everything is selected and duplicated: twice as long.
+        compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
+        compose.onNode(hasText("Select all")).performClick()
+        compose.onNode(hasText("Duplicate")).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNode(hasText("Export") and hasClickAction()).performClick()
+        compose.waitFor("the export dialog") { shows("Export the edited sound") }
+        compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
+        compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        waitForSavedExport()
+
+        val made = TestMedia.findInLibrary(appContext, "audio/x-wav", "Music/Drifter", soundTitle)
+        assertEquals("exported files: $made", 1, made.size)
+        assertTrue("length ${made[0].durationMs} ms", made[0].durationMs in (seconds * 2_000L - 100)..(seconds * 2_000L + 100))
+        assertEquals(44L + seconds * 2 * 44_100 * 4, made[0].sizeBytes)
+        // The original is as it was.
+        val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
+        assertEquals(listOf(file.length()), original.map { it.sizeBytes })
+    }
+
+    @Test
+    fun aVideoIsShortenedAndExportedAsANewFile() {
+        val file = TestMedia.scratch(appContext, "convert-clip.mp4")
+        assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))
+        TestMedia.addToLibrary(appContext, file, "$videoTitle.mp4", "video/mp4", videoFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.VIDEO_PLAYER)
+        val menu = hasContentDescription("More for $videoTitle")
+        compose.waitFor("the clip in the video library", timeoutMs = 60_000) { compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(menu).onFirst().performClick()
+        compose.waitFor("the clip's menu") { shows("Trim, convert or extract sound") }
+        compose.onNode(hasText("Trim, convert or extract sound")).performClick()
+
+        // Six seconds long; a second comes off each end.
+        compose.waitFor("the export screen") { shows("From 0:00") && shows("To 0:0", substring = true) }
+        compose.onAllNodesWithText("+1 s")[0].performClick()
+        compose.onAllNodesWithText("−1 s")[1].performClick()
+        compose.waitFor("the cut to show") { shows("From 0:01") && shows("Length 0:0", substring = true) }
+
+        val export = compose.onNode(hasText("Export") and hasClickAction())
+        // Scrolled into view where the screen scrolls; where it does not, it is already in view.
+        runCatching { export.performScrollTo() }
+        export.performClick()
+        waitForSavedExport()
+
+        val made = TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", videoTitle)
+        assertEquals("exported files: $made", 1, made.size)
+        assertTrue("length ${made[0].durationMs} ms", made[0].durationMs in 3_700L..4_300L)
+        val original = TestMedia.findInLibrary(appContext, "video/mp4", videoFolder, videoTitle)
+        assertEquals(listOf(file.length()), original.map { it.sizeBytes })
+    }
+}

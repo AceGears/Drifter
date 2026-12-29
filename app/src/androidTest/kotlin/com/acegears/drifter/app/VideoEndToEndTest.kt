@@ -33,7 +33,7 @@ class VideoEndToEndTest {
     @Before
     fun putAVideoOnThePhoneAndOpenTheApp() {
         allow(readVideoPermission)
-        TestMedia.removeFromLibrary(appContext, mime, folder)
+        TestMedia.removeFromLibrary(appContext, mime, folder, title)
         val file = TestMedia.scratch(appContext, "clip.mp4")
         // Eight seconds, so that it is still playing while the test looks.
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 240))
@@ -44,7 +44,7 @@ class VideoEndToEndTest {
     @After
     fun tidyUp() {
         scenario?.close()
-        TestMedia.removeFromLibrary(appContext, mime, folder)
+        TestMedia.removeFromLibrary(appContext, mime, folder, title)
     }
 
     private fun says(description: String, substring: Boolean = false) =
