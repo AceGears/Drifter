@@ -16,8 +16,9 @@ Updated 2026-12-29 (UTC).
   the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
-- The minified release build compiles in CI but has never been run, not even on the
-  emulator; only debug builds are published and tested.
+- The minified release build is only known to compile, install, start and show its first
+  screen on the emulator. Only debug builds are published, and only they are tested
+  further. There is no signing key, so no release build can be handed out.
 - The automatic tests cover Android 14 only, on one screen size, with the emulator's
   software codecs. Android 8–13, 15 and 16 are untested.
 - No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options

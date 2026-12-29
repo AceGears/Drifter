@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 14. Phases 1–14 are written, each as a first version with its gaps named; phase 15 is not.
+Updated 2026-12-29 (UTC), after spec phase 15, the last. All fifteen phases are done, each as a first version with its gaps named; `final-delivery.md` sets the result against the specification's list of deliverables.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908; phase 14: 52477675695). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908; phase 14: 52477675695; phase 15: 52484932154). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
 **Since phase 14 the app runs on an Android 14 emulator in CI**, where 37 instrumentation
 tests start it and use it (see "Phase 14"). **Nothing has been run on a phone.** "Builds"
 means the code compiles, not that it works; "verified on an emulator" means a test that ran
@@ -665,11 +665,20 @@ looked or sounded right.
 | Memory, CPU, GPU, battery, heat, start-up time, large libraries, macrobenchmarks | **Nothing measured** |
 | Process death and restoring the queue after a force-stop | A test cannot kill its own process; rebuilding the activity is tested instead |
 | Other Android versions (8–13, 15, 16), other screen sizes | Only Android 14 at 1080 × 2400; one earlier run happened to use a 320 dp wide screen and the same tests passed there |
-| The minified release build | Compiles; has not been run even on the emulator |
+| The minified release build | Compiles; since phase 15 the emulator job installs it, starts it and sees its four tabs. Its features are not tested |
 
-## Phase 15
+## Phase 15 — final builds, documentation, delivery
 
-Pending: final builds, documentation and delivery.
+| Item | Implementation | Testing | Verification |
+|---|---|---|---|
+| Deliverables set against the specification's list | `final-delivery.md`: 40 lines, each with its state | Each "delivered" re-read against a file or a test | — |
+| Testing report | `testing-report.md` | Counts checked against the test sources and the CI log | — |
+| Performance report | `performance-report.md`: says that nothing was measured, and how to measure | — | — |
+| Installation instructions | `installation.md` | Not followed on a phone by anyone yet | Unverified |
+| Format matrix | `format-compatibility.md`: each row tested on the emulator, expected, or not available | The "tested" rows are the emulator tests | Eight rows verified on an emulator; the rest expected |
+| This report | A Verification column in every feature table; "verified" re-read against tests that ran | — | — |
+| Minified release build | Unsigned; no key exists (deferred by the owner) | Compiles in CI; installed and started on the emulator, where it shows its four tabs | Starting verified on an emulator; nothing else |
+| Version name | `0.1.0-preview` | — | — |
 
 ## Device checklist for the owner
 

@@ -35,7 +35,11 @@ phone-sized screen (`tools/run-emulator-tests.sh`: the Android SDK's own `sdkman
 `avdmanager`, `emulator` and `adb`, nothing else) and runs the instrumentation tests of
 `:app` and `:media:export` on it. Its log lists every test under
 `===== INSTRUMENTATION TEST RESULTS =====`, then anything the tests wrote down under
-`===== TEST REPORTS =====`, then, if a test failed, crashes from the emulator's log.
+`===== TEST REPORTS =====`; then it builds the minified release, signs it with the
+throwaway debug key the Android tools made on that machine (only so that the emulator will
+install it; it is not kept or published), starts it and checks that it does not crash and
+shows its four tabs (`===== MINIFIED BUILD: DOES IT START =====`); then, if anything
+failed, crashes from the emulator's log.
 **This job is allowed to fail without failing the run or holding back the APK**, because an
 emulator that will not start is not a fault in the app. So a green run does not by itself
 mean the tests passed: look at the emulator job. The first job does make sure the tests
@@ -112,5 +116,6 @@ repository and none should be.
    raise `versionCode`, run the device checklist in `feature-completion.md`.
 
 CI builds the release variant unsigned on every push, so it is known to compile and to
-survive minification. It has never been installed or run: nothing is known about whether
-the minified app works.
+survive minification, and the emulator job installs it (signed with a throwaway debug key
+for that purpose only), starts it and sees its four tabs. Nothing else about the minified
+app has been tested. A release for other people needs your own key, as above.

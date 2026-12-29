@@ -83,7 +83,9 @@ core 1.6.1), Espresso 3.6.1, Compose UI test.
 - This toolchain is deliberately one generation behind (the current AGP is 9.x). It was
   chosen because the first version of the project was written where it could not be
   compiled, and every version here is known to exist and to work with the others.
-  **Upgrade to the current stable toolchain is the first task after the first green build.**
+  The upgrade to the current stable toolchain was to follow the first green build; the
+  owner put features first (§28, item 3). **It is still owed**, and is best done before
+  more is built on Media3 1.8.0 (`CompositionPlayer`, §13, depends on it).
 - Before adding a dependency: check it is maintained, check its licence, add it to
   `documentation/third-party-licenses.md`.
 
@@ -476,7 +478,9 @@ design, and a source audit (phase 13).
   cannot be read is reported, never guessed at. Media files themselves are parsed by
   Android's and Media3's extractors; a failure there is caught and shown.
 - Release build is minified; CI builds it (unsigned) on every push, so a missing keep rule
-  fails the build. That it *runs* is unproven.
+  fails the build, and the emulator job installs it (signed with the machine's throwaway
+  debug key, for that only), starts it and sees its four tabs. Beyond that the minified
+  app is untested. There is no release signing key; none may be committed.
 
 ## 21. Accessibility requirements
 
@@ -528,8 +532,9 @@ Rules learnt in the phase 13 audit:
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
   `tools/run-emulator-tests.sh` on an Android 14 emulator in CI's `emulator` job, which is
   allowed to fail without failing the run: **read its log** ("INSTRUMENTATION TEST
-  RESULTS"), do not trust the run's tick. 37 tests as of phase 14; the table of what each
-  asserts is in `documentation/feature-completion.md`. How they are written:
+  RESULTS"), do not trust the run's tick. 37 tests; what each asserts is in
+  `documentation/testing-report.md`. After them the same script starts the minified build
+  ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
     what is installed. Objects are built directly (`PcmStore(context)`) or reached through
     the screen; there is no test-only entry point in the app.
@@ -550,14 +555,16 @@ Rules learnt in the phase 13 audit:
 
 ## 23. Build instructions
 
-See `documentation/build-and-release.md`. Short form: open in Android Studio, or
+See `documentation/build-and-release.md`; for putting the APK on a phone,
+`documentation/installation.md`. Short form: open in Android Studio, or
 `./gradlew :app:assembleDebug`. `.github/workflows/build.yml` builds the debug APK on every
 push and uploads it as an artifact; pushes to `main` also publish it as the public
 `latest-debug` pre-release (direct download link in the build document).
 
 ## 24. Release procedures
 
-See `documentation/build-and-release.md`. No signing configuration is committed.
+See `documentation/build-and-release.md`. No signing configuration is committed, and no
+signing key exists: the owner deferred it. `versionName` is `0.1.0-preview`.
 
 ## 25. Feature implementation status
 
@@ -571,12 +578,14 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–14 are implemented and build in CI, debug and minified
-release; pure logic is verified (231 tests); Android Lint reports no errors; **the app
-runs on an Android 14 emulator in CI, where 37 instrumentation tests pass** (launch, the
-four modes, playing a sound and a video, editing and exporting both, the widget, settings,
-the database, the absence of network access). Nothing has run on a phone, and nothing
-about performance has been measured. Phase 15 is pending.
+As of 2026-12-29 (UTC), the end of the specification's fifteen phases: every phase is
+done **as a first version**. The project builds in CI, debug and minified release; pure
+logic is verified (231 tests); Android Lint reports no errors; the app runs on an Android
+14 emulator in CI, where 37 instrumentation tests pass and the minified build starts.
+**Nothing has run on a phone, nothing about performance has been measured, and most of the
+specification's editing tools are not built.** `documentation/final-delivery.md` sets all
+of this against the specification's list of deliverables, line by line: 23 of 40
+delivered, 15 as a first version, and what is missing from each.
 
 ## 26. Known limitations
 
@@ -641,6 +650,12 @@ See `documentation/known-limitations.md`.
 
 ## 28. Remaining development tasks
 
+The fifteen phases are finished; this is what they left. It is ordered by when it was
+found, not by importance. By importance (the specification's own order of priorities):
+first a phone (item 2), then the editors' tools (items 8 and 9, the largest body of
+unbuilt work), then the players' leftovers (4 to 7), then looks (11), with the toolchain
+upgrade (3) best done before any of the building.
+
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
    Expect runtime bugs of the kinds an emulator cannot show (real codecs, Bluetooth,
@@ -673,9 +688,8 @@ See `documentation/known-limitations.md`.
    (cybernetic, particles, rotating vinyl, light waves); full-screen visualizer; custom
    backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
    visualizer timing.
-12. Phase 13 leftovers: everything that needs a device (TalkBack, 200 % font size,
-   keyboard, every performance, battery, memory and thermal measurement; that the minified
-   build runs); performance modes that reach beyond decoration (preview quality, encoder
+12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
+   performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder
    choices, thread counts); the decision on WorkManager's two permissions (§20); a
    high-contrast mode; 48 dp buttons in the small widget layouts; picture-in-picture's
    source rectangle; Android 14's "selected photos" access; voice search (lint's
@@ -687,6 +701,8 @@ See `documentation/known-limitations.md`.
    blocking once it has shown itself steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).
-14. Next: phase 15, final builds, documentation and delivery (spec §22–§24).
+14. Phase 15 leftovers: the instrumentation tests against the minified build (it is only
+   started); a release signing key and a signed release (the owner's to create); the
+   installation guide followed by someone on a phone.
 15. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

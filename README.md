@@ -3,7 +3,7 @@
 An original, offline, ad-free Android multimedia app: Music Player, Music Editor, Video
 Player and Video Editor on one shared engine.
 
-**Status (2026-12-29): spec phases 1–14 of 15, not a finished app.** The Music Player
+**Status (2026-12-29): all fifteen phases of the specification are done, as a first version. It is not the finished app the specification describes.** The Music Player
 (library, playback, equalizer, lyrics, home-screen widget, Android Auto browsing) and the
 Video Player (library, player, gestures, subtitles, picture in picture) are written and the
 project builds in GitHub Actions. A video can be trimmed, converted or have its sound
@@ -21,8 +21,15 @@ plays and pauses a sound, plays a video, edits and exports a sound and a video, 
 its home-screen widget. It has not been run on a phone yet, and nothing about its speed,
 memory or battery use has been measured. Read these before anything else:
 
-- `documentation/feature-completion.md` — what exists, what was tested, what is verified.
+- `documentation/installation.md` — how to put it on a phone.
+- `documentation/final-delivery.md` — what the specification asked for and what there is.
+- `documentation/feature-completion.md` — every feature: what exists, what was tested,
+  what is verified, and a checklist to walk through on a phone.
 - `documentation/known-limitations.md`
-- `documentation/build-and-release.md` — how to get an APK.
-- `CLAUDE.md` — architecture, standards, decisions, next tasks.
+- `documentation/testing-report.md` and `documentation/performance-report.md` — what is
+  tested and what was found; that nothing has been measured, and how to measure.
+- `documentation/format-compatibility.md` — which files play, edit and export.
+- `documentation/build-and-release.md` — how to build it and how the checks run.
+- `documentation/third-party-licenses.md`
+- `CLAUDE.md` — architecture, standards, decisions, and the ordered list of what remains.
 - `documentation/product-spec.md` — the full specification this is built from.

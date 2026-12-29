@@ -1,0 +1,128 @@
+# Testing report
+
+Updated 2026-12-29 (UTC). The figures here are from CI run 52484932154 on commit c8f03d7, the last change to the code; later commits change documents only.
+
+## In one paragraph
+
+Drifter is tested in three ways, all automatic, all on every push: 231 unit tests of its
+pure logic; 37 instrumentation tests that start the real app on an Android 14 emulator and
+use it; and a set of build checks (lint, the minified build, the app's final permissions).
+All pass. **It has never run on a phone, nobody has looked at or listened to it, and
+nothing about its performance has been measured.** What the tests prove is that things
+happen; not that they look, sound or feel right, and not that they happen on real
+hardware.
+
+## 1. Unit tests: 231, all passing
+
+Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.2.20) and by
+`tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
+Android: the table of areas and counts is in `feature-completion.md` under "Verified by
+tests". In short:
+
+| Area | Tests |
+|---|---|
+| Music library (diffing, folders, sorting, duplicates, duration text, playlists, M3U) | 23 |
+| Lyrics, queue and now-playing snapshots, Android Auto ids | 21 |
+| Equalizer and effects maths | 15 |
+| Colours: artwork accents, chosen accents on every theme | 11 |
+| Video player logic (resume, placement, gestures, subtitles, labels) | 33 |
+| Projects, undo, file format, export sums, file names | 28 |
+| Sound editing (edits, renderer, waveform, WAV, project format) | 22 |
+| Video timeline and export picture size | 20 |
+| Recording and speech logic | 16 |
+| Sound analysis and visualizer smoothing | 27 |
+| Performance policy; small rules | 15 |
+
+New pure logic is written test-first: the test is written, seen to fail, then made to pass.
+
+## 2. Instrumentation tests on an emulator: 37, all passing
+
+Run by `tools/run-emulator-tests.sh` in CI's `emulator` job: Android 14 (API 34), the
+"ATD" system image, a Pixel 6's screen (1080 × 2400), software rendering and software
+codecs. The tests install the debug build and start the real application. The media they
+use is made on the spot: a 440 Hz tone as a WAV file, and a picture of changing brightness
+encoded with the emulator's H.264 encoder.
+
+| Test class | Tests | What is asserted |
+|---|---|---|
+| `LaunchSmokeTest` | 4 | The app starts; four tabs in the fixed order; each opens its first screen; the open tab survives the screen being rebuilt and the phone being turned |
+| `InstalledAppTest` | 4 | No `INTERNET` permission in Android's record of the installed app; Android refuses the app an internet socket; exactly five components reachable by other apps; one widget registered, with its settings screen, never polling |
+| `DatabaseTest` | 2 | A version 1 database migrated to version 4 with its data, passing Room's schema validation; the export queue's ordering and restart rules |
+| `PreferencesTest` | 1 | Settings are saved and read back |
+| `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
+| `MusicEndToEndTest` | 1 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback |
+| `VideoEndToEndTest` | 1 | A video on the phone is listed with its length, opens, plays; Back returns to the library |
+| `EditAndExportEndToEndTest` | 2 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged |
+| `SettingsTest` | 2 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered |
+| `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
+| `LargeTextTest` | 1 | At 200 % font size none of Drifter's own text on the four first screens is cut off |
+| `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
+| `SoundExportTest` | 7 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; M4A export reopened as AAC with the right rate, channels and length; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
+| `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |
+
+After the tests, the same job installs the **minified** build and checks that it starts,
+does not crash and shows its four tabs. It does. Nothing else of the minified build is tested.
+
+The emulator job is allowed to fail without failing the run, so that an emulator that
+will not start cannot hold back the APK. Its result therefore has to be read in its own
+log, under `===== INSTRUMENTATION TEST RESULTS =====`.
+
+## 3. Checks on every build
+
+| Check | What it guards | Result |
+|---|---|---|
+| `tools/static-check.py` | Project structure; no logging, network classes or web views in the code; no `INTERNET` permission in Drifter's manifests | 0 errors |
+| `tools/check-contrast.py` | Text contrast of all 12 themes (WCAG AA) | 0 failures |
+| Kotlin compiler | Warnings | 0 |
+| `:app:assembleRelease` | The minified build compiles: R8 with every library's keep rules | Builds |
+| `:app:lintDebug` | Android Lint over every module; errors fail the build | 0 errors, 6 warnings (listed in `feature-completion.md`, phase 13) |
+| `tools/check-manifest.py` | The built app's final permissions and exposed components, debug and release, against a written list | Both pass |
+
+## 4. What testing found
+
+| Found by | What | Outcome |
+|---|---|---|
+| Merged-manifest check (phase 13) | A developer preview screen, exported, in debug builds | Removed |
+| Merged-manifest check (phase 13) | Two permissions added by the widget library (`ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`) | Kept, documented; removal needs a phone to test |
+| Android Lint (phase 13) | 3 errors, 68 warnings | 0 errors, 6 warnings |
+| Source audit (phase 13) | Equalizer preset deleted by a 24 dp cross, without asking | Full-size button with a confirmation |
+| `LargeTextTest` (phase 14) | At 200 % font size the tabs "Audio edit" and "Video edit" both showed only their first word | Tab labels stop growing at 130 % |
+| `LargeTextTest` (phase 14) | At 200 % font size row titles on both editors' home screens ended in "…" | They wrap, up to three lines |
+| Emulator tests (phase 14) | Crashes | None |
+
+Tests also failed for reasons of their own during phase 14 (a tap landing on the mini
+player's Previous button on a 320 dp wide screen; an earlier export's "Saved" mistaken for
+the new one; a hosted widget drawing its smallest layout until given a size). Each was a
+fault in a test, corrected in the test.
+
+## 5. What is not tested, and why
+
+| Not tested | Why |
+|---|---|
+| Anything on a phone | No phone has been available to the development; the owner has the APK |
+| How anything looks or sounds | Automatic tests cannot judge; nobody has seen the screen |
+| Voice recorder, video recorder, text-to-speech | The emulator has no usable microphone, camera or speech engine |
+| Screen recorder | Needs Android's consent dialog, which a test cannot answer, and a screen worth recording |
+| Bluetooth, headphone unplugging, audio focus, calls interrupting, headset buttons | Hardware |
+| Gapless playback, crossfade (not built), the equalizer by ear, visualizer timing | Needs ears or measuring equipment; the visualizers rest during the tests because the emulator's animations are off |
+| Hardware decoding and encoding, HDR, 4K, files from real cameras and phones | The emulator's codecs are software and small |
+| MP3, AAC, FLAC, OGG, Opus playback; H.265; subtitles of any kind on screen | No test file is generated for them yet (see `format-compatibility.md`) |
+| The Video Editor's own screen (timeline, preview), the equalizer screen, the lyrics screen, subtitle options, picture in picture, playlists, the ten carousel styles | No test opens them yet; their logic is unit-tested where it is pure |
+| The widget on a real launcher; its buttons other than Play | Only a test host was used |
+| Android Auto | Needs a car or the Desktop Head Unit |
+| TalkBack, keyboard and controller use | Needs a device and a person |
+| Font sizes on screens other than the four first ones | Not yet surveyed |
+| Android 8–13, 15 and 16; tablets, foldables, small phones | One emulator configuration is run; an early run happened to use a 320 dp wide screen, where the tests of that time passed |
+| The queue restored after the app is killed | A test cannot kill its own process; rebuilding the screen is tested instead |
+| The minified build beyond starting and showing its first screen | The instrumentation tests run against the debug build; running them against the minified one needs keep rules for what only the tests use |
+| Performance, memory, battery, heat, start-up time, large libraries | Nothing measured: see `performance-report.md` |
+
+## 6. How to repeat it
+
+- Unit tests: `./gradlew :core:common:test :media:dsp:test`, or `tools/verify-pure.sh`.
+- Emulator tests: `tools/run-emulator-tests.sh` on Linux with the Android SDK and KVM.
+- On a phone already connected: `./gradlew :app:connectedDebugAndroidTest
+  :media:export:connectedDebugAndroidTest`. Read "Instrumentation tests" in
+  `build-and-release.md` first: the tests add and remove a few files named "Drifter test …"
+  and change the font size for a moment.
+- By hand: the numbered checklist at the end of `feature-completion.md`.
