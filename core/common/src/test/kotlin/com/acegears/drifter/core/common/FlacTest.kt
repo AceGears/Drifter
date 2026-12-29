@@ -86,10 +86,13 @@ class FlacTest {
     @Test fun anOpeningCanBeWrittenForAnEncoderThatGivesNone() {
         val info = FlacInfo(44_100, 2, 16, 0)
         val made = Flac.header(info, 4_096)
-        assertEquals(Flac.HEADER_BYTES, made.size)
+        assertEquals(Flac.HEADER_BYTES + 4, made.size)
         assertEquals("fLaC", String(made, 0, 4, Charsets.US_ASCII))
-        // The only block before the sound (its top bit), the stream's description, 34 bytes.
-        assertArrayEquals(bytes(0x80, 0, 0, 34), made.copyOfRange(4, 8))
+        // The stream's description, 34 bytes, and not the last block: Android 8.0 knows a FLAC
+        // file by exactly these eight bytes, the cleared top bit among them.
+        assertArrayEquals(bytes(0, 0, 0, 34), made.copyOfRange(4, 8))
+        // The last block is therefore an empty one of padding.
+        assertArrayEquals(bytes(0x81, 0, 0, 0), made.copyOfRange(42, 46))
         // Every block of the sound is 4096 frames (the last may be shorter); frame sizes and the check sum are left unknown.
         assertArrayEquals(bytes(0x10, 0x00, 0x10, 0x00, 0, 0, 0, 0, 0, 0), made.copyOfRange(8, 18))
         assertTrue(made.copyOfRange(26, 42).all { it == 0.toByte() })
@@ -97,6 +100,13 @@ class FlacTest {
         assertTrue(Flac.setTotalFrames(made, 22_050))
         assertEquals(info.copy(totalFrames = 22_050), Flac.describe(made))
         assertEquals(FlacInfo(48_000, 1, 16, 0), Flac.describe(Flac.header(FlacInfo(48_000, 1, 16, 0), 1_152)))
+    }
+
+    @Test fun aBareDescriptionIsWrappedIntoAnOpening() {
+        val description = Flac.header(FlacInfo(44_100, 2, 16, 0), 4_096).copyOfRange(8, 42)
+        assertArrayEquals(Flac.header(FlacInfo(44_100, 2, 16, 0), 4_096), Flac.wrap(description))
+        // Anything of another length is not a description.
+        assertNull(Flac.wrap(ByteArray(33)))
     }
 
     @Test fun aFramesBlockSizeIsReadFromItsStart() {

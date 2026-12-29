@@ -12,6 +12,7 @@ data class FlacInfo(val sampleRate: Int, val channels: Int, val bitsPerSample: I
 object Flac {
     /** How many bytes from the start of the file hold the letters and the stream's description. */
     const val HEADER_BYTES = 42
+    private const val DESCRIPTION_BYTES = 34
     private const val MAX_TOTAL = (1L shl 36) - 1
 
     /** Reads the description from the first [HEADER_BYTES] bytes of a file; null when they are not the start of a FLAC file. */
@@ -49,10 +50,7 @@ object Flac {
      * which the format allows; the length is whatever [info] says.
      */
     fun header(info: FlacInfo, blockSize: Int): ByteArray {
-        val bytes = ByteArray(HEADER_BYTES)
-        "fLaC".forEachIndexed { index, letter -> bytes[index] = letter.code.toByte() }
-        bytes[4] = 0x80.toByte() // the only block before the sound, of kind 0
-        bytes[7] = 34
+        val bytes = wrap(ByteArray(DESCRIPTION_BYTES))!!
         val size = blockSize.coerceIn(16, 0xFFFF)
         for (at in intArrayOf(8, 10)) {
             bytes[at] = (size shr 8).toByte()
@@ -66,6 +64,23 @@ object Flac {
         bytes[20] = (((info.sampleRate and 0x0F) shl 4) or (channels shl 1) or (bits shr 4)).toByte()
         bytes[21] = ((bits and 0x0F) shl 4).toByte()
         setTotalFrames(bytes, info.totalFrames)
+        return bytes
+    }
+
+    /**
+     * A whole opening from a stream's description alone (which is how some encoders hand it
+     * over): the letters, the description's heading, the description, and an empty block of
+     * padding as the last one. The padding is there so that the description is not marked as
+     * the last block: Android 8.0 recognises a FLAC file by its first eight bytes with that
+     * mark cleared, and opens no file that has it set. Null when [description] is not one.
+     */
+    fun wrap(description: ByteArray): ByteArray? {
+        if (description.size != DESCRIPTION_BYTES) return null
+        val bytes = ByteArray(HEADER_BYTES + 4)
+        "fLaC".forEachIndexed { index, letter -> bytes[index] = letter.code.toByte() }
+        bytes[7] = DESCRIPTION_BYTES.toByte() // kind 0, not the last block
+        description.copyInto(bytes, 8)
+        bytes[HEADER_BYTES] = 0x81.toByte() // the last block, of kind 1: padding, of no length
         return bytes
     }
 

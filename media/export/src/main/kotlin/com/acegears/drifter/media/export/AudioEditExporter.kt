@@ -189,11 +189,8 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 fun open(data: ByteBuffer?) {
                     if (opened || data == null || data.remaining() == 0) return
                     val bytes = ByteArray(data.remaining()).also { data.duplicate().get(it) }
-                    if (bytes.size == FLAC_DESCRIPTION_BYTES) {
-                        // The description alone: the letters and the block's own heading go in front.
-                        out.write(byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte(), 0x80.toByte(), 0, 0, FLAC_DESCRIPTION_BYTES.toByte()))
-                    }
-                    out.write(bytes)
+                    // The description alone is given its letters and headings; a whole opening is written as it is.
+                    out.write(Flac.wrap(bytes) ?: bytes)
                     opened = true
                 }
                 encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -278,7 +275,6 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         const val BLOCK_FRAMES = 4096
         const val TIMEOUT_US = 10_000L
         const val FLAC_LEVEL = 5
-        const val FLAC_DESCRIPTION_BYTES = 34
         const val CSD_0 = "csd-0"
     }
 }
