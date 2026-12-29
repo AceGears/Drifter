@@ -32,6 +32,7 @@ class VideoEndToEndTest {
 
     @Before
     fun putAVideoOnThePhoneAndOpenTheApp() {
+        assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readVideoPermission)
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
         val file = TestMedia.scratch(appContext, "clip.mp4")
@@ -43,6 +44,7 @@ class VideoEndToEndTest {
 
     @After
     fun tidyUp() {
+        if (!canAddToLibrary) return
         scenario?.close()
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
     }

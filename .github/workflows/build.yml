@@ -42,6 +42,13 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      - name: Which WorkManager the widget library brings
+        # Drifter removes the two permissions WorkManager declares (app manifest). Whether
+        # that is safe depends on WorkManager's version, so each run's log names it.
+        run: |
+          echo "===== WORKMANAGER VERSION ====="
+          ./gradlew -q :app:dependencyInsight --configuration debugRuntimeClasspath --dependency androidx.work:work-runtime | grep -m 3 "androidx.work:work-runtime" || true
+
       - name: Unit tests (Android modules)
         run: ./gradlew testDebugUnitTest --stacktrace
 
@@ -87,14 +94,32 @@ jobs:
           path: "**/build/reports/tests/"
           if-no-files-found: ignore
 
-  # Runs the instrumentation tests on an Android emulator: the real app, on Android's own
-  # database, codecs and media service. Its own job, and allowed to fail without failing
-  # the run: an emulator that will not start must not hold back the APK. Read its result
-  # in the job's log ("INSTRUMENTATION TEST RESULTS"), not in the run's tick.
+  # Runs the instrumentation tests on Android emulators: the real app, on Android's own
+  # database, codecs and media service. One job per Android version Drifter supports that
+  # behaves differently (8.0 is the oldest; 9 is the last without scoped storage; 10, 12,
+  # 13 and 15 each changed storage, widgets, permissions or background work; 16 is the one
+  # Drifter is built for), and one on the emulator's small 320 dp screen. Each is allowed
+  # to fail without failing the run: an emulator that will not start must not hold back
+  # the APK. Read each result in the job's log ("INSTRUMENTATION TEST RESULTS"), not in
+  # the run's tick.
   emulator:
+    name: emulator (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Android 14", api: 34, device: pixel_6 }
+          - { name: "Android 8.0", api: 26, device: pixel_6 }
+          - { name: "Android 9", api: 28, device: pixel_6 }
+          - { name: "Android 10", api: 29, device: pixel_6 }
+          - { name: "Android 12", api: 31, device: pixel_6 }
+          - { name: "Android 13", api: 33, device: pixel_6 }
+          - { name: "Android 15", api: 35, device: pixel_6 }
+          - { name: "Android 16", api: 36, device: pixel_6 }
+          - { name: "Android 14, small screen", api: 34, device: none }
     steps:
       - uses: actions/checkout@v5
 
@@ -115,13 +140,16 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest --stacktrace
 
       - name: Run the instrumentation tests on an emulator
+        env:
+          EMULATOR_API: ${{ matrix.api }}
+          EMULATOR_DEVICE: ${{ matrix.device }}
         run: bash tools/run-emulator-tests.sh
 
       - name: Upload instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: android-test-reports
+          name: android-test-reports-${{ matrix.api }}-${{ matrix.device }}
           path: |
             **/build/reports/androidTests/
             **/build/outputs/androidTest-results/

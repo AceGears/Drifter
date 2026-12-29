@@ -8,6 +8,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
 import com.acegears.drifter.core.common.Wav
 import java.io.File
@@ -87,6 +88,8 @@ object TestMedia {
      * not failures.
      */
     fun writeReport(context: Context, name: String, text: String) {
+        // The shared Downloads collection came with Android 10; before it there is no report.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val resolver = context.contentResolver
         val downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         resolver.delete(downloads, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))

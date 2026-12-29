@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -75,9 +74,7 @@ internal class HostedWidget private constructor(private val host: AppWidgetHost,
          */
         fun place(widthDp: Int, heightDp: Int): HostedWidget? {
             if (!appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS)) return null
-            val command = "appwidget grantbind --package ${appContext.packageName} --user 0"
-            // The command's output has to be read to its end for the command to have finished.
-            ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+            shell("appwidget grantbind --package ${appContext.packageName} --user 0")
             val manager = AppWidgetManager.getInstance(appContext)
             val provider = manager.getInstalledProvidersForPackage(appContext.packageName, null).singleOrNull() ?: return null
             val host = AppWidgetHost(appContext, 4711)

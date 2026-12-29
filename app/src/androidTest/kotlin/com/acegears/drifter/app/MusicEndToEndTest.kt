@@ -26,6 +26,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,20 +46,23 @@ class MusicEndToEndTest {
     private val folder = "Music/DrifterTest"
     private val mime = "audio/x-wav"
     private val seconds = 8
-    private lateinit var scenario: ActivityScenario<MainActivity>
+    private var launched: ActivityScenario<MainActivity>? = null
+    private val scenario: ActivityScenario<MainActivity> get() = launched!!
 
     @Before
     fun putASoundOnThePhoneAndOpenTheApp() {
+        assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readAudioPermission)
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
         val file = TestMedia.scratch(appContext, "tone.wav")
         TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
         TestMedia.addToLibrary(appContext, file, "$title.wav", mime, folder)
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        launched = ActivityScenario.launch(MainActivity::class.java)
     }
 
     @After
     fun tidyUp() {
+        if (launched == null) return
         onPlayer { it.pause() }
         scenario.close()
         TestMedia.removeFromLibrary(appContext, mime, folder, title)

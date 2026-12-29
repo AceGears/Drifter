@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
         The only runtime permissions: reading audio files and reading video files, each
@@ -11,6 +12,16 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+
+    <!--
+        Two permissions that Android's WorkManager (which the widget library uses) would
+        add are taken out again. Drifter schedules no work that depends on a connection or
+        that has to survive a restart, so nothing needs them: a widget is redrawn when the
+        launcher asks. The widget tests on the emulator run without them, and
+        tools/check-manifest.py fails the build if either comes back.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
 
     <application
         android:name=".DrifterApplication"

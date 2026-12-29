@@ -46,12 +46,14 @@ class EditAndExportEndToEndTest {
 
     @Before
     fun allowWhatAUserWould() {
+        assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readAudioPermission, readVideoPermission, Manifest.permission.POST_NOTIFICATIONS)
         removeEverything()
     }
 
     @After
     fun tidyUp() {
+        if (!canAddToLibrary) return
         scenario?.close()
         removeEverything()
     }

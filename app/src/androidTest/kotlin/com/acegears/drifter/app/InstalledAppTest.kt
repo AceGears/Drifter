@@ -25,8 +25,12 @@ class InstalledAppTest {
         val requested = packages.getPackageInfo(appContext.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toList()
         assertFalse("requested: $requested", "android.permission.INTERNET" in requested)
         assertEquals(PackageManager.PERMISSION_DENIED, appContext.checkSelfPermission("android.permission.INTERNET"))
-        // And none of the broad ones the specification rules out.
-        for (never in listOf("WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "ACCESS_FINE_LOCATION", "READ_CONTACTS", "READ_PHONE_STATE")) {
+        // And none of the broad ones the specification rules out, nor the two a library would add.
+        val ruledOut = listOf(
+            "WRITE_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE", "ACCESS_FINE_LOCATION", "READ_CONTACTS", "READ_PHONE_STATE",
+            "ACCESS_NETWORK_STATE", "RECEIVE_BOOT_COMPLETED",
+        )
+        for (never in ruledOut) {
             assertFalse("requested: $requested", "android.permission.$never" in requested)
         }
     }

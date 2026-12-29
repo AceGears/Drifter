@@ -29,6 +29,9 @@ FORBIDDEN = {
     "android.permission.MANAGE_EXTERNAL_STORAGE",
     "android.permission.SYSTEM_ALERT_WINDOW",
     "com.google.android.gms.permission.AD_ID",
+    # Added by WorkManager (through the widget library) and removed in the app's manifest.
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 }
 
 # Permission -> why the app has it.
@@ -46,10 +49,6 @@ PERMISSIONS = {
     "android.permission.POST_NOTIFICATIONS": "export progress and the screen recorder's Stop (asked just in time)",
     "android.permission.RECORD_AUDIO": "voice recorder; sound for screen and camera recordings (asked just in time)",
     "android.permission.CAMERA": "video recorder (asked when it is opened)",
-    # Added by libraries, not by Drifter's own manifests:
-    "android.permission.RECEIVE_BOOT_COMPLETED": "WorkManager (used by Glance widgets) re-schedules its work after a restart",
-    "android.permission.ACCESS_NETWORK_STATE": "WorkManager (used by Glance widgets) declares it for network-dependent work; "
-                                               "Drifter schedules none and has no network access",
 }
 
 # Suffixes of permissions an app defines for itself (not Android permissions).
