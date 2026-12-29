@@ -45,7 +45,7 @@ Every limitation falls into one of three kinds:
 | Step | What | State |
 |---|---|---|
 | C1.1 | Rules for clip volume, sound fades, speed, turn, flip and crop: model, editing functions, timeline arithmetic, project file, export canvas | done: 21 unit tests |
-| C1.2 | Export applies them (Transformer effects and audio processing), with emulator tests that measure the result | next |
+| C1.2 | Export applies them, with emulator tests that measure the result. Media3 1.11.2 has what is needed, all public (read in its source): `Crop(left, right, bottom, top)` in −1…1 coordinates, `ScaleAndRotateTransformation.Builder().setScale(x, y).setRotationDegrees(d)` (a flip is a scale of −1), `EditedMediaItem.Builder.setSpeed(SpeedProvider)`, and `GainProcessor(DefaultGainProvider.Builder(volume).addFadeAt(…).build())` for volume and fades | next |
 | C1.3 | Preview applies them; the editor's controls for them | after C1.2, never before it |
 | C1.4 | Transitions between clips | pending |
 | C1.5 | Text on the picture | pending |
