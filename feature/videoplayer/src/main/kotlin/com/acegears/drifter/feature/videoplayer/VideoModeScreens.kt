@@ -24,6 +24,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.MediaAccess
 import com.acegears.drifter.core.designsystem.ConfirmDialog
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
@@ -189,18 +191,42 @@ internal fun VideoAccessGate(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(viewModel.hasPermission()) }
+    var access by remember { mutableStateOf(viewModel.access()) }
     var deniedBefore by rememberSaveable { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        granted = ok
-        if (!ok) deniedBefore = true
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        // What was granted is read back from Android: with a selection, "all videos" comes back refused.
+        access = viewModel.access()
+        if (access == MediaAccess.NONE) deniedBefore = true
+        // A new selection is a different set of videos.
+        if (access != MediaAccess.NONE) viewModel.refresh()
     }
     // Access can be granted or revoked in system settings while the app is in the background.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = viewModel.hasPermission() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { access = viewModel.access() }
+    val granted = access != MediaAccess.NONE
     LaunchedEffect(granted) { if (granted) viewModel.onLibraryAccessible() }
 
     Box(modifier = modifier.fillMaxSize()) {
-        if (granted) {
+        if (access == MediaAccess.SELECTED) {
+            // Android 14 and later: the user chose some videos. Those are the library, and
+            // the choice can be changed from here.
+            // The status bar's room is taken once, here, for the note and the library beneath it.
+            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Drifter can see only the videos you selected.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { launcher.launch(viewModel.requiredPermissions) }) { Text("Change") }
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) { content() }
+            }
+        } else if (granted) {
             content()
         } else {
             MessagePanel(
@@ -208,14 +234,14 @@ internal fun VideoAccessGate(
                 title = "Allow access to your videos",
                 body = if (deniedBefore) {
                     "Drifter cannot list your videos without this permission. If the system no longer asks, " +
-                        "allow \"Photos and videos\" for Drifter in system settings, with access to all of them."
+                        "allow \"Photos and videos\" for Drifter in system settings."
                 } else {
                     "Drifter reads the video files on this device to build your library. " +
                         "Nothing leaves your phone."
                 },
                 modifier = Modifier.statusBarsPadding(),
             ) {
-                FilledTonalButton(onClick = { launcher.launch(viewModel.requiredPermission) }) { Text("Allow access") }
+                FilledTonalButton(onClick = { launcher.launch(viewModel.requiredPermissions) }) { Text("Allow access") }
                 if (deniedBefore) {
                     OutlinedButton(
                         onClick = {

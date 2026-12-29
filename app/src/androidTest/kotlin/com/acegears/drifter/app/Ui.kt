@@ -1,6 +1,7 @@
 package com.acegears.drifter.app
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -8,8 +9,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.acegears.drifter.media.playback.PlaybackService
+import java.util.concurrent.TimeUnit
 
 internal val appContext: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -54,3 +59,26 @@ internal val readAudioPermission: String
 
 internal val readVideoPermission: String
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+/** Runs [block] with a controller of the playback service, on the thread the player lives on. */
+internal fun <T> onPlayer(block: (MediaController) -> T): T {
+    val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
+    val controller = MediaController.Builder(appContext, token).buildAsync().get(30, TimeUnit.SECONDS)
+    var result: Result<T>? = null
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        result = runCatching { block(controller) }
+        controller.release()
+    }
+    return result!!.getOrThrow()
+}
+
+/**
+ * Stops the music and empties the queue. While something is queued the music home shows
+ * the queue, so a test that played something must leave none behind for the next one.
+ */
+internal fun emptyTheQueue() {
+    onPlayer {
+        it.stop()
+        it.clearMediaItems()
+    }
+}

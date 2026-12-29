@@ -125,7 +125,8 @@ class LargeTextTest {
             Thread.sleep(1_500)
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
-                compose.onAllNodes(isSelectable())[1].performClick()
+                // By their names: the screen that is open may have tabs of its own.
+                compose.onNode(hasText(AppMode.MUSIC_EDITOR.shortLabel) and isSelectable()).performClick()
                 compose.waitFor("the Music Editor's home") {
                     compose.onAllNodes(hasContentDescription("Settings")).fetchSemanticsNodes().isNotEmpty()
                 }
@@ -134,7 +135,7 @@ class LargeTextTest {
                 found["Settings"] = cutOffDownTheList()
                 Espresso.pressBack()
 
-                compose.onAllNodes(isSelectable())[3].performClick()
+                compose.onNode(hasText(AppMode.VIDEO_EDITOR.shortLabel) and isSelectable()).performClick()
                 compose.waitFor("the Video Editor's home") {
                     compose.onAllNodes(hasText("Exports and projects")).fetchSemanticsNodes().isNotEmpty()
                 }

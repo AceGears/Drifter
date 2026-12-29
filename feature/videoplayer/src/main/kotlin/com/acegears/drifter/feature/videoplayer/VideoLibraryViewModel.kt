@@ -3,6 +3,7 @@ package com.acegears.drifter.feature.videoplayer
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.acegears.drifter.core.common.MediaAccess
 import com.acegears.drifter.core.common.VideoLibrary
 import com.acegears.drifter.core.common.VideoResume
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
@@ -98,7 +99,9 @@ class VideoLibraryViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VideoLibraryUi())
 
-    val requiredPermission: String get() = repository.requiredPermission
+    val requiredPermissions: Array<String> get() = repository.requiredPermissions
+
+    fun access(): MediaAccess = repository.access()
 
     fun hasPermission(): Boolean = repository.hasPermission()
 

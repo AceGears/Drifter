@@ -1,6 +1,5 @@
 package com.acegears.drifter.app
 
-import android.content.ComponentName
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -11,17 +10,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
-import com.acegears.drifter.media.playback.PlaybackService
-import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +48,7 @@ class MusicEndToEndTest {
         assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readAudioPermission)
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
+        emptyTheQueue()
         val file = TestMedia.scratch(appContext, "tone.wav")
         TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
         TestMedia.addToLibrary(appContext, file, "$title.wav", mime, folder)
@@ -63,21 +58,9 @@ class MusicEndToEndTest {
     @After
     fun tidyUp() {
         if (launched == null) return
-        onPlayer { it.pause() }
+        emptyTheQueue()
         scenario.close()
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
-    }
-
-    /** Runs [block] with a controller of the playback service, on the thread the player lives on. */
-    private fun <T> onPlayer(block: (MediaController) -> T): T {
-        val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        val controller = MediaController.Builder(appContext, token).buildAsync().get(30, TimeUnit.SECONDS)
-        var result: Result<T>? = null
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            result = runCatching { block(controller) }
-            controller.release()
-        }
-        return result!!.getOrThrow()
     }
 
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

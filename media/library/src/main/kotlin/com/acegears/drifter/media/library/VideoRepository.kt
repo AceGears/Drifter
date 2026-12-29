@@ -1,6 +1,5 @@
 package com.acegears.drifter.media.library
 
-import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
@@ -17,6 +16,7 @@ import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
 import com.acegears.drifter.core.common.FolderFilter
+import com.acegears.drifter.core.common.MediaAccess
 import com.acegears.drifter.core.common.VideoResume
 import com.acegears.drifter.core.database.VideoStateDao
 import com.acegears.drifter.core.database.VideoStateEntity
@@ -72,9 +72,17 @@ class VideoRepository @Inject constructor(
     private val _loadState = MutableStateFlow(VideoLoadState.NOT_LOADED)
     val loadState: StateFlow<VideoLoadState> = _loadState.asStateFlow()
 
-    val requiredPermission: String get() = REQUIRED_PERMISSION
+    /** What to ask Android for; from Android 14 this also offers choosing only some videos. */
+    val requiredPermissions: Array<String> get() = MediaAccess.videoPermissions(Build.VERSION.SDK_INT).toTypedArray()
 
-    fun hasPermission(): Boolean = context.checkSelfPermission(REQUIRED_PERMISSION) == PackageManager.PERMISSION_GRANTED
+    /** All videos, only those the user picked in Android's chooser (Android 14+), or none. */
+    fun access(): MediaAccess {
+        val granted = requiredPermissions.filter { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }.toSet()
+        return MediaAccess.ofVideos(Build.VERSION.SDK_INT, granted)
+    }
+
+    /** Whether there is anything to list: full access, or a selection. */
+    fun hasPermission(): Boolean = access() != MediaAccess.NONE
 
     /** Every video, minus excluded folders. Hidden videos are still in this list; see [states]. */
     val videos: Flow<List<Video>> =
@@ -276,13 +284,6 @@ class VideoRepository @Inject constructor(
     )
 
     companion object {
-        val REQUIRED_PERMISSION: String =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Manifest.permission.READ_MEDIA_VIDEO
-            } else {
-                Manifest.permission.READ_EXTERNAL_STORAGE
-            }
-
         // Spelled out because their SDK constants are newer than minSdk.
         private const val COLUMN_DURATION = "duration"
         private const val COLUMN_RELATIVE_PATH = "relative_path"

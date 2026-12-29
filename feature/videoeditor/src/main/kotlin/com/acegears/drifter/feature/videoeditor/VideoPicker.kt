@@ -74,7 +74,7 @@ class VideoPickerViewModel @Inject constructor(private val repository: VideoRepo
         combine(repository.videos, repository.states) { list, states -> list.filterNot { states[it.id]?.hidden == true } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val permission: String = VideoRepository.REQUIRED_PERMISSION
+    val permissions: Array<String> get() = repository.requiredPermissions
 
     fun hasAccess(): Boolean = repository.hasPermission()
 
@@ -105,7 +105,9 @@ internal fun VideoPicker(
     var granted by remember { mutableStateOf(viewModel.hasAccess()) }
     var query by rememberSaveable { mutableStateOf("") }
     var picked by rememberSaveable { mutableStateOf(listOf<Long>()) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    // What was granted is read back from Android: after choosing some videos (Android 14+)
+    // "all videos" comes back refused although there is now something to list.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = viewModel.hasAccess() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = viewModel.hasAccess() }
     LaunchedEffect(granted) { if (granted) viewModel.load() }
 
@@ -140,7 +142,7 @@ internal fun VideoPicker(
                     title = "Drifter needs to see your videos",
                     body = "Allow access to list the videos on this phone. They are only read, never changed or uploaded. " +
                         "Or go back and choose files instead, which needs no access.",
-                    actions = { Button(onClick = { ask.launch(viewModel.permission) }) { Text("Allow access") } },
+                    actions = { Button(onClick = { ask.launch(viewModel.permissions) }) { Text("Allow access") } },
                 )
                 shown.isEmpty() -> MessagePanel(
                     icon = DrifterIcons.Search,

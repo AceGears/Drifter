@@ -71,9 +71,9 @@ class VideoEndToEndTest {
 
         // The subtitle options open from the player's controls and close with Back.
         compose.onNode(hasContentDescription("Subtitles, off")).performClick()
-        compose.waitFor("the subtitle options") { shows("Subtitles") && shows("Off") && shows("+0.5 s") }
+        compose.waitFor("the subtitle options") { shows("Subtitles") && shows("Off") && shows("Choose a subtitle file") }
         Espresso.pressBack()
-        compose.waitFor("the subtitle options to close") { !shows("+0.5 s") }
+        compose.waitFor("the subtitle options to close") { !shows("Choose a subtitle file") }
 
         // Back closes the player and returns to the library.
         scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }

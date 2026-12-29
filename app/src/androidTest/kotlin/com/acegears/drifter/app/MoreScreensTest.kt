@@ -49,11 +49,13 @@ class MoreScreensTest {
         assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readAudioPermission, readVideoPermission)
         removeEverything()
+        emptyTheQueue()
     }
 
     @After
     fun tidyUp() {
         if (!canAddToLibrary) return
+        emptyTheQueue()
         scenario?.close()
         removeEverything()
     }

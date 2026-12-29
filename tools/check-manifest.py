@@ -38,6 +38,7 @@ FORBIDDEN = {
 PERMISSIONS = {
     "android.permission.READ_MEDIA_AUDIO": "list the music library (asked in the Music tab)",
     "android.permission.READ_MEDIA_VIDEO": "list the video library (asked in the Video tab)",
+    "android.permission.READ_MEDIA_VISUAL_USER_SELECTED": "Android 14+: the user may give Drifter only the videos they choose",
     "android.permission.READ_EXTERNAL_STORAGE": "the same two, on Android 12 and earlier (maxSdk 32)",
     "android.permission.FOREGROUND_SERVICE": "playback, exports and recording continue outside the app",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": "music playback service",
