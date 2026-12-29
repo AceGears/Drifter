@@ -15,8 +15,9 @@ recorder and text-to-speech using the phone's own speech engine. Now Playing has
 visualizers worked out from the sound being played. Phase 13 was an audit of security,
 accessibility and performance by reading the code, with fixes: every build now also
 compiles the minified release, runs Android Lint and checks the app's final permissions
-and exposed components against a written list. Since phase 14 every build is also started
-on an Android 14 emulator, where 37 tests use it as a person would: it launches, finds,
+and exposed components against a written list. Every build is also started on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15 and 16 and on a small screen, where 37 tests use it
+as a person would: it launches, finds,
 plays and pauses a sound, plays a video, edits and exports a sound and a video, and draws
 its home-screen widget. It has not been run on a phone yet, and nothing about its speed,
 memory or battery use has been measured. Read these before anything else:
@@ -25,6 +26,7 @@ memory or battery use has been measured. Read these before anything else:
 - `documentation/final-delivery.md` — what the specification asked for and what there is.
 - `documentation/feature-completion.md` — every feature: what exists, what was tested,
   what is verified, and a checklist to walk through on a phone.
+- `documentation/roadmap.md` — what is being worked on now, and in which order.
 - `documentation/known-limitations.md`
 - `documentation/testing-report.md` and `documentation/performance-report.md` — what is
   tested and what was found; that nothing has been measured, and how to measure.

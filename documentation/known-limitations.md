@@ -1,13 +1,13 @@
 # Known limitations
 
-Updated 2026-12-29 (UTC).
+Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 ## About this build
 
-- **The app has run on an emulator, never on a phone.** It was written in a workspace with
-  no Android SDK; GitHub Actions compiles it and, since phase 14, starts it on an Android 14
-  emulator and runs 37 tests against it: it launches, plays a sound and a video, edits and
-  exports both, draws its widget. What an emulator cannot show is everything about real
+- **The app has run on emulators, never on a phone.** It was written in a workspace with
+  no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
+  10, 12, 13, 14, 15 and 16 (and once more on a small 320 dp screen), running 37 tests on
+  each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
   a phone, of those kinds.
@@ -19,15 +19,19 @@ Updated 2026-12-29 (UTC).
 - The minified release build is only known to compile, install, start and show its first
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
-- The automatic tests cover Android 14 only, on one screen size, with the emulator's
-  software codecs. Android 8–13, 15 and 16 are untested.
+- The automatic tests use the emulator's software codecs and generic devices: they say
+  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 four
+  of the 37 tests are skipped (playing and exporting a file from the media library),
+  because the tests put files there in a way that needs Android 10. Android 11 is not
+  run; 10 and 12 either side of it are.
 - No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options
   or picture in picture, and none can use the recorders or text-to-speech.
 
 ## Music Player
 
-- "Play next" does not place the track next when shuffle is on: ExoPlayer's default
-  shuffle order inserts new items at a random point. A custom shuffle order fixes this.
+- With shuffle on, "Play next" now plays next and tracks added to the queue are placed
+  among those still to come. The ordering is tested; that the player obeys it has not
+  been tried (it builds).
 - Very large libraries are loaded as whole lists, not paged. Expected to be acceptable to
   tens of thousands of tracks; not measured.
 - Genre, album artist, bitrate and disc number are only available from MediaStore on
@@ -45,8 +49,7 @@ Updated 2026-12-29 (UTC).
 - Audio enhancement works on 16-bit mono and stereo audio. Surround and high-resolution
   output play, but unprocessed. There is no crossfade, ReplayGain, virtual surround or
   parametric equalizer yet, and presets are not per output device.
-- Pitch is not remembered between sessions. The sleep timer stops if the app process is
-  killed while paused.
+- The sleep timer stops if the app process is killed while paused.
 - Lyrics files (.lrc) sitting beside the music are not picked up automatically: Android
   does not let a music app read non-media files there without all-files access. Import
   them, or use lyrics embedded in the file. Embedded lyrics are found when a track first
@@ -68,8 +71,9 @@ Updated 2026-12-29 (UTC).
 - When Android offers "Select photos and videos" and you choose only some, Drifter treats
   that as no access. It needs access to all videos.
 - "Movies" is every video of 40 minutes or more; Drifter has no way to know what a film is.
-- Continue-watching applies to the video you open. Videos reached with next/previous, or
-  that follow automatically, start from their beginning.
+- Continue-watching applies to the video you open and to one reached with next or
+  previous. A video that follows by itself when the one before ends starts from its
+  beginning.
 - The seek bar and the sideways swipe move the picture when you let go, not while dragging,
   and there is no thumbnail preview.
 - Subtitle timing follows the player's position, which is refreshed five times a second, so
@@ -202,12 +206,12 @@ Updated 2026-12-29 (UTC).
 
 ## Privacy, accessibility and performance
 
-- **Two permissions come from a library, not from Drifter.** The widget library (Glance)
-  uses Android's WorkManager, which adds "view network connections"
-  (`ACCESS_NETWORK_STATE`) and "run at startup" (`RECEIVE_BOOT_COMPLETED`). Drifter has no
-  `INTERNET` permission and no network code, so it cannot connect to anything; the first
-  only lets WorkManager see whether a connection exists. They are kept because removing
-  them cannot be tested without a phone, and a widget that crashes is the worse outcome.
+- **The two permissions a library used to add are gone.** The widget library (Glance)
+  uses Android's WorkManager, which declares "view network connections" and "run at
+  startup"; Drifter's manifest now removes both, and the build fails if either returns.
+  The widget tests pass without them on every emulator (Android 8.0 to 16). What that
+  cannot show is a real launcher over days: if a widget on a phone ever stops updating
+  after a restart until the app is opened, this is the first place to look.
 - **Performance modes change decoration only**: whether visualizers run (and how often)
   and whether screens move or fade. They do not change video or audio quality, preview
   resolution, encoders or how many things run at once.
@@ -217,9 +221,9 @@ Updated 2026-12-29 (UTC).
 - Accessibility has been checked by reading the code, and at the largest font size by a
   test on the four first screens only. Nothing has been tried with TalkBack, a keyboard or
   a game controller, and no other screen has been checked at large font sizes.
-- **Tab labels grow with the phone's font size only up to 130 %.** Four tabs share the
-  screen's width; beyond that the labels lost their second word. Everything else scales
-  fully.
+- **Tab labels grow with the phone's font size only up to 130 %**, and less on a narrow
+  screen (about 115 % at 320 dp): four tabs share the screen's width, and beyond that the
+  labels lost their second word. Everything else scales fully.
 - There is no separate high-contrast mode; the twelve themes meet the AA contrast level.
 - Widget buttons are smaller than the recommended 48 dp in the 2 × 1, 4 × 1, 2 × 2 and
   4 × 2 layouts (36–38 dp) and in the 4 × 4 layout (44 dp).
@@ -227,13 +231,19 @@ Updated 2026-12-29 (UTC).
 - On Android 14 and later, choosing "Select photos and videos" instead of "Allow all" in
   the permission dialog is not handled specially: Drifter then sees only what was selected
   and does not offer to change the selection.
-- Entering picture-in-picture does not animate from the video's position on screen.
+- Entering picture-in-picture is told where the video is on screen, so that the window
+  grows out of it. How that looks has not been seen.
 
 ## Exporting and projects
 
-- No export has ever been run: this code was compiled, not tried. Which sizes, codecs and
-  bitrates a phone's encoder accepts is decided by the phone; where it refuses, Drifter
-  asks for the nearest it supports, and otherwise reports the failure.
+- Exports have run on emulators only (Android 10 to 16 through the screens; the export
+  engine itself also on 8.0 and 9), with Android's software encoders. Which sizes, codecs
+  and bitrates a phone's encoder accepts is decided by the phone; where it refuses,
+  Drifter asks for the nearest it supports, and otherwise reports the failure.
+- If Android refuses to let an export start in the background, the export is marked
+  interrupted with that reason and can be run again; it is not retried by itself.
+- On Android 10 a saved file's length appears in the library a moment after the file
+  does (Drifter has to ask for it to be read).
 - One video per export from the Video tab, one sound per export from the Music Editor;
   several clips are joined in the Video Editor.
 - Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV.

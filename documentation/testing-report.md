@@ -1,18 +1,19 @@
 # Testing report
 
-Updated 2026-12-29 (UTC). The figures here are from CI run 52484932154 on commit c8f03d7, the last change to the code; later commits change documents only.
+Updated 2026-12-29 (UTC). The figures here are from CI run 52535559423 on commit 6802036, the last change to the code; later commits change documents only.
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 231 unit tests of its
-pure logic; 37 instrumentation tests that start the real app on an Android 14 emulator and
-use it; and a set of build checks (lint, the minified build, the app's final permissions).
+Drifter is tested in three ways, all automatic, all on every push: 244 unit tests of its
+pure logic; 37 instrumentation tests that start the real app and use it, on emulators of
+eight Android versions (8.0 to 16) and on a small screen; and a set of build checks (lint,
+the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
 nothing about its performance has been measured.** What the tests prove is that things
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 231, all passing
+## 1. Unit tests: 244, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.2.20) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -22,24 +23,40 @@ tests". In short:
 | Area | Tests |
 |---|---|
 | Music library (diffing, folders, sorting, duplicates, duration text, playlists, M3U) | 23 |
-| Lyrics, queue and now-playing snapshots, Android Auto ids | 21 |
+| Lyrics, queue and now-playing snapshots, Android Auto ids, shuffle order after an add | 27 |
 | Equalizer and effects maths | 15 |
 | Colours: artwork accents, chosen accents on every theme | 11 |
-| Video player logic (resume, placement, gestures, subtitles, labels) | 33 |
+| Video player logic (resume, placement, the visible picture, gestures, subtitles, labels) | 36 |
 | Projects, undo, file format, export sums, file names | 28 |
 | Sound editing (edits, renderer, waveform, WAV, project format) | 22 |
 | Video timeline and export picture size | 20 |
 | Recording and speech logic | 16 |
 | Sound analysis and visualizer smoothing | 27 |
-| Performance policy; small rules | 15 |
+| Performance policy; small rules; fitting a label | 19 |
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
 ## 2. Instrumentation tests on an emulator: 37, all passing
 
-Run by `tools/run-emulator-tests.sh` in CI's `emulator` job: Android 14 (API 34), the
-"ATD" system image, a Pixel 6's screen (1080 × 2400), software rendering and software
-codecs. The tests install the debug build and start the real application. The media they
+Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
+a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
+codecs:
+
+| Emulator | System image | Passed | Skipped | Minified build starts |
+|---|---|---|---|---|
+| Android 8.0 (API 26) | default | 33 | 4 | yes |
+| Android 9 (API 28) | default | 33 | 4 | yes |
+| Android 10 (API 29) | default | 37 | 0 | yes |
+| Android 12 (API 31) | ATD | 37 | 0 | yes |
+| Android 13 (API 33) | ATD | 37 | 0 | yes |
+| Android 14 (API 34) | ATD | 37 | 0 | yes |
+| Android 15 (API 35) | ATD | 37 | 0 | yes |
+| Android 16 (API 36) | ATD | 37 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 37 | 0 | yes |
+
+No test failed on any of them. The four skipped on Android 8.0 and 9 are the ones that put
+a file into the phone's media library and play or export it (the music, video and two
+edit-and-export tests): the tests add files the Android 10 way. Android 11 is not run. The tests install the debug build and start the real application. The media they
 use is made on the spot: a 440 Hz tone as a WAV file, and a picture of changing brightness
 encoded with the emulator's H.264 encoder.
 
@@ -83,7 +100,10 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 | Found by | What | Outcome |
 |---|---|---|
 | Merged-manifest check (phase 13) | A developer preview screen, exported, in debug builds | Removed |
-| Merged-manifest check (phase 13) | Two permissions added by the widget library (`ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`) | Kept, documented; removal needs a phone to test |
+| Merged-manifest check (phase 13) | Two permissions added by the widget library (`ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`) | Kept at first; removed once the widget tests ran on every Android version and passed without them |
+| Export tests on Android 15 and 16 (first run there) | **No export ever started on Android 15 or 16**: the foreground-service type was dropped by the support library's helper and Android refused the start, silently. Present since phase 8 | Fixed; both export tests pass on 15 and 16 |
+| Export test on Android 10 (first run there) | A saved video was listed as 0:00 long | A scan is asked for; the length arrives |
+| `LargeTextTest` on a 320 dp screen | At the largest font size two tab labels were cut again | Labels step down until the widest fits |
 | Android Lint (phase 13) | 3 errors, 68 warnings | 0 errors, 6 warnings |
 | Source audit (phase 13) | Equalizer preset deleted by a 24 dp cross, without asking | Full-size button with a confirmation |
 | `LargeTextTest` (phase 14) | At 200 % font size the tabs "Audio edit" and "Video edit" both showed only their first word | Tab labels stop growing at 130 % |

@@ -47,14 +47,14 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
+| `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
@@ -148,6 +148,13 @@ core 1.6.1), Espresso 3.6.1, Compose UI test.
 - Queue, index and position are saved through `QueueStore` (conflated writes to DataStore)
   on track change, pause, queue edits and every 10 s while playing. On start the queue is
   restored **unprepared**: nothing plays and no notification appears until the user acts.
+- The session is given `ShuffleAwarePlayer`, a `ForwardingPlayer` round the ExoPlayer, not
+  the ExoPlayer itself: ExoPlayer puts tracks added under shuffle anywhere in the shuffled
+  order, also before the playing one. After every add the wrapper reads the order back
+  from the timeline and sets a corrected one (`ShuffleOrders`, pure, tested): an add at
+  "current + 1" plays next, any other add is spread over what is still to come. The
+  service itself keeps using the ExoPlayer directly.
+- Speed and pitch are saved together when either changes and restored at start.
 - A track that fails to play is skipped; after five failures in a row playback stops.
 - `PlayerConnection` publishes `PlaybackUiState` and, separately, the position (polled at
   2 Hz only while playing; 20 Hz while an A–B loop is active). It also owns the sleep timer
@@ -179,7 +186,8 @@ core 1.6.1), Espresso 3.6.1, Compose UI test.
   completed, last played, favourite, hidden, chosen subtitle file), keyed by video id.
 - Progress is saved by the controller: on pause, on moving to another video, at the end,
   on close and every 5 s. `VideoResume` (pure, tested) decides where to start and what
-  "finished" means.
+  "finished" means. Next and previous (`step`) look up the target's saved place first and
+  seek there; a video that follows by itself starts from its beginning.
 - Picture size, zoom and pan are one calculation, `VideoFrame.place` (pure, tested); the
   `SurfaceView` is laid out at the resulting rectangle. Never use `graphicsLayer` on it.
 - Gestures: `Modifier.videoGestures` (taps, then drags and pinch, in that order so a drag
@@ -189,7 +197,10 @@ core 1.6.1), Espresso 3.6.1, Compose UI test.
   `SubtitleParser` and looked up by `SubtitleTrack.activeAt`. Media3's `SubtitleView` is
   not used. Subtitle text never leaves the device.
 - Picture-in-picture: `VideoPip` builds the params; `MainActivity` reports the mode through
-  `PictureInPictureState` and enters on leave for Android 8–11 (12+ auto-enters).
+  `PictureInPictureState` and enters on leave for Android 8–11 (12+ auto-enters). The
+  player screen keeps `PictureInPictureState.sourceRect` at the visible part of the
+  picture in window pixels (`VideoFrame.visible`, pure, tested), which goes into the
+  params as the source rectangle hint.
 - Decoder: device default with `setEnableDecoderFallback(true)`; no bundled decoders.
 
 ## 12. Audio editing architecture
@@ -358,6 +369,14 @@ renderer is the music visualizer:
   picture size, `ExportPlan.canvas` (pure, tested): the first clip's shape or the chosen
   one, as large as the largest clip or the smaller size chosen, even sides, long side at
   most 3840.
+- `ExportService` calls the platform's `startForeground` itself on Android 15+:
+  `ServiceCompat.startForeground` masks the type to those Android 14 knew, which drops
+  `mediaProcessing`, and a start without a type is refused. (Found by the emulator tests on
+  Android 15 and 16, where no export ever started.) **Do not pass a type newer than
+  Android 14 through `ServiceCompat`.** A refused start marks the waiting exports
+  `INTERRUPTED` with the reason (`ExportCoordinator.abandonQueue`); nothing waits silently.
+- On Android 10 `MediaOutput` asks for a scan of the file it published, so that its length
+  is listed; Android 11+ scan on publishing.
 - An export never overwrites: MediaStore picks a free name, and a chosen document is one
   the system picker created for this export. Nothing draws on the picture.
 - Cancel cancels the engine's coroutine, which calls `Transformer.cancel()`; the partial
@@ -443,12 +462,16 @@ design, and a source audit (phase 13).
   web view in our code) and `tools/check-manifest.py` (the merged debug and release
   manifests in CI: fails on a forbidden permission, and on any permission or exported
   component not listed in the script with its reason).
-- **Permissions that libraries add** (found by that check, not asked for by Drifter):
-  `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, both from WorkManager, which Glance
-  widgets use. Neither is a runtime permission; the first lets WorkManager see whether a
-  connection exists, not use one. They are **kept**: whether WorkManager runs correctly
-  without them depends on its version and cannot be tested here. Removing them
-  (`tools:node="remove"`) is a decision to take with a device in hand.
+- **Permissions that libraries add.** WorkManager, which Glance widgets use, declares
+  `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`. The app's manifest removes both
+  (`tools:node="remove"`) and `tools/check-manifest.py` forbids them. This is safe for the
+  WorkManager in the build, 2.7.1 (each CI run's log names the version under "WORKMANAGER
+  VERSION"): it only uses the first for work with a network constraint, which Glance does
+  not schedule, and the second to reschedule work after a restart, which widgets do not
+  need because the launcher asks for a redraw. The widget tests pass without them on every
+  emulator. **Check again when Glance or WorkManager is upgraded**: a version that asks
+  `JobScheduler` to persist jobs without checking for the boot permission would crash, and
+  the widget tests are what would show it.
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
   widget provider and the widget settings activity. Libraries add three that only the
@@ -504,7 +527,8 @@ Rules learnt in the phase 13 audit:
 - At the phone's largest font size (200 %) a one-line label loses its end. Found by
   `LargeTextTest` on the four first screens: fixed labels there now wrap (up to three
   lines), and tab labels stop growing at 130 % (`TabLabel`), because four tabs share the
-  width. **Do not give Drifter's own words `maxLines = 1`** unless the test still passes;
+  width; on a narrow screen they step down further until the widest of the four fits
+  (`TextFit`, pure, tested; found on the 320 dp emulator). **Do not give Drifter's own words `maxLines = 1`** unless the test still passes;
   names the user supplied (titles, file names) may be shortened. Other screens have not
   been checked at large sizes.
 - Not met: widget buttons are 36–44 dp in the smaller layouts (the cells are too small for
@@ -530,10 +554,12 @@ Rules learnt in the phase 13 audit:
 - `tools/check-contrast.py` — theme contrast (in CI). `tools/render-icons.py` — icon
   contact sheet.
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
-  `tools/run-emulator-tests.sh` on an Android 14 emulator in CI's `emulator` job, which is
-  allowed to fail without failing the run: **read its log** ("INSTRUMENTATION TEST
-  RESULTS"), do not trust the run's tick. 37 tests; what each asserts is in
-  `documentation/testing-report.md`. After them the same script starts the minified build
+  `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
+  10, 12, 13, 14, 15, 16; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
+  Each is allowed to fail without failing the run: **read each job's log**
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 37 tests; on Android 8.0
+  and 9 four are skipped (`canAddToLibrary`: the tests put files into the media library
+  the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
     what is installed. Objects are built directly (`PcmStore(context)`) or reached through
@@ -546,7 +572,10 @@ Rules learnt in the phase 13 audit:
     screen, which is the only view of the emulator there is.
   - The emulator's animations are off, which makes Drifter rest its visualizers: they are
     not exercised. A test that needs them on must not wait for the screen to be idle.
-  - Traps met: the exports list keeps earlier exports (wait for the file, not for "Saved");
+  - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
+    permission an Android version does not have instead of throwing.
+  - Traps met: the library learns a new file's length a moment after the file appears (wait
+    for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
     (`HostedWidget`); `performClick` presses a node's middle, which on a narrow screen is
     the mini player's Previous button.
@@ -578,10 +607,13 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC), the end of the specification's fifteen phases: every phase is
-done **as a first version**. The project builds in CI, debug and minified release; pure
-logic is verified (231 tests); Android Lint reports no errors; the app runs on an Android
-14 emulator in CI, where 37 instrumentation tests pass and the minified build starts.
+As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
+(`documentation/roadmap.md` is the plan now being worked through): every phase is done
+**as a first version**. The project builds in CI, debug and minified release; pure logic
+is verified (244 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15 and 16 and on a small screen, where the 37
+instrumentation tests pass (33 on Android 8.0 and 9, four skipped) and the minified build
+starts.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
 of this against the specification's list of deliverables, line by line: 23 of 40
@@ -638,7 +670,10 @@ See `documentation/known-limitations.md`.
 | A chosen accent is adjusted, never refused | Any colour can be picked; contrast is kept by moving it only as far as needed |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
-| WorkManager's two permissions kept | They arrive with Glance; removing them cannot be tested without a device, and a widget that crashes is worse than a permission that grants nothing private |
+| WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
+| Export service starts itself in the foreground on Android 15+, not through `ServiceCompat` | `ServiceCompat` drops foreground-service types newer than Android 14, and a start without a type is refused |
+| Shuffle order corrected after an add, in a `ForwardingPlayer`, not a custom `ShuffleOrder` | Only public API (`setShuffleOrder`, `DefaultShuffleOrder(int[], long)`); the wrapper sees the index of the add and the current track, which a shuffle order does not |
+| One emulator job per Android version | The first run on other versions found a defect that had been there since phase 8 (no export on Android 15+); one version tested is one version known |
 | Merged manifest checked against a written list in CI | Libraries add permissions and components silently; the list makes every addition a decision |
 | A finished export is opened before it is saved | "The encoder ended without an error" is not "the file plays" |
 | Lint fails the build on errors; version-reminder checks are off | Errors are real defects; the toolchain is pinned on purpose (§6) |
@@ -650,18 +685,21 @@ See `documentation/known-limitations.md`.
 
 ## 28. Remaining development tasks
 
-The fifteen phases are finished; this is what they left. It is ordered by when it was
-found, not by importance. By importance (the specification's own order of priorities):
-first a phone (item 2), then the editors' tools (items 8 and 9, the largest body of
-unbuilt work), then the players' leftovers (4 to 7), then looks (11), with the toolchain
-upgrade (3) best done before any of the building.
+The fifteen phases are finished; this is what they left. The owner's instruction since
+then: fix the gaps, then build the Video Editor's tools, the Music Editor's tools, the
+players' features and the looks, in that order. **`documentation/roadmap.md` is the
+order of work and says what is done**; the list below is the full inventory, ordered by
+when each thing was found. Done so far (stage A1): WorkManager's permissions removed,
+emulator runs on Android 8.0 to 16 and a small screen, play next under shuffle, saved
+pitch, resume on next/previous video, picture-in-picture's source rectangle. Next: the
+toolchain upgrade (item 3).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
    Expect runtime bugs of the kinds an emulator cannot show (real codecs, Bluetooth,
    microphone, camera, launchers, and everything judged by eye and ear).
 3. Upgrade the toolchain to current stable (deferred by the owner in favour of features).
-4. Phase 5 leftovers: crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
+4. Phase 5 leftovers (play next under shuffle and saved pitch are done): crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
    corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real
@@ -690,15 +728,14 @@ upgrade (3) best done before any of the building.
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder
-   choices, thread counts); the decision on WorkManager's two permissions (§20); a
-   high-contrast mode; 48 dp buttons in the small widget layouts; picture-in-picture's
-   source rectangle; Android 14's "selected photos" access; voice search (lint's
+   choices, thread counts); a
+   high-contrast mode; 48 dp buttons in the small widget layouts; Android 14's "selected
+   photos" access; voice search (lint's
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
 13. Phase 14 leftovers: tests for the screens no test opens (Video Editor, equalizer,
    lyrics, subtitles, picture in picture); the largest-font-size check on every screen, not
-   four; the other Android versions (8–13, 15, 16) and a small screen as regular emulator
-   runs; running the minified release build on the emulator; making the emulator job
-   blocking once it has shown itself steady; everything in spec §21 that needs hardware or
+   four; Android 11 as an emulator run, and the four library tests on Android 8.0 and 9;
+   making the emulator jobs blocking once they have shown themselves steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).
 14. Phase 15 leftovers: the instrumentation tests against the minified build (it is only

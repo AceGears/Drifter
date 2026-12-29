@@ -30,7 +30,8 @@ the run, and nothing is published:
 A new library that brings a permission or an exported component will fail step 6. That is
 intended: read what it adds, then list it with its reason or remove it.
 
-A second job, **emulator**, runs beside the first: it starts an Android 14 emulator with a
+A second set of jobs, **emulator (…)**, runs beside the first, one for each of Android
+8.0, 9, 10, 12, 13, 14, 15 and 16 and one on a small screen: each starts an emulator with a
 phone-sized screen (`tools/run-emulator-tests.sh`: the Android SDK's own `sdkmanager`,
 `avdmanager`, `emulator` and `adb`, nothing else) and runs the instrumentation tests of
 `:app` and `:media:export` on it. Its log lists every test under
@@ -88,7 +89,7 @@ On a Linux machine with the Android SDK and KVM, and no emulator already running
 
 ```
 tools/run-emulator-tests.sh                 # Android 14, a Pixel 6's screen
-EMULATOR_API=33 tools/run-emulator-tests.sh
+EMULATOR_API=33 tools/run-emulator-tests.sh        # 26, 28, 29, 31, 33, 34, 35 and 36 run in CI
 EMULATOR_DEVICE=none tools/run-emulator-tests.sh   # the emulator's own 320 dp wide screen
 ```
 

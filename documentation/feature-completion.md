@@ -7,8 +7,10 @@ run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
 and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908; phase 14: 52477675695; phase 15: 52484932154). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
-**Since phase 14 the app runs on an Android 14 emulator in CI**, where 37 instrumentation
-tests start it and use it (see "Phase 14"). **Nothing has been run on a phone.** "Builds"
+**The app runs in CI on emulators of Android 8.0, 9, 10, 12, 13, 14, 15 and 16, and on a
+small screen**, where 37 instrumentation tests start it and use it (see "Phase 14" and
+"After the phases: gap fixes"). "Verified on an emulator" below means Android 14 unless
+that last section says more. **Nothing has been run on a phone.** "Builds"
 means the code compiles, not that it works; "verified on an emulator" means a test that ran
 there asserts it, on Android's own software codecs and a generic device, not on a phone's. The words used are defined in
 `CLAUDE.md` §25.
@@ -29,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (231 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (244 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -83,6 +85,9 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Performance policy: what each mode allows on a calm, saving, warm, hot or busy phone | 9 |
 | Small rules reached only through larger tests before: muting a clip, size labels, times to frames, folder paths, text colour on an accent | 6 |
 | The sound analyser while no visualizer is shown (skipped sound keeps the clock, a half window is dropped, speed); effect settings forced into range | 4 |
+| Shuffle order after an add: play next straight after the playing track, queued tracks spread over what is still to come, a misfit order left alone | 6 |
+| The visible part of a placed picture (picture-in-picture's source rectangle) | 3 |
+| Fitting a label by font scale: unchanged when it fits, in proportion when not, a floor | 4 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -541,7 +546,7 @@ nothing here was seen, heard, timed or tried with TalkBack. Every "checked" belo
 | Item | What was done | Result |
 |---|---|---|
 | No internet permission | `tools/check-manifest.py` reads the **merged** manifest of the debug and the release build in CI and fails on `INTERNET` and nine other permissions | **Verified in CI**: absent from both |
-| Permissions libraries add | Same check lists every permission; anything not on its written list fails the build | Found `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, added by WorkManager (used by Glance widgets). Kept and listed with reasons; not removable without a device test. The documents used to say "no network permission"; they now say what is true |
+| Permissions libraries add | Same check lists every permission; anything not on its written list fails the build | Found `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, added by WorkManager (used by Glance widgets). Kept and listed with reasons; not removable without a device test. The documents used to say "no network permission"; they now say what is true (Removed since; see "After the phases") |
 | Exported components | Same check; every exported component must be on the list with its reason | Found Compose's preview activity exported in debug builds (the published APK is a debug build). **Fixed**: the unused dependency is gone. The rest are the five intended ones and three that only the system can call |
 | Required intent filters, backup off, no cleartext | Same check | Verified in CI |
 | PendingIntents | All eight creation sites read | All immutable; none can be redirected |
@@ -664,7 +669,7 @@ looked or sounded right.
 | TalkBack, keyboard, controller | Needs a device and a person |
 | Memory, CPU, GPU, battery, heat, start-up time, large libraries, macrobenchmarks | **Nothing measured** |
 | Process death and restoring the queue after a force-stop | A test cannot kill its own process; rebuilding the activity is tested instead |
-| Other Android versions (8–13, 15, 16), other screen sizes | Only Android 14 at 1080 × 2400; one earlier run happened to use a 320 dp wide screen and the same tests passed there |
+| Other Android versions, other screen sizes | (Since run: see "After the phases". At phase 14:) only Android 14 at 1080 × 2400; one earlier run happened to use a 320 dp wide screen and the same tests passed there |
 | The minified release build | Compiles; since phase 15 the emulator job installs it, starts it and sees its four tabs. Its features are not tested |
 
 ## Phase 15 — final builds, documentation, delivery
@@ -800,3 +805,32 @@ Once an APK exists, these are the first things to try, in order:
     whole (they stop growing at 130 %); the rows on the Music Editor and Video Editor
     home screens should wrap, not end in "…". Say where else text is cut off: only the
     four first screens were checked automatically.
+
+## After the phases: gap fixes, round 1 (2026-12-29)
+
+The owner asked for the known gaps to be fixed before more is built; the plan is
+`roadmap.md`. This round widened the testing first, because a gap that tests can find is
+cheaper than one a user finds.
+
+**What the wider testing found** (CI run 52532108262, the first on nine emulators):
+
+| Where | Finding | Fix | Verification |
+|---|---|---|---|
+| Android 15 and 16 | **No export ever started.** The export service asked for the `mediaProcessing` foreground type through the support library's helper, which drops types newer than Android 14; Android refused the start and the refusal was swallowed. Present since phase 8 | The service starts itself with the platform call on Android 15+; a refused start now marks waiting exports "interrupted" with the reason | **Verified on emulators**: both export tests pass on Android 15 and 16 (run 52535559423) |
+| Android 10 | A saved video was listed as 0:00 long | A scan of the saved file is asked for; the test waits for the length | **Verified on an emulator** (Android 10): the length arrives. Not separated: whether the scan request or the waiting made the difference |
+| 320 dp screen, largest font | "Audio edit" and "Video edit" tab labels cut | Labels step down until the widest of the four fits (`TextFit`) | **Verified on an emulator**: `LargeTextTest` passes on the small screen |
+
+**What was changed besides**
+
+| Change | Implementation | Testing | Verification |
+|---|---|---|---|
+| WorkManager's `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED` removed from the app | App manifest removes them; the manifest check forbids them; CI names the WorkManager version (2.7.1) | `InstalledAppTest` asserts the installed app does not hold them; the three widget tests run without them | **Verified on emulators** (Android 8.0 to 16): widgets draw and their buttons work. Not verified: a real launcher, or a widget across a restart |
+| Emulator runs on Android 8.0, 9, 10, 12, 13, 15, 16 and a small screen, beside Android 14 | One CI job each | 37 tests each; 33 on Android 8.0 and 9 (four skipped: they need Android 10 to put a file in the library) | All nine jobs passed in run 52535559423 |
+| "Play next" under shuffle; queued tracks land after the playing one | `ShuffleOrders` (pure) and `ShuffleAwarePlayer` round the service's player | 6 unit tests for the ordering | Ordering **verified**; the player wiring is **implemented, builds** (the music test passes through the wrapper but does not use shuffle) |
+| Pitch remembered between sessions | Saved with speed | None of its own | **Implemented, builds** |
+| A video reached with next/previous continues where it was left | `VideoPlayerController.step` | None of its own | **Implemented, builds** |
+| Picture-in-picture's source rectangle | `VideoFrame.visible` (pure), `PictureInPictureState.sourceRect` | 3 unit tests for the rectangle | Rectangle **verified**; the effect is **device-dependent** (it is an animation) |
+
+Checks after this round: 244 unit tests pass (locally and in CI), 0 Kotlin warnings, Lint 0
+errors and 5 warnings, both merged manifests pass with the two permissions forbidden, the
+minified build starts on all nine emulators.
