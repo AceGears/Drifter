@@ -88,3 +88,71 @@ object DominantColor {
     private const val SATURATION_BONUS = 3.0
     private const val MIX_STEPS = 20
 }
+
+/** An accent colour and the colour of text or icons drawn on top of it, as RGB without alpha. */
+data class AccentPair(val accent: Int, val onAccent: Int)
+
+/**
+ * Makes any colour the user picks usable as a theme accent: readable against the theme's
+ * background, and able to carry readable text itself. Both meet WCAG AA (4.5 to 1).
+ */
+object AccentColors {
+    const val DARK_TEXT = 0x14161A
+    const val LIGHT_TEXT = 0xFFFFFF
+    private const val MIN_CONTRAST = 4.5
+    private const val STEPS = 40
+
+    /** Ready-made accents on offer. */
+    val PRESETS = listOf(0xFF6B5E, 0xFFB23E, 0x9BD64A, 0x3DD9A4, 0x2FC4C9, 0x5AA9FF, 0x7C83FF, 0xB07CFF, 0xFF6FB5, 0xC9CED6)
+
+    /**
+     * [wanted] as an accent on [background]. It is moved towards white (on a dark background)
+     * or black (on a light one) only as far as needed for both contrasts to hold.
+     */
+    fun derive(wanted: Int, background: Int): AccentPair {
+        // Contrast against black is (L + 0.05) / 0.05, which gives the background's luminance back.
+        val backgroundIsDark = DominantColor.contrast(background, 0x000000) * 0.05 - 0.05 < 0.5
+        val towards = if (backgroundIsDark) 0xFFFFFF else 0x000000
+        var accent = DominantColor.readableOn(wanted and 0xFFFFFF, background and 0xFFFFFF, MIN_CONTRAST)
+        for (step in 0 until STEPS) {
+            if (DominantColor.contrast(accent, background) >= MIN_CONTRAST && bestTextContrast(accent) >= MIN_CONTRAST) break
+            accent = if (step == STEPS - 1) towards else mix(accent, towards, 0.08)
+        }
+        return AccentPair(accent, textOn(accent))
+    }
+
+    /** A clear, saturated colour at [hueDegrees] round the colour wheel (0 red, 120 green, 240 blue). */
+    fun fromHue(hueDegrees: Float): Int {
+        val hue = ((hueDegrees % 360f) + 360f) % 360f / 60f
+        val lightness = 0.55f
+        val saturation = 0.75f
+        val chroma = (1f - kotlin.math.abs(2f * lightness - 1f)) * saturation
+        val x = chroma * (1f - kotlin.math.abs(hue % 2f - 1f))
+        val m = lightness - chroma / 2f
+        val (r, g, b) = when (hue.toInt()) {
+            0 -> Triple(chroma, x, 0f)
+            1 -> Triple(x, chroma, 0f)
+            2 -> Triple(0f, chroma, x)
+            3 -> Triple(0f, x, chroma)
+            4 -> Triple(x, 0f, chroma)
+            else -> Triple(chroma, 0f, x)
+        }
+        fun channel(value: Float): Int = ((value + m) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        return (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
+    }
+
+    private fun textOn(accent: Int): Int =
+        if (DominantColor.contrast(DARK_TEXT, accent) >= DominantColor.contrast(LIGHT_TEXT, accent)) DARK_TEXT else LIGHT_TEXT
+
+    private fun bestTextContrast(accent: Int): Double =
+        max(DominantColor.contrast(DARK_TEXT, accent), DominantColor.contrast(LIGHT_TEXT, accent))
+
+    private fun mix(from: Int, to: Int, amount: Double): Int {
+        fun channel(shift: Int): Int {
+            val a = (from shr shift) and 0xFF
+            val b = (to shr shift) and 0xFF
+            return (a + (b - a) * amount + 0.5).toInt().coerceIn(0, 255)
+        }
+        return (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+}
