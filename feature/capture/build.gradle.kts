@@ -37,6 +37,9 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.video)
     implementation(libs.camera.view)
+    // CameraX hands results back as Guava's ListenableFuture but does not put that type on
+    // the compile classpath. Guava is already in the app through Media3.
+    implementation(libs.coroutines.guava)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.coroutines.android)

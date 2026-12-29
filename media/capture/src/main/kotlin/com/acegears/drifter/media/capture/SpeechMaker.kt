@@ -183,7 +183,7 @@ class SpeechMaker @Inject constructor(
                     _state.update { it.copy(progress = (index + 1) * 90 / chunks.size) }
                 }
                 if (problem == null) {
-                    val info = withContext(Dispatchers.IO) { join(parts, chunks, combined) }
+                    val info = withContext(Dispatchers.IO) { join(parts, chunks, combined, clean.volume) }
                     if (info == null) {
                         problem = "The speech engine produced sound in a form Drifter cannot join (it must be 16-bit)."
                     } else {
@@ -247,6 +247,8 @@ class SpeechMaker @Inject constructor(
 
         override fun onDone(utteranceId: String?) = finished(utteranceId, ok = true)
 
+        // Android still requires this older form to be implemented.
+        @Suppress("OVERRIDE_DEPRECATION")
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) = finished(utteranceId, ok = false)
 
@@ -284,9 +286,10 @@ class SpeechMaker @Inject constructor(
     /**
      * Joins the engine's WAV files into [target] with silence after the pieces that end a
      * paragraph. Null when a piece is not plain 16-bit sound, the pieces differ in format,
-     * or nothing was produced.
+     * or nothing was produced. Engines apply loudness only when speaking aloud, so [volume]
+     * is applied to the samples here.
      */
-    private fun join(parts: List<File>, chunks: List<SpeechChunk>, target: File): WavInfo? = try {
+    private fun join(parts: List<File>, chunks: List<SpeechChunk>, target: File, volume: Float): WavInfo? = try {
         RandomAccessFile(target, "rw").use { out ->
             var format: WavInfo? = null
             var total = 0L
@@ -294,7 +297,7 @@ class SpeechMaker @Inject constructor(
             out.write(ByteArray(Wav.HEADER_BYTES))
             val buffer = ByteArray(1 shl 16)
             for ((index, part) in parts.withIndex()) {
-                val info = FileInputStream(part).use { input -> copySound(input, out, buffer) } ?: return null
+                val info = FileInputStream(part).use { input -> copySound(input, out, buffer, volume) } ?: return null
                 val first = format
                 if (first == null) {
                     format = info
@@ -327,23 +330,44 @@ class SpeechMaker @Inject constructor(
      * Appends the samples of one WAV file to [out]. Returns its format with the number of
      * bytes copied (the file's own length field is not trusted), or null if it is not 16-bit.
      */
-    private fun copySound(input: FileInputStream, out: RandomAccessFile, buffer: ByteArray): WavInfo? {
+    private fun copySound(input: FileInputStream, out: RandomAccessFile, buffer: ByteArray, volume: Float): WavInfo? {
         val header = ByteArray(Wav.HEADER_BYTES)
-        var read = 0
-        while (read < header.size) {
-            val got = input.read(header, read, header.size - read)
-            if (got < 0) return null
-            read += got
-        }
+        if (readBlock(input, header) < header.size) return null
         val format = Wav.parse(header) ?: return null
         var copied = 0L
         while (true) {
-            val got = input.read(buffer)
-            if (got < 0) break
+            // Whole blocks, so that the two bytes of a sample are never split between reads.
+            val got = readBlock(input, buffer)
+            if (got <= 0) break
+            if (volume < 1f) quieten(buffer, got, volume)
             out.write(buffer, 0, got)
             copied += got
+            if (got < buffer.size) break
         }
         return format.copy(dataBytes = copied)
+    }
+
+    /** Fills [buffer] from [input] as far as the file goes; returns how many bytes were read. */
+    private fun readBlock(input: FileInputStream, buffer: ByteArray): Int {
+        var read = 0
+        while (read < buffer.size) {
+            val got = input.read(buffer, read, buffer.size - read)
+            if (got < 0) break
+            read += got
+        }
+        return read
+    }
+
+    /** Multiplies the 16-bit little-endian samples in the first [length] bytes of [buffer] by [volume]. */
+    private fun quieten(buffer: ByteArray, length: Int, volume: Float) {
+        var at = 0
+        while (at + 1 < length) {
+            val sample = (buffer[at].toInt() and 0xFF) or (buffer[at + 1].toInt() shl 8)
+            val scaled = (sample * volume).toInt()
+            buffer[at] = scaled.toByte()
+            buffer[at + 1] = (scaled shr 8).toByte()
+            at += 2
+        }
     }
 
     private companion object {
