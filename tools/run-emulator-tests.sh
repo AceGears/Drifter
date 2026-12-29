@@ -111,11 +111,16 @@ echo "===== MINIFIED BUILD: DOES IT START ====="
 minified=0
 smoke_minified() {
     ./gradlew :app:assembleRelease --quiet || return 1
-    local unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
-    local tools
+    local unsigned tools key=""
+    unsigned="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
     tools="$(ls -d "$SDK"/build-tools/* | sort -V | tail -n 1)"
-    [ -f "$unsigned" ] && [ -f "$HOME/.android/debug.keystore" ] || { echo "nothing to sign, or no debug key on this machine"; return 1; }
-    "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+    # The Android tools keep their debug key in one of these places, depending on their version.
+    for candidate in "${ANDROID_USER_HOME:-/nonexistent}/debug.keystore" "$HOME/.android/debug.keystore" "$HOME/.config/.android/debug.keystore"; do
+        if [ -f "$candidate" ]; then key="$candidate"; break; fi
+    done
+    [ -n "$unsigned" ] || { echo "the release build left no APK in app/build/outputs/apk/release"; return 1; }
+    [ -n "$key" ] || { echo "no debug key on this machine (looked in ~/.android and ~/.config/.android)"; return 1; }
+    "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
         --ks-key-alias androiddebugkey --out minified-smoke.apk "$unsigned" || return 1
     "$ADB" uninstall com.acegears.drifter > /dev/null 2>&1 || true
     "$ADB" install minified-smoke.apk > /dev/null || return 1

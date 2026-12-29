@@ -64,7 +64,7 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Project file format: round trip, unknown fields, newer format refused, damaged files, repair of bad clip times | 5 |
 | Export sums: sizes on offer, output dimensions, bitrates, size estimates | 5 |
 | Export file names: unsafe characters, suggestions, never reusing a taken name | 3 |
-| Sound edits: delete, keep, silence, insert silence, duplicate, copy/paste, reverse, amplify, fades, clamping, joining pieces, stereo | 11 |
+| Sound edits: delete, keep, silence, insert silence, duplicate, copy/paste, reverse, amplify, fades, clamping, joining pieces, stereo | 12 |
 | Sound renderer and loudness peak | 2 |
 | Waveform peaks and their mapping through an edit | 2 |
 | WAV header: write, read, reject others, length cap | 3 |
