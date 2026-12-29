@@ -131,4 +131,36 @@ class FlacTest {
         assertNull(Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x79, 0x18, 0x00, 0x12)))
         assertNull(Flac.frameBlockSize(ByteArray(0)))
     }
+
+    @Test fun theCheckSumsAreTheFormatsOwn() {
+        // The usual check values for "123456789": CRC-8 (x^8+x^2+x+1) and CRC-16 (x^16+x^15+x^2+1), both from nothing, top bit first.
+        val digits = "123456789".toByteArray(Charsets.US_ASCII)
+        assertEquals(0xF4, Flac.crc8(digits, digits.size))
+        assertEquals(0xFEE8, Flac.crc16(digits, digits.size))
+    }
+
+    @Test fun aLastBlockCanBeWrittenAsItIs() {
+        // Three frames of stereo, as the 6th block (number 5) of a 44.1 kHz stream.
+        val samples = shortArrayOf(1, -1, 256, -256, 32767, -32768)
+        val frame = Flac.plainFrame(samples, frames = 3, channels = 2, sampleRate = 44_100, number = 5)
+        // Heading: sync, fixed blocks; size written out in 16 bits (7) and 44.1 kHz (9); two channels apart (1), 16 bits (4 << 1).
+        assertArrayEquals(bytes(0xFF, 0xF8, 0x79, 0x18, 5, 0x00, 0x02), frame.copyOfRange(0, 7))
+        assertEquals(Flac.crc8(frame, 7), frame[7].toInt() and 0xFF)
+        assertEquals(3, Flac.frameBlockSize(frame))
+        // Each channel: a heading saying "as it is", then its samples, high byte first.
+        assertArrayEquals(bytes(0x02, 0x00, 0x01, 0x01, 0x00, 0x7F, 0xFF), frame.copyOfRange(8, 15))
+        assertArrayEquals(bytes(0x02, 0xFF, 0xFF, 0xFF, 0x00, 0x80, 0x00), frame.copyOfRange(15, 22))
+        // And the check sum of all of it.
+        assertEquals(24, frame.size)
+        assertEquals(Flac.crc16(frame, 22), ((frame[22].toInt() and 0xFF) shl 8) or (frame[23].toInt() and 0xFF))
+    }
+
+    @Test fun aLastBlocksNumberAndRateAreWrittenTheFormatsWay() {
+        // A number past 127 takes two bytes; a rate without a code of its own is left to the opening block.
+        val frame = Flac.plainFrame(shortArrayOf(7), frames = 1, channels = 1, sampleRate = 11_025, number = 200)
+        assertArrayEquals(bytes(0xFF, 0xF8, 0x70, 0x08, 0xC3, 0x88, 0x00, 0x00), frame.copyOfRange(0, 8))
+        assertEquals(1, Flac.frameBlockSize(frame))
+        assertEquals(8 + 1 + 1 + 2 + 2, frame.size)
+        assertEquals(0x7A, Flac.plainFrame(shortArrayOf(7), 1, 1, 48_000, 0)[2].toInt() and 0xFF)
+    }
 }

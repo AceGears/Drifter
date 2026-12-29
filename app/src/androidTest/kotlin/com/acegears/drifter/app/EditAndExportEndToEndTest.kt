@@ -149,6 +149,9 @@ class EditAndExportEndToEndTest {
         compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
 
         // The tempo is asked for with a slider and applied; the screen then says what will be heard.
+        // The tools are in rows that scroll sideways inside a page that scrolls down, and scrolling to a
+        // button only moves its row. The page is taken to its end by its last line first.
+        compose.onNode(hasText("Edits are saved automatically", substring = true)).performScrollTo()
         compose.onNode(hasText("Tempo") and hasClickAction()).performScrollTo().performClick()
         compose.waitFor("the tempo dialog") { shows("Tempo of the whole sound") }
         compose.onNode(hasContentDescription("Tempo of the whole sound")).performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }

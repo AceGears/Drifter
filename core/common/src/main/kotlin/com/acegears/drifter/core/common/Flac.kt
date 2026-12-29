@@ -120,6 +120,91 @@ object Flac {
         }
     }
 
+    /**
+     * One block of sound written as it is, without compression: a whole, valid frame that any
+     * FLAC decoder gives back sample for sample. It is for the end of a sound where an
+     * encoder leaves the last, shorter block out (Android 8.0's does). [samples] holds
+     * [frames] frames, channels interleaved; [number] is how many blocks come before it.
+     */
+    fun plainFrame(samples: ShortArray, frames: Int, channels: Int, sampleRate: Int, number: Long): ByteArray {
+        require(frames in 1..65_536 && channels in 1..8 && number in 0 until (1L shl 31) && samples.size >= frames * channels)
+        val out = java.io.ByteArrayOutputStream(16 + frames * channels * 2)
+        // Sync and "every block the same size"; the size written out below in sixteen bits, and the rate's code.
+        out.write(0xFF)
+        out.write(0xF8)
+        out.write(0x70 or rateCode(sampleRate))
+        // Channels each on their own, sixteen bits a sample.
+        out.write(((channels - 1) shl 4) or (4 shl 1))
+        writeNumber(out, number)
+        out.write((frames - 1) shr 8)
+        out.write(frames - 1)
+        val heading = out.toByteArray()
+        out.write(crc8(heading, heading.size))
+        for (channel in 0 until channels) {
+            out.write(0x02) // a channel's samples as they are
+            for (frame in 0 until frames) {
+                val sample = samples[frame * channels + channel].toInt()
+                out.write(sample shr 8)
+                out.write(sample)
+            }
+        }
+        val body = out.toByteArray()
+        val sum = crc16(body, body.size)
+        out.write(sum shr 8)
+        out.write(sum)
+        return out.toByteArray()
+    }
+
+    /** The format's code for a usual sample rate; 0 says "as the opening block has it". */
+    private fun rateCode(sampleRate: Int): Int = when (sampleRate) {
+        88_200 -> 1
+        176_400 -> 2
+        192_000 -> 3
+        8_000 -> 4
+        16_000 -> 5
+        22_050 -> 6
+        24_000 -> 7
+        32_000 -> 8
+        44_100 -> 9
+        48_000 -> 10
+        96_000 -> 11
+        else -> 0
+    }
+
+    /** A block's number, written the way UTF-8 writes a character: small numbers in one byte, larger ones in more. */
+    private fun writeNumber(out: java.io.ByteArrayOutputStream, number: Long) {
+        if (number < 0x80) {
+            out.write(number.toInt())
+            return
+        }
+        var followers = 1
+        while (followers < 5 && number >= (1L shl (6 * followers + 6 - followers))) followers++
+        // The first byte: as many set bits as there are bytes, a clear one, then the number's top bits.
+        val lead = (0xFF shl (7 - followers)) and 0xFF
+        out.write(lead or (number shr (6 * followers)).toInt())
+        for (i in followers - 1 downTo 0) out.write(0x80 or ((number shr (6 * i)).toInt() and 0x3F))
+    }
+
+    /** The check sum of a frame's heading: eight bits, x^8 + x^2 + x + 1, top bit first, from nothing. */
+    fun crc8(bytes: ByteArray, count: Int): Int {
+        var sum = 0
+        for (i in 0 until count) {
+            sum = sum xor (bytes[i].toInt() and 0xFF)
+            repeat(8) { sum = if (sum and 0x80 != 0) ((sum shl 1) xor 0x07) and 0xFF else (sum shl 1) and 0xFF }
+        }
+        return sum
+    }
+
+    /** The check sum of a whole frame: sixteen bits, x^16 + x^15 + x^2 + 1, top bit first, from nothing. */
+    fun crc16(bytes: ByteArray, count: Int): Int {
+        var sum = 0
+        for (i in 0 until count) {
+            sum = sum xor ((bytes[i].toInt() and 0xFF) shl 8)
+            repeat(8) { sum = if (sum and 0x8000 != 0) ((sum shl 1) xor 0x8005) and 0xFFFF else (sum shl 1) and 0xFFFF }
+        }
+        return sum
+    }
+
     private fun isHeader(bytes: ByteArray): Boolean {
         if (bytes.size < HEADER_BYTES) return false
         val letters = bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()

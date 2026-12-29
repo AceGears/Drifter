@@ -34,7 +34,7 @@ and tests on Android emulators (versions 8.0 to 16 since the gap fixes that foll
 | 6 | Fully functional Music Player | **First version** | Library, playback, queue, background service, equalizer and effects, sleep timer, speed and pitch, A–B repeat, lyrics, carousel home, Now Playing, search, playlists, Android Auto browsing. Scan, search, play, pause and Now Playing tested end to end on the emulator. Missing: crossfade, ReplayGain, parametric equalizer, tag editing, multi-select, and more (`CLAUDE.md` §28, items 4–5) |
 | 7 | Fully functional Music Editor | **First version** | One sound at a time: waveform, selection, trim, cut, silence, duplicate, copy and paste, reverse, volume, normalize, fades, undo, preview, export. Decode and export tested sample-exactly on the emulator. Missing, and it is most of the specification's list: multi-track mixing, joining files, effects, equalizer, speed and pitch, crossfades, markers, MP3/FLAC/OGG output |
 | 8 | Fully functional Video Player | **First version** | Library, player, gestures, subtitles (tracks and files), picture sizes, speed, A–B repeat, picture in picture. Listing and playing tested on the emulator. Missing: picture enhancement, playlists, background audio, screenshots, chapters, frame stepping, seek previews |
-| 9 | Fully functional Video Editor | **First version** | One track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export. Trimmed and joined exports tested on the emulator. Missing, and it is most of the specification's list: extra tracks and layers, images, transitions, effects, text, speed, crop/rotate, clip volume, colour, stabilisation, keyframes |
+| 9 | Fully functional Video Editor | **First version** | One track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, picture shape, joined export; per clip volume, sound fades, speed, turn, flip and crop; fades through black or white between clips and at the end; text on the picture; a preview that plays the export's own description. Each tool is measured on exported frames or samples on the emulator. Missing, and it is still much of the specification's list: extra tracks and layers, images, transitions in which two clips are seen at once, picture effects, fonts and animated text, colour, stabilisation, keyframes |
 | 10 | Comprehensive media library management | **First version** | Music: tracks, albums, artists, genres, folders, favourites, playlists (with M3U import and export), duplicates, hidden tracks, excluded folders. Video: tabs, folders, search, sort, hidden, favourites. Missing: tag editing, custom artwork, file operations, batch actions, video playlists |
 | 11 | Professional audio enhancement system | **First version** | Software 10-band equalizer with presets, preamp, bass, treble, balance, width, mono, limiter; the maths is unit-tested (15 tests). Never heard. Missing: parametric equalizer, virtual surround, ReplayGain, per-output presets |
 | 12 | Real-time audio visualizers | **First version** | Eight styles driven by the sound actually played; analysis unit-tested on tones (27 tests). Never seen moving; not exercised on the emulator. Missing: four of the twelve styles, a full-screen visualizer |
@@ -81,9 +81,11 @@ In the order the specification ranks its priorities:
 1. **A phone.** Everything about real hardware and everything judged by eye and ear is
    unknown. The checklist is at the end of `feature-completion.md`.
 2. **The editors' tools.** The Music Editor and Video Editor have their foundations
-   (non-destructive projects, undo, preview, export) and their basic cuts. Effects,
-   transitions, text, speed, extra tracks, colour and the rest are the largest body of
-   unbuilt work, and several need the project model extended first.
+   (non-destructive projects, undo, preview, export), their cuts and a first set of tools
+   (video: clip volume, fades, speed, turn, flip, crop, fades between clips, text; sound:
+   tempo and pitch, FLAC). Extra tracks, effects, overlapping transitions, colour and the
+   rest are still the largest body of unbuilt work, and several need the project model
+   extended first.
 3. **The players' remaining features** (crossfade, ReplayGain, picture enhancement,
    playlists for video, tag editing).
 4. **Looks**: theme ambience, four visualizer styles, custom backgrounds and fonts.

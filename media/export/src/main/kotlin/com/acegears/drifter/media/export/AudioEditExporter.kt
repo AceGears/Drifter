@@ -183,6 +183,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         }
         val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_FLAC)
         var opened = false
+        // Android 8.0's encoder gives the sound alone, a block at a time, and never its last, shorter
+        // block. What it gives is counted, and what it leaves out is written here at the end.
+        var ownOpening = false
+        var blockSize = 0
+        var blocks = 0L
+        var encodedFrames = 0L
+        val unencoded = Unencoded(channels)
         try {
             BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
                 // The opening block comes once, as set-up data: in the output format, as a buffer, or both.
@@ -192,6 +199,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                     // The description alone is given its letters and headings; a whole opening is written as it is.
                     out.write(Flac.wrap(bytes) ?: bytes)
                     opened = true
+                    unencoded.clear()
                 }
                 encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 encoder.start()
@@ -217,6 +225,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                                 buffer.order(ByteOrder.nativeOrder()).asShortBuffer().put(block, 0, got * channels)
                                 encoder.queueInputBuffer(index, 0, got * channels * 2, time, 0)
                                 position += got
+                                if (!opened || ownOpening) unencoded.add(block, got)
                                 onProgress((position * 100 / total).toInt())
                             }
                         }
@@ -234,20 +243,46 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                         } else if (info.size > 0) {
                             val bytes = ByteArray(info.size)
                             data.get(bytes)
-                            // Android 8's encoder hands its opening block over as ordinary data, at the front of what it writes.
-                            if (!opened && bytes.size >= 4 && bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()) opened = true
+                            // An encoder may hand its opening block over as ordinary data, at the front of what it writes.
+                            if (!opened && bytes.size >= 4 && bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()) {
+                                opened = true
+                                unencoded.clear()
+                            }
                             if (!opened) {
                                 // Android 8.0's encoder gives the sound alone. The opening is then written here,
                                 // from what the first frame says of itself; a file without one nothing can read.
-                                val blockSize = Flac.frameBlockSize(bytes)
-                                check(blockSize != null) { "The FLAC encoder began with neither an opening block nor a frame (${bytes.take(4).joinToString(" ") { "%02X".format(it) }})" }
-                                out.write(Flac.header(FlacInfo(sampleRate, channels, 16, 0), blockSize))
+                                val first = Flac.frameBlockSize(bytes)
+                                check(first != null) { "The FLAC encoder began with neither an opening block nor a frame (${bytes.take(4).joinToString(" ") { "%02X".format(it) }})" }
+                                out.write(Flac.header(FlacInfo(sampleRate, channels, 16, 0), first))
                                 opened = true
+                                ownOpening = true
+                                blockSize = first
+                            }
+                            if (ownOpening) {
+                                val size = Flac.frameBlockSize(bytes)
+                                check(size != null) { "The FLAC encoder gave something that is not a frame" }
+                                blocks++
+                                encodedFrames += size
+                                unencoded.keepLast(position - encodedFrames)
                             }
                             out.write(bytes)
                         }
                         encoder.releaseOutputBuffer(index, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                    }
+                }
+                if (ownOpening) {
+                    // The end of the sound that never came back, as blocks written as they are: exact, only not compressed.
+                    var left = total - encodedFrames
+                    check(left >= 0) { "The FLAC encoder gave more sound than it was given" }
+                    val tail = if (left > 0) unencoded.last(left) else null
+                    check(left == 0L || tail != null) { "The FLAC encoder left out $left frames, more than were kept to write" }
+                    var at = 0
+                    while (left > 0 && tail != null) {
+                        val count = min(left, blockSize.toLong()).toInt()
+                        out.write(Flac.plainFrame(tail.copyOfRange(at * channels, (at + count) * channels), count, channels, sampleRate, blocks++))
+                        at += count
+                        left -= count
                     }
                 }
             }
@@ -266,6 +301,39 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
             check(Flac.setTotalFrames(header, total)) { "The FLAC encoder's opening block is not one" }
             file.seek(0)
             file.write(header)
+        }
+    }
+
+    /** Sound given to an encoder that has not come back as a frame yet: the end of it, if the encoder leaves that out. */
+    private class Unencoded(private val channels: Int) {
+        private val held = ArrayDeque<ShortArray>()
+        private var frames = 0L
+
+        fun add(samples: ShortArray, count: Int) {
+            held.addLast(samples.copyOf(count * channels))
+            frames += count
+        }
+
+        /** Lets go of everything but the last [count] frames (whole pieces are kept). */
+        fun keepLast(count: Long) {
+            while (held.isNotEmpty() && frames - held.first().size / channels >= count) frames -= held.removeFirst().size / channels
+        }
+
+        fun clear() {
+            held.clear()
+            frames = 0
+        }
+
+        /** The last [count] frames, or null when fewer are held. */
+        fun last(count: Long): ShortArray? {
+            if (count > frames) return null
+            val all = ShortArray((frames * channels).toInt())
+            var at = 0
+            for (piece in held) {
+                piece.copyInto(all, at)
+                at += piece.size
+            }
+            return all.copyOfRange(all.size - (count * channels).toInt(), all.size)
         }
     }
 

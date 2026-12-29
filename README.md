@@ -9,8 +9,10 @@ Video Player (library, player, gestures, subtitles, picture in picture) are writ
 project builds in GitHub Actions. A video can be trimmed, converted or have its sound
 extracted. The Music Editor is a first single-track version (waveform editing, undo, export
 to M4A or WAV) with a voice recorder. The Video Editor is a first single-track version
-(join, split, trim, mute and reorder clips, with a preview and undo, exported as one
-video); effects, transitions and text are not built. There is a screen recorder, a camera
+(join, split, trim, mute and reorder clips; per clip volume, fades, speed, turn, flip and
+crop; fades through black or white between clips; text on the picture; a preview and
+undo; exported as one video); more tracks, picture effects and transitions that overlap
+two clips are not built. There is a screen recorder, a camera
 recorder and text-to-speech using the phone's own speech engine. Now Playing has music
 visualizers worked out from the sound being played. Phase 13 was an audit of security,
 accessibility and performance by reading the code, with fixes: every build now also
