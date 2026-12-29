@@ -31,6 +31,7 @@ import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
+import com.acegears.drifter.feature.widgets.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,7 +43,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltAndroidApp
-class DrifterApplication : Application()
+class DrifterApplication : Application() {
+
+    @Inject lateinit var widgetUpdater: WidgetUpdater
+
+    override fun onCreate() {
+        super.onCreate()
+        // Home-screen widgets must follow playback even when no screen of the app is open.
+        widgetUpdater.start()
+    }
+}
 
 @HiltViewModel
 class AppViewModel @Inject constructor(

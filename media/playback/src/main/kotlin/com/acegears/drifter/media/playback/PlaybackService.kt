@@ -6,7 +6,6 @@ import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -28,6 +27,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
 import com.acegears.drifter.core.common.EmbeddedLyrics
+import com.acegears.drifter.core.common.NowPlayingSnapshot
 import com.acegears.drifter.core.common.QueueSnapshot
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.RepeatMode
@@ -62,6 +62,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var queueStore: QueueStore
     @Inject lateinit var audioEffects: AudioEffectsController
     @Inject lateinit var lyrics: LyricsRepository
+    @Inject lateinit var nowPlaying: NowPlayingStore
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -72,6 +73,10 @@ class PlaybackService : MediaLibraryService() {
     private var startedTrackId = -1L
     private var consecutiveErrors = 0
     private var periodicSave: Job? = null
+    private val browser by lazy { LibraryBrowser(repository) }
+
+    /** The last folder of tracks a media browser listed; see onSetMediaItems. */
+    private var lastTrackParent: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -128,6 +133,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        nowPlaying.publish(nowPlaying.snapshot.value?.paused())
         saveQueue()
         periodicSave?.cancel()
         session?.release()
@@ -152,6 +158,32 @@ class PlaybackService : MediaLibraryService() {
             player.setMediaItems(saved.tracks.map { it.toMediaItem() }, saved.index, saved.positionMs)
         }
         restored = true
+        publishNowPlaying()
+    }
+
+    /** Tells widgets and anything else outside the player what is playing now. */
+    private fun publishNowPlaying() {
+        val item = player.currentMediaItem
+        if (item == null) {
+            nowPlaying.publish(null)
+            return
+        }
+        val metadata = item.mediaMetadata
+        val reported = player.duration
+        nowPlaying.publish(
+            NowPlayingSnapshot(
+                trackId = item.trackId,
+                title = metadata.title?.toString().orEmpty(),
+                artist = metadata.artist?.toString().orEmpty(),
+                album = metadata.albumTitle?.toString().orEmpty(),
+                artworkUri = metadata.artworkUri?.toString().orEmpty(),
+                isPlaying = player.isPlaying,
+                positionMs = player.currentPosition.coerceAtLeast(0),
+                durationMs = if (reported != C.TIME_UNSET && reported > 0) reported else item.knownDurationMs,
+                shuffle = player.shuffleModeEnabled,
+                repeatMode = player.repeatMode.toModel(),
+            ),
+        )
     }
 
     private fun saveQueue() {
@@ -181,6 +213,20 @@ class PlaybackService : MediaLibraryService() {
 
     private val playerListener = object : Player.Listener {
 
+        override fun onEvents(player: Player, events: Player.Events) {
+            val worthShowing = events.containsAny(
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                Player.EVENT_REPEAT_MODE_CHANGED,
+                Player.EVENT_TIMELINE_CHANGED,
+                Player.EVENT_MEDIA_METADATA_CHANGED,
+            )
+            if (worthShowing && restored) publishNowPlaying()
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val finished = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                 reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
@@ -201,6 +247,8 @@ class PlaybackService : MediaLibraryService() {
                     while (isActive) {
                         delay(SAVE_INTERVAL_MS)
                         saveQueue()
+                        // Also moves the progress bar on widgets, every ten seconds while playing.
+                        publishNowPlaying()
                     }
                 }
             } else {
@@ -291,12 +339,36 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+            // A browser such as Android Auto asks to play one track by id. Queue the rest of
+            // the list it was picked from, so that next and previous do something.
+            val single = mediaItems.singleOrNull()
+            val parent = lastTrackParent
+            val fromBrowser = single != null && single.localConfiguration == null && single.requestMetadata.mediaUri == null
+            if (fromBrowser && parent != null) {
+                val siblings = browser.tracksOf(parent)
+                val index = siblings?.indexOfFirst { it.id.toString() == single?.mediaId } ?: -1
+                if (siblings != null && index >= 0) {
+                    return@future MediaSession.MediaItemsWithStartPosition(siblings.map { it.toMediaItem() }, index, C.TIME_UNSET)
+                }
+            }
+            val resolved = resolve(mediaItems)
+            val index = if (startIndex == C.INDEX_UNSET) startIndex else startIndex.coerceIn(0, (resolved.size - 1).coerceAtLeast(0))
+            MediaSession.MediaItemsWithStartPosition(resolved, index, startPositionMs)
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<MediaItem>> =
-            Futures.immediateFuture(LibraryResult.ofItem(rootItem(), params))
+            Futures.immediateFuture(LibraryResult.ofItem(this@PlaybackService.browser.root(), params))
 
         override fun onGetChildren(
             session: MediaLibrarySession,
@@ -306,14 +378,15 @@ class PlaybackService : MediaLibraryService() {
             pageSize: Int,
             params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-            if (parentId != ROOT_ID) {
+            val all = this@PlaybackService.browser.children(parentId)
+            if (all == null) {
                 LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             } else {
-                val all = repository.tracks().first()
+                if (all.firstOrNull()?.mediaMetadata?.isPlayable == true) lastTrackParent = parentId
                 val size = pageSize.coerceAtLeast(1)
                 val from = (page.coerceAtLeast(0).toLong() * size).coerceAtMost(all.size.toLong()).toInt()
                 val to = (from + size).coerceAtMost(all.size)
-                LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to).map { it.toMediaItem() }), params)
+                LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to)), params)
             }
         }
 
@@ -322,12 +395,8 @@ class PlaybackService : MediaLibraryService() {
             browser: MediaSession.ControllerInfo,
             mediaId: String,
         ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
-            val track = mediaId.toLongOrNull()?.let { repository.tracksByIds(listOf(it)).firstOrNull() }
-            when {
-                mediaId == ROOT_ID -> LibraryResult.ofItem(rootItem(), null)
-                track != null -> LibraryResult.ofItem(track.toMediaItem(), null)
-                else -> LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-            }
+            val item = this@PlaybackService.browser.item(mediaId)
+            if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
     }
 
@@ -347,20 +416,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun rootItem(): MediaItem = MediaItem.Builder()
-        .setMediaId(ROOT_ID)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle("Drifter")
-                .setIsBrowsable(true)
-                .setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                .build(),
-        )
-        .build()
-
     private companion object {
-        const val ROOT_ID = "drifter_root"
         const val SAVE_INTERVAL_MS = 10_000L
         const val MAX_CONSECUTIVE_ERRORS = 5
     }

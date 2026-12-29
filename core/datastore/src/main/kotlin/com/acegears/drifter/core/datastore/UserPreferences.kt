@@ -58,6 +58,8 @@ data class UserPreferences(
     val carouselSingleStep: Boolean = true,
     // Lyrics
     val lyricsTextScale: Float = 1f,
+    /** What was last playing, encoded by `NowPlayingSnapshot.encode()`; drawn by widgets. */
+    val nowPlayingSnapshot: String = "",
 ) {
     /** The mode to show at launch. */
     val startMode: AppMode get() = if (openLastMode) lastMode else defaultMode
@@ -100,6 +102,8 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setCarouselReflection(on: Boolean) = store.edit { it[Keys.CAROUSEL_REFLECTION] = on }.unit()
     suspend fun setCarouselSingleStep(on: Boolean) = store.edit { it[Keys.CAROUSEL_SINGLE_STEP] = on }.unit()
     suspend fun setLyricsTextScale(scale: Float) = store.edit { it[Keys.LYRICS_SCALE] = scale.coerceIn(0.8f, 1.6f) }.unit()
+
+    suspend fun setNowPlayingSnapshot(encoded: String) = store.edit { it[Keys.NOW_PLAYING] = encoded }.unit()
 
     suspend fun addCustomEqPreset(encoded: String) {
         store.edit { it[Keys.EQ_PRESETS] = it[Keys.EQ_PRESETS].orEmpty() + encoded }
@@ -145,6 +149,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             carouselReflection = prefs[Keys.CAROUSEL_REFLECTION] ?: defaults.carouselReflection,
             carouselSingleStep = prefs[Keys.CAROUSEL_SINGLE_STEP] ?: defaults.carouselSingleStep,
             lyricsTextScale = prefs[Keys.LYRICS_SCALE] ?: defaults.lyricsTextScale,
+            nowPlayingSnapshot = prefs[Keys.NOW_PLAYING] ?: defaults.nowPlayingSnapshot,
         )
     }
 
@@ -178,5 +183,6 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val CAROUSEL_REFLECTION = booleanPreferencesKey("carousel_reflection")
         val CAROUSEL_SINGLE_STEP = booleanPreferencesKey("carousel_single_step")
         val LYRICS_SCALE = floatPreferencesKey("lyrics_text_scale")
+        val NOW_PLAYING = stringPreferencesKey("now_playing_snapshot")
     }
 }

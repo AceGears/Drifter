@@ -118,6 +118,14 @@ fun SettingsScreen(
                         onPickFolder = { pickingFolder = true },
                         onClearPlays = { confirmClearPlays = true },
                     )
+                    item(key = "widgets-header") { SectionHeader("Home-screen widget") }
+                    item(key = "widgets") {
+                        InfoRow(
+                            title = "Drifter player widget",
+                            subtitle = "Add it from your home screen's widget list and resize it from 2 × 1 to 4 × 4. " +
+                                "Each widget has its own settings: touch and hold the widget, then choose its settings.",
+                        )
+                    }
                     item(key = "about-header") { SectionHeader("About") }
                     item(key = "about") {
                         InfoRow(
