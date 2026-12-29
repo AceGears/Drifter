@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 // Media made on the spot for instrumentation tests. Only ever an androidTestImplementation
