@@ -28,7 +28,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit tests (pure modules)
-        run: ./gradlew :core:model:build :core:common:test --stacktrace
+        # --rerun makes the tests execute every time instead of being restored from cache,
+        # so each run's log lists them.
+        run: ./gradlew :core:model:build :core:common:test --rerun --stacktrace
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
