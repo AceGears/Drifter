@@ -50,6 +50,22 @@ Every limitation falls into one of three kinds:
 | C1.4 | Transitions between clips: fade through black, fade through white, 0.2 to 4 s, per join, and at the project's end; rules, composition, a panel | done: 14 unit tests; 4 emulator tests measure exported frames (Android 9 to 17; on 8.0 three of the four, the fourth gets no frame to look at); a test through the screen. A crossfade, slide, wipe and the like need overlapping sequences: not built |
 | C1.5 | Text on the picture: words on a clip, with when they show, where, size and colour; rules, composition (`ClipTextOverlay`), a panel | done: 15 unit tests; 3 emulator tests measure exported frames (drawn where put, only during its time, on a later clip at that clip's time, in its colour); a test through the screen types, changes and removes words. Fonts, animation, dragging on the picture and text across a join are not built |
 
+### Stage C2 in steps (Music Editor tools)
+
+The Music Editor's rules are one renderer (`AudioRenderer`) used by preview, export and
+measuring, so a tool is built there once. Each step: rules test-first, then the export
+measured on the exported samples, then the control with a test through the screen.
+
+| Step | What | State |
+|---|---|---|
+| C2.1 | FLAC output: lossless, by the phone's encoder, with the sound's length written into the file afterwards | see below |
+| C2.2 | Speed and pitch of the whole edited sound: tempo without changing pitch, pitch without changing tempo, both pure (a resampler and an overlap-add time stretcher beside `AudioRenderer`), as a last stage so the cuts and their positions stay as they are | next |
+| C2.3 | Effects that keep the length: the player's equalizer chain applied to an edit; smoothing (a short crossfade) at cuts | pending |
+| C2.4 | Joining files: an edit made of several sources, which the model (one source) must be extended for | pending |
+| C2.5 | A second track mixed under the first (music under a voice) | pending |
+| — | MP3 output | **not possible as things are**: Android has no MP3 encoder, and adding one means a third-party library built for the phone. Not done without the owner's say; M4A and FLAC cover small and exact |
+| — | OGG (Opus) output | possible on Android 10 and later with the phone's encoder once C2.2's resampler exists (Opus wants 48 kHz); after C2.2 |
+
 ## Stage B — cannot be done from here
 
 Kept in `known-limitations.md`, each with the reason: everything under "needs a phone or a

@@ -63,10 +63,11 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                     throw cancelled
                 } catch (_: IOException) {
                     ExportOutcome.Failed("The file could not be written. Check that there is free storage.")
-                } catch (_: IllegalStateException) {
-                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder could not encode this sound. Try WAV instead.")
-                } catch (_: IllegalArgumentException) {
-                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder does not accept this sample rate. Try WAV instead.")
+                } catch (error: IllegalStateException) {
+                    // The reason goes with the outcome for tests and diagnosis; it is not shown, stored or logged.
+                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder could not encode this sound. Try WAV instead.", error.message.orEmpty())
+                } catch (error: IllegalArgumentException) {
+                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder does not accept this sample rate. Try WAV instead.", error.message.orEmpty())
                 }
             }
         }
@@ -231,10 +232,12 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                         if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
                             open(data)
                         } else if (info.size > 0) {
-                            // Frames before any opening block would make a file nothing can read.
-                            check(opened) { "The FLAC encoder gave frames before its opening block" }
                             val bytes = ByteArray(info.size)
                             data.get(bytes)
+                            // Android 8's encoder hands its opening block over as ordinary data, at the front of what it writes.
+                            if (!opened && Flac.describe(bytes) != null) opened = true
+                            // Frames before any opening block would make a file nothing can read.
+                            check(opened) { "The FLAC encoder gave frames before its opening block" }
                             out.write(bytes)
                         }
                         encoder.releaseOutputBuffer(index, false)
