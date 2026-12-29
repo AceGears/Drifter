@@ -24,6 +24,7 @@ import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -127,8 +128,8 @@ class MoreScreensTest {
         compose.waitFor("the time stamps to be gone") { !shows("[00:00.50]", substring = true) }
     }
 
-    @Test
-    fun aVideoEditorProjectIsMadeSplitAndUndone() {
+    /** Makes a six-second video, starts a Video Editor project from it and waits for the editor. */
+    private fun openTheEditorWithOneClip() {
         val file = TestMedia.scratch(appContext, "editor-clip.mp4")
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))
         TestMedia.addToLibrary(appContext, file, "$clip.mp4", "video/mp4", clipFolder)
@@ -146,6 +147,26 @@ class MoreScreensTest {
 
         // The editor: a preview, a timeline with the one clip, nothing to undo yet.
         compose.waitFor("the editor with its clip", timeoutMs = 30_000) { says("Preview") && says("Clip 1 of 1", substring = true) }
+    }
+
+    @Test
+    fun theEditorsPreviewPlaysTheProject() {
+        openTheEditorWithOneClip()
+        // Pressing the picture plays; the clock leaves zero, which only a playing preview does.
+        compose.onNode(hasContentDescription("Preview")).performClick()
+        compose.waitFor("the preview to be playing and past its first second", timeoutMs = 90_000) {
+            !shows("0:00 / 0:06") && !shows("cannot be", substring = true)
+        }
+        compose.onNode(hasContentDescription("Preview")).performClick()
+        compose.waitFor("the preview to be paused") { says("Play") }
+        assertTrue("the preview reported a failure", !shows("cannot be", substring = true))
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+        compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+    }
+
+    @Test
+    fun aVideoEditorProjectIsMadeSplitAndUndone() {
+        openTheEditorWithOneClip()
         compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
         compose.waitFor("the clip's tools") { shows("Split") && shows("Trim") }
 

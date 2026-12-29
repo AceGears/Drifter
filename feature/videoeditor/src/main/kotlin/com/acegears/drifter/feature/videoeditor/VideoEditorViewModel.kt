@@ -14,8 +14,8 @@ import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.Timeline
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.media.export.ProjectStore
-import com.acegears.drifter.media.playback.PreviewState
-import com.acegears.drifter.media.playback.ProjectPreview
+import com.acegears.drifter.media.export.PreviewState
+import com.acegears.drifter.media.export.ProjectPreview
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job

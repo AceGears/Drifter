@@ -4,37 +4,23 @@ import android.content.Context
 import android.media.MediaCodec
 import android.os.Build
 import androidx.media3.common.C
-import androidx.media3.common.Effect
-import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.effect.Crop
-import androidx.media3.effect.Presentation
-import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
-import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
-import com.acegears.drifter.core.common.Clip
-import com.acegears.drifter.core.common.ClipLook
-import com.acegears.drifter.core.common.ClipSound
-import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.ExportPlan
-import com.acegears.drifter.core.common.FrameSize
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.VideoCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
-import kotlin.math.min
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -139,7 +125,7 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
         val canvas = if (audioOnly) null else ExportPlan.canvas(project)
         val single = project.clips.singleOrNull()
         if (single != null) {
-            transformer.start(edited(single, project, audioOnly, silenceAll, canvas), path)
+            transformer.start(ProjectComposition.edited(single, project, audioOnly, silenceAll, canvas), path)
             return
         }
         val carriesSound = !silenceAll && project.clips.any { !it.muted }
@@ -154,7 +140,7 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
                 // A muted clip in a sound-only export is that much silence.
                 sequence.addGap(clip.durationMs * 1000)
             } else {
-                sequence.addItem(edited(clip, project, audioOnly, silenceAll, canvas))
+                sequence.addItem(ProjectComposition.edited(clip, project, audioOnly, silenceAll, canvas))
             }
         }
         val composition = Composition.Builder(sequence.build())
@@ -164,56 +150,6 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             composition.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
         }
         transformer.start(composition.build(), path)
-    }
-
-    private fun edited(clip: Clip, project: Project, audioOnly: Boolean, silenceAll: Boolean, canvas: FrameSize?): EditedMediaItem {
-        val media = MediaItem.Builder().setUri(clip.sourceUri)
-        // Only a clip that is really cut gets a cut; an untouched clip can then be copied as it is.
-        if (clip.startMs > 0 || clip.endMs < clip.sourceDurationMs) {
-            media.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(clip.startMs)
-                    .setEndPositionMs(if (clip.endMs >= clip.sourceDurationMs) C.TIME_END_OF_SOURCE else clip.endMs)
-                    .build(),
-            )
-        }
-        val edited = EditedMediaItem.Builder(media.build())
-        // Transformer changes the sound's speed with the picture's; its pitch rises and falls with it.
-        if (clip.speed != 1f) edited.setSpeed(ConstantSpeed(clip.speed))
-        val silent = clip.muted || (!audioOnly && silenceAll)
-        val sound: List<AudioProcessor> = if (silent || ClipSound.isUntouched(clip)) emptyList() else listOf(ClipGainProcessor(clip))
-        val picture = ArrayList<Effect>()
-        if (audioOnly) {
-            edited.setRemoveVideo(true)
-        } else {
-            if (silent) edited.setRemoveAudio(true)
-            picture += look(clip)
-            val shortSide = project.video.shortSide
-            when {
-                // Fitted whole inside the canvas: bars at the sides or top and bottom, nothing cropped.
-                canvas != null -> picture += Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
-                shortSide > 0 && shortSide < min(clip.width, clip.height) -> picture += Presentation.createForShortSide(shortSide)
-            }
-        }
-        if (sound.isNotEmpty() || picture.isNotEmpty()) edited.setEffects(Effects(sound, picture))
-        return edited.build()
-    }
-
-    /** A clip's own picture changes, in the order [ClipLook] fixes: crop, then flips, then the turn. */
-    private fun look(clip: Clip): List<Effect> {
-        val effects = ArrayList<Effect>()
-        if (clip.crop != CropRect.FULL) {
-            val edges = ClipLook.cropEdges(clip.crop)
-            effects += Crop(edges.left, edges.right, edges.bottom, edges.top)
-        }
-        if (clip.quarterTurns != 0 || clip.flipHorizontal || clip.flipVertical) {
-            // One transformation scales first and turns second; a flip is a scale of minus one.
-            effects += ScaleAndRotateTransformation.Builder()
-                .setScale(if (clip.flipHorizontal) -1f else 1f, if (clip.flipVertical) -1f else 1f)
-                .setRotationDegrees(ClipLook.counterClockwiseDegrees(clip))
-                .build()
-        }
-        return effects
     }
 
     private fun technical(error: ExportException): String = buildString {

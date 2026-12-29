@@ -49,14 +49,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.TextPromptDialog
-import com.acegears.drifter.media.playback.PreviewState
+import com.acegears.drifter.media.export.PreviewState
 import kotlinx.coroutines.launch
 
 private val SIDE_PANEL_WIDTH = 380.dp
@@ -212,8 +211,8 @@ fun VideoEditorScreen(
 }
 
 /**
- * The picture. The black rectangle is the exported frame; the clip being shown is fitted
- * inside it, with bars where its shape differs, as it will be in the export.
+ * The picture: the exported frame as the player draws it, each clip fitted inside it with
+ * bars where its shape differs, as it will be in the export.
  */
 @Composable
 private fun PreviewPane(project: Project, preview: PreviewState, viewModel: VideoEditorViewModel, modifier: Modifier = Modifier) {
@@ -229,26 +228,18 @@ private fun PreviewPane(project: Project, preview: PreviewState, viewModel: Vide
             )
             return@Box
         }
-        val current = project.clips.getOrNull(preview.clipIndex)
-        // Until the player reports the picture's size, the size noted when the clip was added is used.
-        val clipRatio = when {
-            preview.videoWidth > 0 && preview.videoHeight > 0 -> preview.videoWidth.toFloat() / preview.videoHeight
-            current != null && current.width > 0 && current.height > 0 -> current.width.toFloat() / current.height
-            else -> 16f / 9f
-        }
-        val canvas = ExportPlan.canvas(project)
-        val frameRatio = if (canvas != null) canvas.width.toFloat() / canvas.height else clipRatio
+        // The player draws the whole exported frame, bars included, so the view has its shape.
         Box(
             modifier = Modifier
                 .padding(Spacing.sm)
-                .aspectRatio(frameRatio)
+                .aspectRatio(preview.frame.width.toFloat() / preview.frame.height)
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             AndroidView(
                 factory = { viewContext -> SurfaceView(viewContext).also(viewModel::attach) },
                 onRelease = viewModel::detach,
-                modifier = Modifier.aspectRatio(clipRatio),
+                modifier = Modifier.matchParentSize(),
             )
             if (preview.isBuffering) CircularProgressIndicator(color = Color.White)
         }

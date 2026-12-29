@@ -13,6 +13,7 @@ object ExportPlan {
     private val SHORT_SIDES = listOf(2160, 1440, 1080, 720, 480)
     private const val ASSUMED_FRAME_RATE = 30
     private const val MAX_LONG_SIDE = 3840
+    const val PREVIEW_LONG_SIDE = 1280
 
     /** Sizes that can be chosen for a source: 0 (keep the source size) and every standard size below it. */
     fun shortSides(sourceWidth: Int, sourceHeight: Int): List<Int> {
@@ -83,6 +84,18 @@ object ExportPlan {
             height = height * MAX_LONG_SIDE / long
         }
         return FrameSize(even(width), even(height))
+    }
+
+    /**
+     * The frame the editor's preview is drawn in: the export's canvas, or the one clip as it
+     * is shown, with the same shape but no longer than [maxLongSide] on its long side (a
+     * preview need not be drawn at full size). Never enlarged; even sides.
+     */
+    fun previewFrame(project: Project, maxLongSide: Int = PREVIEW_LONG_SIDE): FrameSize {
+        val full = canvas(project) ?: project.clips.firstOrNull()?.let(ClipLook::shownSize) ?: FrameSize(1920, 1080)
+        val long = max(full.width, full.height)
+        if (long <= maxLongSide) return FrameSize(even(full.width.toDouble()), even(full.height.toDouble()))
+        return FrameSize(even(full.width.toDouble() * maxLongSide / long), even(full.height.toDouble() * maxLongSide / long))
     }
 
     /**

@@ -42,7 +42,7 @@ import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.RangeSlider
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
-import com.acegears.drifter.media.playback.PreviewState
+import com.acegears.drifter.media.export.PreviewState
 import java.util.Locale
 
 /** Timeline scales on offer, in dp for one second of video. */

@@ -229,6 +229,32 @@ class ClipToolsForExportTest {
     }
 }
 
+class PreviewFrameTest {
+    @Test fun thePreviewsFrameIsTheExportsShapeAtAModestSize() {
+        // Several clips: the export's canvas, 1920 x 1080, brought down to the preview's limit.
+        val two = project(clip("a", width = 1920, height = 1080), clip("b", width = 1280, height = 720))
+        assertEquals(FrameSize(1280, 720), ExportPlan.previewFrame(two))
+        // Small pictures are not enlarged.
+        assertEquals(FrameSize(320, 240), ExportPlan.previewFrame(project(clip("a", width = 320, height = 240))))
+        // A chosen shape is the frame's shape.
+        val square = project(clip("a", width = 1920, height = 1080), video = VideoExportSettings(shape = CanvasShape.SQUARE))
+        assertEquals(FrameSize(1080, 1080), ExportPlan.previewFrame(square))
+    }
+
+    @Test fun oneClipIsFramedAsItIsShown() {
+        val lone = project(clip("a", width = 3840, height = 2160))
+        assertEquals(FrameSize(1280, 720), ExportPlan.previewFrame(lone))
+        assertEquals(FrameSize(720, 1280), ExportPlan.previewFrame(ProjectEditor.rotate(lone, "a", 1)))
+        // Sides are even, as the renderer wants.
+        assertEquals(FrameSize(1280, 854), ExportPlan.previewFrame(project(clip("a", width = 1500, height = 1001))))
+    }
+
+    @Test fun aPictureOfUnknownSizeIsGivenAnOrdinaryFrame() {
+        assertEquals(FrameSize(1280, 720), ExportPlan.previewFrame(project(clip("a", width = 0, height = 0))))
+        assertEquals(FrameSize(1280, 720), ExportPlan.previewFrame(project()))
+    }
+}
+
 class ClipToolsCodecTest {
     @Test fun everyClipToolSurvivesBeingSavedAndLoaded() {
         var made = project(clip("a", 0, 20_000), clip("b"))

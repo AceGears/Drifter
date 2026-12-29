@@ -1,22 +1,20 @@
-package com.acegears.drifter.media.playback
+package com.acegears.drifter.media.export
 
 import android.content.Context
 import android.view.SurfaceView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.transformer.CompositionPlayer
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.ExportPlan
+import com.acegears.drifter.core.common.FrameSize
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.Timeline
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,20 +28,17 @@ import kotlinx.coroutines.launch
 data class PreviewState(
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
-    /** Which clip is being shown. */
-    val clipIndex: Int = 0,
-    /** Picture size of the clip being shown, as it should be displayed; 0 until known. */
-    val videoWidth: Int = 0,
-    val videoHeight: Int = 0,
-    /** Why the clip being shown cannot be played, in words for the user; null when it can. */
+    /** The size of the picture the preview draws, which is the export's shape; the view showing it must have this shape. */
+    val frame: FrameSize = FrameSize(1280, 720),
+    /** Why the project cannot be played, in words for the user; null when it can. */
     val error: String? = null,
 )
 
 /**
- * Plays a video project as it stands, for the Video Editor: the clips one after another, each
- * cut to its used part, muted clips silent. It is an ordinary player given the clips as a
- * list, not a render of the export, so what the export adds on top (one picture size for all
- * clips) is laid out by the screen instead. Sources are only read.
+ * Plays a video project as it stands, for the Video Editor. It is given the same description
+ * of the clips as the export ([ProjectComposition]) and plays it with Media3's composition
+ * player, so every clip is shown and heard as it will be exported: cut, at its speed and
+ * loudness, cropped, flipped and turned, fitted into the export's shape. Sources are only read.
  *
  * Positions are timeline times: milliseconds from the start of the first clip. Call from the
  * main thread.
@@ -51,9 +46,12 @@ data class PreviewState(
 @Singleton
 class ProjectPreview @Inject constructor(@param:ApplicationContext private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var player: ExoPlayer? = null
+    private var player: CompositionPlayer? = null
     private var surface: SurfaceView? = null
-    private var clips: List<Clip> = emptyList()
+
+    /** The view the player has been given; it refuses to give back any other. */
+    private var shownOn: SurfaceView? = null
+    private var loaded: List<Clip> = emptyList()
     private var starts: List<Long> = emptyList()
     private var totalMs = 0L
     private var ticker: Job? = null
@@ -65,58 +63,61 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
     /**
-     * Shows [project] at [timelineMs]. When the clips' sources or cuts differ from what is
-     * loaded, playback stops and the new list is loaded; a change that leaves them alone
-     * (muting, renaming, export settings) carries on undisturbed.
+     * Shows [project] at [timelineMs]. When anything that is seen or heard differs from what
+     * is loaded, playback stops and the project is loaded again; a change that leaves the
+     * clips and the frame alone (renaming, the export's file settings) carries on undisturbed.
      */
     fun show(project: Project, timelineMs: Long) {
-        val next = project.clips
-        val sameCuts = next.size == clips.size && next.indices.all { index ->
-            val old = clips[index]
-            val new = next[index]
-            old.sourceUri == new.sourceUri && old.startMs == new.startMs && old.endMs == new.endMs
-        }
-        clips = next
-        starts = Timeline.starts(project)
-        totalMs = project.durationMs
-        if (next.isEmpty()) {
-            player?.let { exo ->
-                exo.pause()
-                exo.clearMediaItems()
-            }
-            _positionMs.value = 0
-            _state.value = PreviewState()
+        val frame = ExportPlan.previewFrame(project)
+        if (project.clips.isEmpty()) {
+            release()
             return
         }
-        val exo = player ?: create().also { player = it }
-        if (!sameCuts || exo.mediaItemCount != next.size) {
+        val unchanged = player != null && project.clips == loaded && frame == _state.value.frame
+        totalMs = project.durationMs
+        starts = Timeline.starts(project)
+        if (!unchanged) {
+            val exo = player ?: create().also { player = it }
+            val at = timelineMs.coerceIn(0, (totalMs - END_MARGIN_MS).coerceAtLeast(0))
             exo.pause()
-            val at = timelineMs.coerceIn(0, totalMs)
-            val index = Timeline.clipIndexAt(project, at).coerceAtLeast(0)
-            exo.setMediaItems(next.map(::item), index, within(index, at))
-            exo.prepare()
+            _state.value = _state.value.copy(frame = frame, error = null)
+            try {
+                exo.setComposition(ProjectComposition.preview(project, frame), at)
+                exo.prepare()
+                loaded = project.clips
+            } catch (error: IllegalArgumentException) {
+                // The library refuses a description it cannot play; the reason is its own.
+                loaded = emptyList()
+                _state.value = _state.value.copy(error = "This project cannot be previewed (${error.message ?: "unknown reason"}).")
+            }
             _positionMs.value = at
         }
-        publish(exo)
+        player?.let(::publish)
     }
 
     fun attach(view: SurfaceView) {
         surface = view
-        player?.setVideoSurfaceView(view)
+        player?.let { exo ->
+            exo.setVideoSurfaceView(view)
+            shownOn = view
+        }
     }
 
     fun detach(view: SurfaceView) {
         if (surface === view) surface = null
-        player?.clearVideoSurfaceView(view)
+        if (shownOn === view) {
+            player?.clearVideoSurfaceView(view)
+            shownOn = null
+        }
     }
 
     fun play() {
         val exo = player ?: return
-        if (clips.isEmpty()) return
+        if (loaded.isEmpty()) return
         when (exo.playbackState) {
             // After an error: try again from where it stopped.
             Player.STATE_IDLE -> exo.prepare()
-            Player.STATE_ENDED -> exo.seekTo(0, 0)
+            Player.STATE_ENDED -> exo.seekTo(0)
             else -> Unit
         }
         exo.play()
@@ -132,12 +133,12 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
 
     fun seekTo(timelineMs: Long) {
         val exo = player ?: return
-        if (clips.isEmpty()) return
-        val at = timelineMs.coerceIn(0, totalMs)
-        val index = starts.indexOfLast { it <= at }.coerceAtLeast(0)
-        exo.seekTo(index, within(index, at))
+        if (loaded.isEmpty()) return
+        // Kept short of the very end, so that a frame is shown there.
+        val at = timelineMs.coerceIn(0, (totalMs - END_MARGIN_MS).coerceAtLeast(0))
+        exo.seekTo(at)
         // Shown at once, so a dragged slider does not wait for the player to catch up.
-        _positionMs.value = at
+        _positionMs.value = timelineMs.coerceIn(0, totalMs)
     }
 
     /** Stops and frees the player. [show] starts a new one. */
@@ -149,43 +150,28 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             exo.release()
         }
         player = null
-        clips = emptyList()
+        shownOn = null
+        loaded = emptyList()
         starts = emptyList()
         totalMs = 0
         _positionMs.value = 0
         _state.value = PreviewState()
     }
 
-    /** The position inside clip [index] for timeline time [at], kept short of the clip's end so a frame is shown. */
-    private fun within(index: Int, at: Long): Long {
-        val length = clips[index].durationMs
-        return (at - starts[index]).coerceIn(0, (length - END_MARGIN_MS).coerceAtLeast(0))
-    }
-
-    private fun item(clip: Clip): MediaItem = MediaItem.Builder()
-        .setMediaId(clip.id)
-        .setUri(clip.sourceUri)
-        .setClippingConfiguration(
-            MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(clip.startMs)
-                .setEndPositionMs(if (clip.endMs >= clip.sourceDurationMs) C.TIME_END_OF_SOURCE else clip.endMs)
-                .build(),
-        )
-        .build()
-
-    private fun create(): ExoPlayer {
-        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+    private fun create(): CompositionPlayer {
         val attributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
-        return ExoPlayer.Builder(context, renderers)
+        return CompositionPlayer.Builder(context)
             .setAudioAttributes(attributes, true)
-            .setHandleAudioBecomingNoisy(true)
             .build()
             .also { exo ->
                 exo.addListener(listener)
-                surface?.let(exo::setVideoSurfaceView)
+                surface?.let { view ->
+                    exo.setVideoSurfaceView(view)
+                    shownOn = view
+                }
             }
     }
 
@@ -207,15 +193,9 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             }
         }
 
-        override fun onVideoSizeChanged(videoSize: VideoSize) {
-            if (videoSize.width <= 0 || videoSize.height <= 0) return
-            // Some files store pixels that are not square; the width is corrected for display.
-            val width = (videoSize.width * videoSize.pixelWidthHeightRatio).roundToInt().coerceAtLeast(1)
-            _state.value = _state.value.copy(videoWidth = width, videoHeight = videoSize.height)
-        }
-
         override fun onPlayerError(error: PlaybackException) {
-            val name = clips.getOrNull(player?.currentMediaItemIndex ?: -1)?.sourceName.orEmpty().ifEmpty { "This clip" }
+            val index = starts.indexOfLast { it <= _positionMs.value }
+            val name = loaded.getOrNull(index)?.sourceName.orEmpty().ifEmpty { "A clip" }
             val reason = when (error.errorCode) {
                 PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
                 PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
@@ -233,25 +213,19 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     }
 
     private fun notePosition(exo: Player) {
-        if (clips.isEmpty() || exo.mediaItemCount == 0) return
-        val index = exo.currentMediaItemIndex.coerceIn(0, clips.lastIndex)
-        val into = exo.currentPosition.coerceIn(0, clips[index].durationMs)
-        _positionMs.value = (starts[index] + into).coerceIn(0, totalMs)
+        if (loaded.isEmpty()) return
+        _positionMs.value = exo.currentPosition.coerceIn(0, totalMs)
     }
 
     private fun publish(exo: Player) {
-        if (clips.isEmpty() || exo.mediaItemCount == 0) return
-        val index = exo.currentMediaItemIndex.coerceIn(0, clips.lastIndex)
-        // A muted clip plays without its sound, as it will be exported.
-        exo.volume = if (clips[index].muted) 0f else 1f
+        if (loaded.isEmpty()) return
         // A seek that is still being carried out already shows where it is going.
-        if (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_ENDED) notePosition(exo)
+        if (exo.playbackState == Player.STATE_READY) notePosition(exo)
         if (exo.playbackState == Player.STATE_ENDED) _positionMs.value = totalMs
         val current = _state.value
         _state.value = current.copy(
             isPlaying = exo.isPlaying,
             isBuffering = exo.playbackState == Player.STATE_BUFFERING,
-            clipIndex = index,
             // An error stays until the player is working again.
             error = if (exo.playbackState == Player.STATE_READY) null else current.error,
         )

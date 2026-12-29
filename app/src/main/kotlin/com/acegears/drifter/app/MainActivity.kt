@@ -24,6 +24,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.util.Log as MediaLog
 import com.acegears.drifter.core.common.PerformancePlan
 import com.acegears.drifter.core.datastore.PerformanceMonitor
 import com.acegears.drifter.core.datastore.UserPreferences
@@ -66,6 +67,9 @@ class DrifterApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Drifter writes nothing to the system log, and the media library must not either:
+        // its messages about a file that will not play name the file.
+        MediaLog.setLogLevel(MediaLog.LOG_LEVEL_OFF)
         // Home-screen widgets must follow playback even when no screen of the app is open.
         widgetUpdater.start()
         // Exports cut short when the app was last killed are marked as such, not left "running".
