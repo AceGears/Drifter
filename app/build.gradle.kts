@@ -49,6 +49,7 @@ dependencies {
     implementation(project(":media:library"))
     implementation(project(":media:playback"))
     implementation(project(":media:export"))
+    implementation(project(":media:capture"))
     implementation(project(":feature:musicplayer"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:widgets"))
@@ -56,6 +57,7 @@ dependencies {
     implementation(project(":feature:export"))
     implementation(project(":feature:musiceditor"))
     implementation(project(":feature:videoeditor"))
+    implementation(project(":feature:capture"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

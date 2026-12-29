@@ -70,7 +70,10 @@ import com.acegears.drifter.feature.videoplayer.VideoPlayerViewModel
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, VIDEO_EDITOR, EXPORT_SETUP, RECORDER, AUDIO_EDITOR, VIDEO }
+internal enum class Overlay {
+    NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, VIDEO_EDITOR, EXPORT_SETUP, RECORDER,
+    TEXT_TO_SPEECH, SCREEN_RECORDER, CAMERA, AUDIO_EDITOR, VIDEO,
+}
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -191,6 +194,7 @@ fun DrifterRoot(
                         onOpenSettings = openSettings,
                         onOpenExports = { open(Overlay.EXPORTS) },
                         onOpenRecorder = { open(Overlay.RECORDER) },
+                        onOpenTextToSpeech = { open(Overlay.TEXT_TO_SPEECH) },
                         onEditSource = { uri, name ->
                             audioEditor.openSource(uri, name)
                             open(Overlay.AUDIO_EDITOR)
@@ -230,6 +234,9 @@ fun DrifterRoot(
                             exportSetup.startFor(video)
                             open(Overlay.EXPORT_SETUP)
                         },
+                        onOpenScreenRecorder = { open(Overlay.SCREEN_RECORDER) },
+                        onOpenCamera = { open(Overlay.CAMERA) },
+                        onOpenTextToSpeech = { open(Overlay.TEXT_TO_SPEECH) },
                     )
                 }
             }
@@ -346,6 +353,16 @@ fun DrifterRoot(
                 },
             )
         }
+        RecordingOverlays(
+            overlays = overlays,
+            open = open,
+            close = close,
+            enter = overlayEnter,
+            exit = overlayExit,
+            audioEditor = audioEditor,
+            videoEditor = videoEditor,
+            videoPlayer = videoPlayer,
+        )
         AnimatedVisibility(visible = Overlay.AUDIO_EDITOR in overlays, enter = overlayEnter, exit = overlayExit) {
             AudioEditorScreen(
                 onClose = { close(Overlay.AUDIO_EDITOR) },

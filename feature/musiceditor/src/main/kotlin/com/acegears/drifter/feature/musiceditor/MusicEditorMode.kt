@@ -123,6 +123,7 @@ fun MusicEditorMode(
     onOpenSettings: () -> Unit,
     onOpenExports: () -> Unit,
     onOpenRecorder: () -> Unit,
+    onOpenTextToSpeech: () -> Unit,
     onEditSource: (uri: String, name: String) -> Unit,
     onEditProject: (id: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -167,6 +168,9 @@ fun MusicEditorMode(
             }
             item(key = "record") {
                 ActionRow(DrifterIcons.ModeMusicEdit, "Voice recorder", "Record from the microphone, then edit it") { onOpenRecorder() }
+            }
+            item(key = "speech") {
+                ActionRow(DrifterIcons.Lyrics, "Text-to-speech", "Turn typed text into speech, then edit it") { onOpenTextToSpeech() }
             }
             if (recovered > 0) {
                 item(key = "recovered") {

@@ -37,6 +37,7 @@ import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import com.acegears.drifter.feature.videoplayer.PictureInPictureState
 import com.acegears.drifter.feature.videoplayer.VideoPip
 import com.acegears.drifter.feature.widgets.WidgetUpdater
+import com.acegears.drifter.media.capture.ScreenRecorder
 import com.acegears.drifter.media.export.ExportRepository
 import com.acegears.drifter.media.export.VoiceRecorder
 import com.acegears.drifter.media.playback.VideoPlayerController
@@ -56,6 +57,7 @@ class DrifterApplication : Application() {
     @Inject lateinit var widgetUpdater: WidgetUpdater
     @Inject lateinit var exports: ExportRepository
     @Inject lateinit var voiceRecorder: VoiceRecorder
+    @Inject lateinit var screenRecorder: ScreenRecorder
 
     override fun onCreate() {
         super.onCreate()
@@ -65,6 +67,8 @@ class DrifterApplication : Application() {
         exports.recoverAfterRestart()
         // A recording cut short by the app being killed is finished and saved, not lost.
         voiceRecorder.recoverAfterRestart()
+        // A screen or camera recording cut short the same way cannot be played or repaired; it is removed and counted.
+        screenRecorder.recoverAfterRestart()
     }
 }
 

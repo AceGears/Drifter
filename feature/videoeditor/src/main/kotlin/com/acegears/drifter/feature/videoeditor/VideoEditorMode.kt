@@ -83,6 +83,9 @@ fun VideoEditorMode(
     onNewProjectFromFiles: (List<Uri>) -> Unit,
     onOpenProject: (id: String) -> Unit,
     onQuickExport: (Video) -> Unit,
+    onOpenScreenRecorder: () -> Unit,
+    onOpenCamera: () -> Unit,
+    onOpenTextToSpeech: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: VideoEditorHomeViewModel = viewModel()
@@ -148,6 +151,16 @@ fun VideoEditorMode(
                     stack.push(PICK_ONE)
                 }
             }
+            item(key = "record") { Heading("Record and make") }
+            item(key = "screen") {
+                ActionRow(DrifterIcons.Pip, "Screen recorder", "Record what the screen shows, with the microphone if you like") { onOpenScreenRecorder() }
+            }
+            item(key = "camera") {
+                ActionRow(DrifterIcons.ModeVideo, "Video recorder", "Record with the front or rear camera") { onOpenCamera() }
+            }
+            item(key = "speech") {
+                ActionRow(DrifterIcons.Lyrics, "Text-to-speech", "Turn typed text into a spoken sound file") { onOpenTextToSpeech() }
+            }
             item(key = "projects") { Heading("Recent projects") }
             if (projects.isEmpty()) {
                 item(key = "projects-empty") { Note("Projects are saved automatically as you edit and appear here to continue.") }
@@ -169,7 +182,7 @@ fun VideoEditorMode(
                 Note(
                     "The editor joins clips on one track: add, split, trim, mute, duplicate, reorder and remove them, with undo, " +
                         "choose the shape of the picture, and export the result as one video. Not built yet: effects, transitions, " +
-                        "text and overlays, speed, colour, stabilisation, extra sound tracks, screen and camera recording, text-to-speech.",
+                        "text and overlays, speed, colour, stabilisation and extra sound tracks.",
                 )
             }
         }

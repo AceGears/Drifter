@@ -9,11 +9,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.NoiseSuppressor
-import android.os.Environment
 import androidx.core.content.ContextCompat
-import com.acegears.drifter.core.common.AudioEditor
-import com.acegears.drifter.core.common.AudioRenderer
-import com.acegears.drifter.core.common.FileNames
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.common.WavInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,7 +23,6 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.concurrent.thread
 import kotlin.math.abs
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,8 +70,7 @@ data class RecorderState(
 @Singleton
 class VoiceRecorder @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val output: MediaOutput,
-    private val encoder: AudioEditExporter,
+    private val saver: RecordingSaver,
 ) {
     private val directory = File(context.filesDir, "recordings")
     private var worker: Thread? = null
@@ -289,71 +283,7 @@ class VoiceRecorder @Inject constructor(
     /** Puts a finished WAV from private storage where the user can find it, converting it first if asked. */
     private suspend fun save(recorded: File, settings: RecorderSettings, name: String): SavedRecording? {
         val info = withContext(Dispatchers.IO) { repair(recorded) } ?: return null
-        val frames = info.dataBytes / (info.channels * 2)
-        val durationMs = frames * 1000 / info.sampleRate
-        var toPublish = recorded
-        var extension = "wav"
-        var mimeType = "audio/x-wav"
-        if (settings.asM4a) {
-            val encoded = File(directory.parentFile, "recording-encode.tmp")
-            val ok = withContext(Dispatchers.Default) {
-                try {
-                    FilePcmSource(recorded, info.channels, frames, Wav.HEADER_BYTES.toLong()).use { source ->
-                        val renderer = AudioRenderer(AudioEditor.initial(info.sampleRate, info.channels, frames), source)
-                        encoder.writeM4a(renderer, info.sampleRate, info.channels, settings.bitrateKbps * 1000, encoded) {}
-                    }
-                    true
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: IOException) {
-                    false
-                } catch (_: IllegalStateException) {
-                    // The phone's AAC encoder failed.
-                    false
-                } catch (_: IllegalArgumentException) {
-                    false
-                }
-            }
-            // If this phone cannot encode it, the WAV is saved instead: the recording matters more than its format.
-            if (ok) {
-                toPublish = encoded
-                extension = "m4a"
-                mimeType = "audio/mp4"
-            } else {
-                encoded.delete()
-            }
-        }
-        val fileName = "${FileNames.sanitize(name)}.$extension"
-        val result = if (output.hasDefaultLocation) {
-            when (val published = output.publish(toPublish, fileName, isVideo = false, mimeType = mimeType, destination = null)) {
-                is PublishResult.Saved -> SavedRecording(published.uri, published.name, output.defaultFolder(isVideo = false), durationMs, inLibrary = true)
-                is PublishResult.Failed -> null
-            }
-        } else {
-            // Before Android 10 an app cannot add to Music without a storage permission; the
-            // recording goes to Drifter's own folder on shared storage, which file managers show.
-            withContext(Dispatchers.IO) {
-                val folder = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
-                val taken = folder?.list().orEmpty().toSet()
-                val destination = folder?.let { File(it, FileNames.unique(FileNames.sanitize(name), extension, taken)) }
-                try {
-                    if (destination == null) {
-                        null
-                    } else {
-                        toPublish.copyTo(destination)
-                        SavedRecording(android.net.Uri.fromFile(destination).toString(), destination.name, destination.parent.orEmpty(), durationMs, inLibrary = false)
-                    }
-                } catch (_: IOException) {
-                    null
-                }
-            }
-        }
-        withContext(Dispatchers.IO) {
-            if (toPublish != recorded) toPublish.delete()
-            // The private copy goes only once the recording is safely somewhere else.
-            if (result != null) recorded.delete()
-        }
-        return result
+        return saver.saveSound(recorded, info, name, settings.asM4a, settings.bitrateKbps)
     }
 
     /** Makes a recording's header agree with its real length (it does not, if recording was cut short). */
