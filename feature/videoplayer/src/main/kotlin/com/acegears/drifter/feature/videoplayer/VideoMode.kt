@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -331,7 +332,7 @@ private fun FolderList(folders: List<VideoFolder>, onOpen: (VideoFolder) -> Unit
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpen(folder) }
+                    .clickable(role = Role.Button) { onOpen(folder) }
                     .heightIn(min = 64.dp)
                     .padding(horizontal = Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,

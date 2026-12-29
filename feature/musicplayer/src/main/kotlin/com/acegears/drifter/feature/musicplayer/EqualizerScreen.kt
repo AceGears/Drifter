@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -85,6 +86,7 @@ fun EqualizerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val customPresets by viewModel.customPresets.collectAsStateWithLifecycle()
     var naming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     val on = settings.enabled
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
@@ -132,14 +134,6 @@ fun EqualizerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             selected = preset.gainsDb == settings.bandGainsDb,
                             onClick = { viewModel.update { it.copy(bandGainsDb = preset.gainsDb) } },
                             label = { Text(preset.name) },
-                            trailingIcon = {
-                                DrifterIconButton(
-                                    icon = DrifterIcons.Close,
-                                    description = "Delete preset ${preset.name}",
-                                    onClick = { viewModel.deletePreset(preset) },
-                                    modifier = Modifier.size(24.dp),
-                                )
-                            },
                         )
                     }
                     item(key = "save") {
@@ -150,6 +144,15 @@ fun EqualizerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                             leadingIcon = { Icon(DrifterIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         )
                     }
+                }
+
+                // A saved preset is deleted with a full-size button and a question, not with a
+                // small cross inside its chip.
+                customPresets.firstOrNull { it.gainsDb == settings.bandGainsDb }?.let { chosen ->
+                    TextButton(
+                        onClick = { deleting = chosen.name },
+                        modifier = Modifier.padding(horizontal = Spacing.sm),
+                    ) { Text("Delete preset \"${chosen.name}\"") }
                 }
 
                 SectionLabel("Bands")
@@ -202,6 +205,21 @@ fun EqualizerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+
+    customPresets.firstOrNull { it.name == deleting }?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete preset \"${preset.name}\"?") },
+            text = { Text("The preset is removed from the list. The sound stays as it is now.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deletePreset(preset)
+                    deleting = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
     }
 
     if (naming) {

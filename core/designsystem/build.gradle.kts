@@ -31,5 +31,4 @@ dependencies {
     api(libs.compose.material3)
     api(libs.compose.ui.tooling.preview)
     implementation(libs.coil.compose)
-    debugImplementation(libs.compose.ui.tooling)
 }

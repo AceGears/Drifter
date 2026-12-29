@@ -611,7 +611,7 @@ private fun FolderPickerDialog(folders: List<Folder>, onPick: (String) -> Unit, 
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onPick(folder.path) }
+                                .clickable(role = Role.Button) { onPick(folder.path) }
                                 .heightIn(min = Spacing.touchTarget)
                                 .padding(vertical = Spacing.sm),
                         ) {
