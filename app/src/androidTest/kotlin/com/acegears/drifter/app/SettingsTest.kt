@@ -1,12 +1,14 @@
 package com.acegears.drifter.app
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso
@@ -24,6 +26,8 @@ class SettingsTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
     private fun exists(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
     private fun says(description: String) = compose.onAllNodes(hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()
@@ -36,8 +40,11 @@ class SettingsTest {
         compose.waitFor("the settings screen") { compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
     }
 
+    /** The settings list: the last list on screen that scrolls up and down (the mode beneath has one too). */
+    private fun settingsList() = compose.onAllNodes(hasScrollToNodeAction() and scrollsVertically).onLast()
+
     private fun row(text: String) {
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(text))
+        settingsList().performScrollToNode(hasText(text))
         compose.onNode(hasText(text)).performClick()
         compose.waitForIdle()
     }
@@ -68,7 +75,7 @@ class SettingsTest {
         Espresso.pressBack()
 
         openSettings()
-        compose.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("High performance"))
+        settingsList().performScrollToNode(hasText("High performance"))
         compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
         row("Automatic")
         compose.onNode(hasText("Automatic") and isSelectable()).assertIsSelected()

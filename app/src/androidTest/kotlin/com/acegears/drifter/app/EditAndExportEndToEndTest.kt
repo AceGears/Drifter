@@ -71,10 +71,20 @@ class EditAndExportEndToEndTest {
         compose.onNode(hasText(mode.shortLabel) and isSelectable()).performClick()
     }
 
-    private fun waitForSavedExport() {
+    /**
+     * Starting an export leads to the exports list. The list also holds earlier exports, so
+     * what is waited for is the new file itself appearing in the phone's library, which
+     * happens only once it is complete.
+     */
+    private fun waitForExportedFile(mimeType: String, folder: String, namePrefix: String): TestMedia.LibraryFile {
         compose.waitFor("the exports list") { shows("Exports and projects") }
-        compose.waitFor("the export to be saved", timeoutMs = 120_000) { shows("Saved · ", substring = true) || shows("Failed. ", substring = true) }
-        assertTrue("the export failed. On screen: ${compose.screenText()}", shows("Saved · ", substring = true))
+        compose.waitFor("the exported file in the phone's library", timeoutMs = 120_000) {
+            TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix).isNotEmpty()
+        }
+        compose.waitFor("the list to say it was saved") { shows("Saved · ", substring = true) }
+        val made = TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix)
+        assertEquals("exported files: $made", 1, made.size)
+        return made.single()
     }
 
     @Test
@@ -105,12 +115,9 @@ class EditAndExportEndToEndTest {
         compose.waitFor("the export dialog") { shows("Export the edited sound") }
         compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
         compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
-        waitForSavedExport()
-
-        val made = TestMedia.findInLibrary(appContext, "audio/x-wav", "Music/Drifter", soundTitle)
-        assertEquals("exported files: $made", 1, made.size)
-        assertTrue("length ${made[0].durationMs} ms", made[0].durationMs in (seconds * 2_000L - 100)..(seconds * 2_000L + 100))
-        assertEquals(44L + seconds * 2 * 44_100 * 4, made[0].sizeBytes)
+        val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
+        assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 2_000L - 100)..(seconds * 2_000L + 100))
+        assertEquals(44L + seconds * 2 * 44_100 * 4, made.sizeBytes)
         // The original is as it was.
         val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
@@ -140,11 +147,8 @@ class EditAndExportEndToEndTest {
         // Scrolled into view where the screen scrolls; where it does not, it is already in view.
         runCatching { export.performScrollTo() }
         export.performClick()
-        waitForSavedExport()
-
-        val made = TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", videoTitle)
-        assertEquals("exported files: $made", 1, made.size)
-        assertTrue("length ${made[0].durationMs} ms", made[0].durationMs in 3_700L..4_300L)
+        val made = waitForExportedFile("video/mp4", "Movies/Drifter", videoTitle)
+        assertTrue("length ${made.durationMs} ms", made.durationMs in 3_700L..4_300L)
         val original = TestMedia.findInLibrary(appContext, "video/mp4", videoFolder, videoTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
     }

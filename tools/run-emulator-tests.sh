@@ -45,7 +45,13 @@ for flavour in aosp_atd default google_apis; do
 done
 [ -n "$IMAGE" ] || { echo "no x86_64 system image for API $API could be installed"; exit 2; }
 echo "System image: $IMAGE"
-echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE"
+# An ordinary phone's screen. Without a device the emulator is 320 dp wide, narrower than
+# any phone Drifter will meet. EMULATOR_DEVICE=none asks for exactly that, on purpose.
+DEVICE="${EMULATOR_DEVICE:-pixel_6}"
+if [ "$DEVICE" = "none" ] || ! echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE" --device "$DEVICE"; then
+    echo "Using the emulator's default (small) screen"
+    echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE"
+fi
 "$SDK/emulator/emulator" -list-avds
 echo "::endgroup::"
 
@@ -75,6 +81,7 @@ until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" =
     fi
     sleep 5
 done
+echo "Screen: $("$ADB" shell wm size | tr -d '\r'), $("$ADB" shell wm density | tr -d '\r')"
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')) started after ${SECONDS}s"
 "$ADB" shell input keyevent 82 || true
 # Tests wait for the interface to be idle; animations only make that slower and less certain.

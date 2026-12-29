@@ -1,7 +1,6 @@
 package com.acegears.drifter.app
 
 import android.content.ComponentName
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -124,7 +123,10 @@ class MusicEndToEndTest {
         assertEquals("the position moved while paused", paused, onPlayer { it.currentPosition })
 
         // The mini player opens Now Playing, which shows the same sound and closes with Back.
-        compose.onAllNodes(hasText(title) and hasClickAction()).onFirst().performClick()
+        // Its name is tapped, not its middle: on a narrow screen the middle is the Previous button.
+        val names = compose.onAllNodes(hasText(title), useUnmergedTree = true)
+        val lowest = names.fetchSemanticsNodes().withIndex().maxByOrNull { it.value.boundsInRoot.top }!!.index
+        names[lowest].performClick()
         compose.waitFor("Now Playing") { shows("Now playing") && says("Show queue") && says("Artwork for $title") }
         compose.onNode(hasContentDescription("Show queue")).performClick()
         compose.waitFor("the queue with the tone in it") {
