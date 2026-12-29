@@ -104,7 +104,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player.addListener(playerListener)
 
-        val builder = MediaLibrarySession.Builder(this, player, sessionCallback)
+        // Controllers reach the player through a wrapper that keeps "play next" true under shuffle.
+        val builder = MediaLibrarySession.Builder(this, ShuffleAwarePlayer(player), sessionCallback)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setSessionActivity(
                 PendingIntent.getActivity(
@@ -151,7 +152,7 @@ class PlaybackService : MediaLibraryService() {
         val prefs = preferences.preferences.first()
         player.shuffleModeEnabled = prefs.shuffle
         player.repeatMode = prefs.repeatMode.toPlayer()
-        player.setPlaybackSpeed(prefs.playbackSpeed)
+        player.playbackParameters = PlaybackParameters(prefs.playbackSpeed, prefs.playbackPitch)
         val saved = queueStore.restore()
         // A controller may have started something while the queue was loading; that wins.
         if (saved != null && player.mediaItemCount == 0) {
@@ -294,7 +295,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
             // The visualizers time each moment of sound by how long a sample lasts at this speed.
             visualizerTap.speed = playbackParameters.speed
-            if (restored) scope.launch { preferences.setPlaybackSpeed(playbackParameters.speed) }
+            if (restored) scope.launch { preferences.setPlaybackSpeedAndPitch(playbackParameters.speed, playbackParameters.pitch) }
         }
 
         override fun onPlayerError(error: PlaybackException) {

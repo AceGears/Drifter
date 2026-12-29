@@ -2,6 +2,7 @@ package com.acegears.drifter.media.export
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -93,6 +94,7 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
             val stream = resolver.openOutputStream(uri) ?: throw IOException("No output stream")
             stream.use { out -> file.inputStream().use { it.copyTo(out, COPY_BUFFER) } }
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) askForScan(uri, mimeType)
             val name = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
             } ?: fileName
@@ -106,6 +108,26 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
         } catch (_: IllegalStateException) {
             failed()
         }
+    }
+
+    /**
+     * Android 10 does not read a new file's length and picture size when it is published
+     * (found by the emulator test: a saved video was listed as 0:00 long). Asking for a
+     * scan fills them in a moment later. Android 11 and later scan on publishing.
+     */
+    @Suppress("DEPRECATION") // The path column is the only way to name the file to the scanner.
+    private fun askForScan(uri: Uri, mimeType: String) {
+        val path = try {
+            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+            }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        // Without a path the file is saved all the same; only its listed length may be missing.
+        if (!path.isNullOrEmpty()) MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType), null)
     }
 
     private fun discard(uri: Uri) {

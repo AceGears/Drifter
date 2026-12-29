@@ -1,0 +1,59 @@
+# Roadmap
+
+Written 2026-12-29 (UTC), after the specification's fifteen phases, on the owner's
+instruction: "Fix all known gaps and limitations, then continue to build 1-4". This is the
+order of work and the state of each part. `known-limitations.md` stays the list of what is
+true of the app today; this file says what is being done about it.
+
+Every limitation falls into one of three kinds:
+
+- **Fixable here** — code or tests that CI and the emulators can check. These are worked
+  through below.
+- **Needs a phone or a person** — nothing written here can settle it: how things look and
+  sound, real decoders and encoders, Bluetooth, microphone and camera, launchers, TalkBack,
+  every measurement of speed, battery, memory and heat. They stay listed as limitations
+  until someone has tried them, and are not marked done by any amount of code.
+- **Needs the owner** — a signing key (asked once; the answer was to finish the app first).
+
+## Stage A — gaps (before any new building)
+
+| Step | What | State |
+|---|---|---|
+| A1 | The two permissions the widget library's WorkManager adds are removed; the manifest check forbids them | done, see below |
+| A1 | Emulator tests on Android 8.0, 9, 10, 12, 13, 14, 15, 16 and on a small screen, not Android 14 alone | done, see below |
+| A1 | "Play next" plays next with shuffle on; tracks added to the queue land after the playing one | done (logic verified; player wiring builds) |
+| A1 | Pitch is remembered between sessions | done (builds) |
+| A1 | A video reached with next/previous continues where it was left | done (builds) |
+| A1 | Picture-in-picture grows out of the video's place on screen | done (logic verified; builds) |
+| A2 | Toolchain to current stable (AGP, Kotlin, Compose, Media3 and the rest), which also opens `CompositionPlayer` | next |
+| A3 | Database version 5 in one step: saved subtitle delay, video playlists' tables, anything stage C needs | with A2/C3 |
+| A3 | Android 14 "selected photos and videos" access handled; voice search ("Play … on Drifter") | pending |
+| A3 | Largest-font check on every screen; tests that open the Video Editor, equalizer, lyrics, subtitle options | pending |
+| A3 | Instrumentation tests against the minified build, not only starting it | pending |
+| A3 | Settings search; queue drag and drop; custom shuffle done above | pending |
+| A3 | Widget buttons at 48 dp where the cell allows; a high-contrast theme | pending |
+| A3 | Performance modes that reach preview quality and export effort, once there is a cheaper way to offer | with C1 |
+
+## Stage B — cannot be done from here
+
+Kept in `known-limitations.md`, each with the reason: everything under "needs a phone or a
+person" above; Android's own rules (consent before every screen recording, no reading of
+files beside a video or a song without all-files access, six hours of background work a
+day on Android 15+); formats Android's decoders do not have. A release signing key and a
+stable debug key are the owner's to create or approve.
+
+## Stage C — building, in the owner's order
+
+1. **Video Editor tools**: clip volume and fades, speed, crop/rotate/flip, transitions,
+   text, then the rest of `CLAUDE.md` §28 item 9. Needs A2 first (`CompositionPlayer` for a
+   true preview).
+2. **Music Editor tools**: joining files, crossfades and smoothing at cuts, effects and
+   equalizer, speed and pitch, multi-track mixing, more output formats.
+3. **Player features**: crossfade, ReplayGain, video playlists, tag editing, and the
+   players' other leftovers (§28 items 4–7).
+4. **Looks**: theme ambience, the four remaining visualizer styles, a full-screen
+   visualizer, custom backgrounds, fonts and saved themes.
+
+Each step ends the way the phases did: pure logic written test-first, every CI job read
+(the emulator jobs by their logs), and `feature-completion.md`, `known-limitations.md` and
+`CLAUDE.md` brought up to date with what was and was not verified.

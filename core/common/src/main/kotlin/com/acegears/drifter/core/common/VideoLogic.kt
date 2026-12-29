@@ -121,6 +121,19 @@ object VideoFrame {
     const val MAX_ZOOM = 4f
 
     /**
+     * The part of a placed picture that is inside its container, or null when none is. This
+     * is what Android is told the picture-in-picture window grows out of.
+     */
+    fun visible(frame: FrameRect, containerWidth: Float, containerHeight: Float): FrameRect? {
+        val left = max(frame.left, 0f)
+        val top = max(frame.top, 0f)
+        val right = min(frame.left + frame.width, containerWidth)
+        val bottom = min(frame.top + frame.height, containerHeight)
+        if (right <= left || bottom <= top) return null
+        return FrameRect(left, top, right - left, bottom - top)
+    }
+
+    /**
      * Places a [videoWidth] × [videoHeight] picture in a container. [zoom] (1 or more) grows it
      * around the centre; [panX] and [panY] move it, but never so far that an edge of the
      * picture comes inside the container.

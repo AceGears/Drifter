@@ -118,7 +118,9 @@ class MainActivity : ComponentActivity() {
         // itself (the player asks for that). Older versions have to be asked at this moment.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && autoPictureInPicture) {
             val video = videoPlayer.state.value
-            if (video.isPlaying) VideoPip.enter(this, video.displayWidth, video.displayHeight, isPlaying = true)
+            if (video.isPlaying) {
+                VideoPip.enter(this, video.displayWidth, video.displayHeight, isPlaying = true, sourceRect = pictureInPicture.sourceRect)
+            }
         }
     }
 

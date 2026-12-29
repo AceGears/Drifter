@@ -64,6 +64,8 @@ data class UserPreferences(
     val shuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val playbackSpeed: Float = 1f,
+    /** 1 is the original pitch. */
+    val playbackPitch: Float = 1f,
     /** Audio-enhancement settings, encoded by `EffectSettings.encode()`. */
     val effectsEncoded: String = "",
     /** User-saved equaliser presets, each encoded by `EqPreset.encode()`. */
@@ -138,7 +140,10 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setQueueSnapshot(encoded: String) = store.edit { it[Keys.QUEUE] = encoded }.unit()
     suspend fun setShuffle(on: Boolean) = store.edit { it[Keys.SHUFFLE] = on }.unit()
     suspend fun setRepeatMode(mode: RepeatMode) = store.edit { it[Keys.REPEAT] = mode.name }.unit()
-    suspend fun setPlaybackSpeed(speed: Float) = store.edit { it[Keys.SPEED] = speed.coerceIn(0.25f, 4f) }.unit()
+    suspend fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) = store.edit {
+        it[Keys.SPEED] = speed.coerceIn(0.25f, 4f)
+        it[Keys.PITCH] = pitch.coerceIn(0.5f, 2f)
+    }.unit()
 
     suspend fun setEffectsEncoded(encoded: String) = store.edit { it[Keys.EFFECTS] = encoded }.unit()
     suspend fun setCarouselStyle(key: String) = store.edit { it[Keys.CAROUSEL_STYLE] = key }.unit()
@@ -233,6 +238,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             shuffle = prefs[Keys.SHUFFLE] ?: defaults.shuffle,
             repeatMode = enumOr(prefs[Keys.REPEAT], defaults.repeatMode),
             playbackSpeed = prefs[Keys.SPEED] ?: defaults.playbackSpeed,
+            playbackPitch = prefs[Keys.PITCH] ?: defaults.playbackPitch,
             effectsEncoded = prefs[Keys.EFFECTS] ?: defaults.effectsEncoded,
             customEqPresets = prefs[Keys.EQ_PRESETS] ?: defaults.customEqPresets,
             carouselStyle = prefs[Keys.CAROUSEL_STYLE] ?: defaults.carouselStyle,
@@ -296,6 +302,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val SHUFFLE = booleanPreferencesKey("shuffle")
         val REPEAT = stringPreferencesKey("repeat_mode")
         val SPEED = floatPreferencesKey("playback_speed")
+        val PITCH = floatPreferencesKey("playback_pitch")
         val EFFECTS = stringPreferencesKey("audio_effects")
         val EQ_PRESETS = stringSetPreferencesKey("custom_eq_presets")
         val CAROUSEL_STYLE = stringPreferencesKey("carousel_style")

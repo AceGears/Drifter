@@ -2,6 +2,7 @@ package com.acegears.drifter.feature.videoplayer
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
@@ -58,7 +59,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val controller: VideoPlayerController,
     private val repository: VideoRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    pictureInPicture: PictureInPictureState,
+    private val pictureInPicture: PictureInPictureState,
 ) : ViewModel() {
 
     val state: StateFlow<VideoPlayerState> = controller.state
@@ -66,6 +67,11 @@ class VideoPlayerViewModel @Inject constructor(
     val embeddedCues: StateFlow<List<String>> = controller.cues
     val abRepeat: StateFlow<AbRepeat?> = controller.abRepeat
     val inPictureInPicture: StateFlow<Boolean> = pictureInPicture.active
+
+    /** Tells the activity where the video is on screen, for entering picture-in-picture. */
+    fun notePictureSource(rect: Rect?) {
+        pictureInPicture.sourceRect = rect
+    }
 
     /** Null until the saved settings have been read. */
     val preferences: StateFlow<UserPreferences?> = run {

@@ -64,6 +64,11 @@ class ExportCoordinator @Inject constructor(
         }
     }
 
+    /** Marks every export that is waiting as interrupted, with the reason; they can be run again. */
+    suspend fun abandonQueue(message: String) {
+        dao.markUnfinishedInterrupted(message, now(), Long.MAX_VALUE)
+    }
+
     /** Stops the export with this id if it is the one running. */
     fun cancelRunning(id: Long) {
         if (id == runningId) running?.cancel()

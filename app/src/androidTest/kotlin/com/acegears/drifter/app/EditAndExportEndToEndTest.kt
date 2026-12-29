@@ -84,6 +84,10 @@ class EditAndExportEndToEndTest {
             TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix).isNotEmpty()
         }
         compose.waitFor("the list to say it was saved") { shows("Saved · ", substring = true) }
+        // The library reads a new file's length a moment after it appears (on Android 10 only when asked).
+        compose.waitFor("the library to know the file's length", timeoutMs = 30_000) {
+            TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix).all { it.durationMs > 0 }
+        }
         val made = TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix)
         assertEquals("exported files: $made", 1, made.size)
         return made.single()

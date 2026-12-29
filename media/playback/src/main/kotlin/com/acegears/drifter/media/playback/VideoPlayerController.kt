@@ -99,12 +99,19 @@ class VideoPlayerController @Inject constructor(
     private val _cues = MutableStateFlow<List<String>>(emptyList())
     val cues: StateFlow<List<String>> = _cues.asStateFlow()
 
+    /** Whether a video reached with next or previous continues where it was left; see [open]. */
+    private var resumeWhenStepping = false
+
+    /** The place in the queue a next or previous press is on its way to, or -1. */
+    private var stepTarget = -1
+
     private val _abRepeat = MutableStateFlow<AbRepeat?>(null)
     val abRepeat: StateFlow<AbRepeat?> = _abRepeat.asStateFlow()
 
     /**
      * Starts [videos] at [startIndex]. With [resume], the first video continues from where it
-     * was left; videos reached later by next/previous start from their beginning.
+     * was left, and so does one reached with next or previous. A video that follows by
+     * itself when the one before it ends starts from its beginning.
      */
     fun open(videos: List<Video>, startIndex: Int, resume: Boolean) {
         if (videos.isEmpty()) return
@@ -113,6 +120,8 @@ class VideoPlayerController @Inject constructor(
         saveProgress()
         val exo = player ?: createPlayer().also { player = it }
         queue = videos
+        resumeWhenStepping = resume
+        stepTarget = -1
         speedBeforeHold = null
         _abRepeat.value = null
         _cues.value = emptyList()
@@ -200,12 +209,31 @@ class VideoPlayerController @Inject constructor(
         seekTo(exo.currentPosition + deltaMs)
     }
 
-    fun next() {
-        player?.seekToNextMediaItem()
-    }
+    fun next() = step(1)
 
-    fun previous() {
-        player?.seekToPreviousMediaItem()
+    fun previous() = step(-1)
+
+    /** Moves to the video before or after, continuing it where it was left if that was asked for. */
+    private fun step(by: Int) {
+        val exo = player ?: return
+        val videos = queue
+        // A second press while the first is still being looked up counts from where that one goes.
+        val from = if (stepTarget >= 0) stepTarget else exo.currentMediaItemIndex
+        val target = from + by
+        val video = videos.getOrNull(target) ?: return
+        if (!resumeWhenStepping) {
+            exo.seekToDefaultPosition(target)
+            return
+        }
+        stepTarget = target
+        scope.launch {
+            val saved = repository.stateOf(video.id)
+            val start = saved?.let { VideoResume.startPosition(it.positionMs, it.durationMs) } ?: 0L
+            // The player may have been closed, another list opened, or another press made meanwhile.
+            if (player !== exo || queue !== videos || stepTarget != target) return@launch
+            stepTarget = -1
+            exo.seekTo(target, start)
+        }
     }
 
     /** Speed is changed with the pitch kept; that is ExoPlayer's default behaviour. */

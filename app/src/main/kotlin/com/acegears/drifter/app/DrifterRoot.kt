@@ -87,6 +87,7 @@ fun DrifterRoot(
     onModeShown: (AppMode) -> Unit,
 ) {
     val modes = AppMode.entries
+    val tabLabels = remember { modes.map { it.shortLabel } }
     val pagerState = rememberPagerState(initialPage = preferences.startMode.ordinal) { modes.size }
     val scope = rememberCoroutineScope()
     val haptics = rememberDrifterHaptics()
@@ -163,7 +164,7 @@ fun DrifterRoot(
                                     )
                                 },
                                 label = if (preferences.showNavLabels) {
-                                    { TabLabel(mode.shortLabel) }
+                                    { TabLabel(mode.shortLabel, all = tabLabels) }
                                 } else {
                                     null
                                 },

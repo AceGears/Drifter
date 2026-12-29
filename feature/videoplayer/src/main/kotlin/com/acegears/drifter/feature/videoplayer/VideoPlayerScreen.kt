@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.viewinterop.AndroidView
@@ -137,10 +140,15 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
 
     // Picture-in-picture: keep the system's idea of the window current, and listen for its button.
     val pipSupported = remember(context) { VideoPip.isSupported(context) }
-    LaunchedEffect(state.isPlaying, state.displayWidth, state.displayHeight, prefs.videoAutoPip, activity) {
+    // Where the picture is in the window; the floating window grows out of it.
+    var pipSource by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    LaunchedEffect(state.isPlaying, state.displayWidth, state.displayHeight, prefs.videoAutoPip, activity, pipSource) {
+        viewModel.notePictureSource(pipSource)
         if (pipSupported && activity != null) {
             val auto = prefs.videoAutoPip && state.isPlaying
-            activity.setPictureInPictureParams(VideoPip.params(activity, state.displayWidth, state.displayHeight, state.isPlaying, auto))
+            activity.setPictureInPictureParams(
+                VideoPip.params(activity, state.displayWidth, state.displayHeight, state.isPlaying, auto, pipSource),
+            )
         }
     }
     DisposableEffect(context, pipSupported) {
@@ -160,6 +168,7 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
         onDispose {
             if (pipSupported) {
                 context.unregisterReceiver(receiver)
+                viewModel.notePictureSource(null)
                 // The player is gone: going home must no longer shrink the app into a window.
                 activity?.setPictureInPictureParams(VideoPip.params(context, 0, 0, isPlaying = false, autoEnter = false))
             }
@@ -275,9 +284,11 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
     )
     val touchModifier = if (locked || inPip) Modifier else Modifier.videoGestures(gestures, handlers)
 
+    var boxInWindow by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .onGloballyPositioned { boxInWindow = it.positionInWindow() }
             .background(Color.Black)
             .clipToBounds()
             .then(touchModifier),
@@ -290,6 +301,15 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
             if (inPip) 1f else zoom,
             pan.x, pan.y,
         )
+        if (!inPip) {
+            val seen = VideoFrame.visible(rect, boxWidth.toFloat(), boxHeight.toFloat())
+            val source = seen?.let {
+                val left = (boxInWindow.x + it.left).roundToInt()
+                val top = (boxInWindow.y + it.top).roundToInt()
+                android.graphics.Rect(left, top, left + it.width.roundToInt(), top + it.height.roundToInt())
+            }
+            SideEffect { if (pipSource != source) pipSource = source }
+        }
         // Keep the stored pan inside what placement allowed, so dragging back responds at once.
         val allowedPan = Offset(rect.left - (boxWidth - rect.width) / 2f, rect.top - (boxHeight - rect.height) / 2f)
         LaunchedEffect(allowedPan) { if (!inPip && allowedPan != pan) pan = allowedPan }
@@ -348,7 +368,7 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
                         }
                     },
                     onEnterPip = {
-                        if (activity != null) VideoPip.enter(activity, state.displayWidth, state.displayHeight, state.isPlaying)
+                        if (activity != null) VideoPip.enter(activity, state.displayWidth, state.displayHeight, state.isPlaying, pipSource)
                     },
                     onOpenSheet = { sheet = it },
                 )

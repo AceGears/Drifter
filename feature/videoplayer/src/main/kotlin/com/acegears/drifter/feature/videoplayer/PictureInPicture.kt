@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.util.Rational
@@ -19,6 +20,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Singleton
 class PictureInPictureState @Inject constructor() {
     val active = MutableStateFlow(false)
+
+    /**
+     * Where the video is in the window, in pixels, while the player shows it. Android grows
+     * and shrinks the floating window out of and into this rectangle instead of the whole
+     * screen. Null when no video is shown.
+     */
+    @Volatile var sourceRect: Rect? = null
 }
 
 /** Picture-in-picture for the video player: the small floating window Android provides. */
@@ -34,8 +42,16 @@ object VideoPip {
      * With [autoEnter] (Android 12 and later) the system shrinks the player into the window
      * by itself when the user goes home.
      */
-    fun params(context: Context, width: Int, height: Int, isPlaying: Boolean, autoEnter: Boolean): PictureInPictureParams {
+    fun params(
+        context: Context,
+        width: Int,
+        height: Int,
+        isPlaying: Boolean,
+        autoEnter: Boolean,
+        sourceRect: Rect? = null,
+    ): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
+        if (sourceRect != null && !sourceRect.isEmpty) builder.setSourceRectHint(sourceRect)
         if (width > 0 && height > 0) {
             // Android refuses windows more elongated than about 2.39:1.
             val ratio = (width.toFloat() / height).coerceIn(MIN_RATIO, MAX_RATIO)
@@ -58,10 +74,10 @@ object VideoPip {
     }
 
     /** Shrinks the activity into the floating window. False when the device or its settings refuse. */
-    fun enter(activity: Activity, width: Int, height: Int, isPlaying: Boolean): Boolean {
+    fun enter(activity: Activity, width: Int, height: Int, isPlaying: Boolean, sourceRect: Rect? = null): Boolean {
         if (!isSupported(activity)) return false
         return try {
-            activity.enterPictureInPictureMode(params(activity, width, height, isPlaying, autoEnter = false))
+            activity.enterPictureInPictureMode(params(activity, width, height, isPlaying, autoEnter = false, sourceRect = sourceRect))
         } catch (_: IllegalStateException) {
             // Picture-in-picture switched off for Drifter in system settings, or the activity is not resumed.
             false

@@ -266,6 +266,24 @@ class SubtitleTrackTest {
     }
 }
 
+class VisiblePictureTest {
+    @Test fun aPictureInsideTheContainerIsWhollyVisible() {
+        val frame = FrameRect(left = 0f, top = 200f, width = 1080f, height = 608f)
+        assertEquals(frame, VideoFrame.visible(frame, 1080f, 2000f))
+    }
+
+    @Test fun aZoomedPictureIsCutToTheContainer() {
+        val frame = FrameRect(left = -540f, top = -100f, width = 2160f, height = 1216f)
+        assertEquals(FrameRect(0f, 0f, 1080f, 1116f), VideoFrame.visible(frame, 1080f, 2000f))
+    }
+
+    @Test fun nothingVisibleGivesNothing() {
+        assertEquals(null, VideoFrame.visible(FrameRect(0f, 0f, 0f, 0f), 1080f, 2000f))
+        assertEquals(null, VideoFrame.visible(FrameRect(2000f, 0f, 100f, 100f), 1080f, 2000f))
+        assertEquals(null, VideoFrame.visible(FrameRect(0f, 0f, 100f, 100f), 0f, 0f))
+    }
+}
+
 class SubtitleTextTest {
     @Test fun byteOrderMarksDecideTheEncoding() {
         val utf8 = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "héllo".toByteArray(Charsets.UTF_8)

@@ -48,7 +48,13 @@ class ExportService : Service() {
             // rule that a service started this way shows itself; the loop below ends at once.
         }
         if (!enterForeground()) {
-            stopSelf()
+            // Nothing can run. Say so on the exports themselves instead of leaving them
+            // waiting for ever (unless a loop that did get to start is still working).
+            if (loop?.isActive == true) return START_NOT_STICKY
+            scope.launch {
+                coordinator.abandonQueue("Android did not let this export start. Open Drifter and run it again.")
+                stopSelf()
+            }
             return START_NOT_STICKY
         }
         pump()
@@ -99,7 +105,15 @@ class ExportService : Service() {
             else -> 0
         }
         return try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification("Preparing export", -1, -1), type)
+            val notification = notification("Preparing export", -1, -1)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                // Not through ServiceCompat: it only passes on the types Android 14 knew and
+                // drops mediaProcessing, and a start without a type is refused. (Found by the
+                // emulator tests on Android 15 and 16: no export ever started there.)
+                startForeground(NOTIFICATION_ID, notification, type)
+            } else {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+            }
             true
         } catch (_: IllegalStateException) {
             // Android refused a foreground start (the app was not in front). The queued
