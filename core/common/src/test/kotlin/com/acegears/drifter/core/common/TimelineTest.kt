@@ -156,6 +156,15 @@ class CanvasTest {
         assertEquals(FrameSize(720, 1280), ExportPlan.canvas(later))
     }
 
+    @Test fun aSmallerSizeIsOnlyOfferedWhereItWouldTakeEffect() {
+        // One clip of unknown size is exported as it is: there is nothing to choose.
+        assertEquals(listOf(0), ExportPlan.shortSides(project(clip("a", width = 0, height = 0))))
+        val joined = project(clip("a", width = 0, height = 0), clip("b", width = 0, height = 0))
+        assertEquals(listOf(0, 720, 480), ExportPlan.shortSides(joined))
+        assertEquals(FrameSize(1280, 720), ExportPlan.canvas(joined.copy(video = VideoExportSettings(shortSide = 720))))
+        assertEquals(listOf(0, 720, 480), ExportPlan.shortSides(project(clip("a"))))
+    }
+
     @Test fun theBitrateIsBudgetedForTheCanvas() {
         val small = project(clip("a", width = 1280, height = 720), clip("b", width = 1280, height = 720))
         val large = project(clip("a", width = 1280, height = 720), clip("b", width = 3840, height = 2160))

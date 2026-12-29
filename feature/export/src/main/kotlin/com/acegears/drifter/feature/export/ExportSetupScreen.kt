@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.CanvasShape
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.ExportPlan
@@ -137,15 +138,18 @@ fun ExportSetupScreen(onClose: () -> Unit, onExportStarted: () -> Unit, modifier
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = Spacing.lg),
                 ) {
-                    SourceSection(clip = clip, ui = ui, onRelink = { relink.launch(arrayOf("video/*")) })
-                    Section("Use this part")
-                    TrimControl(clip = clip, onTrim = { from, to -> viewModel.edit { ProjectEditor.trimClip(it, clip.id, from, to) } })
+                    val single = project.clips.size == 1
+                    SourceSection(project = project, ui = ui, onRelink = { relink.launch(arrayOf("video/*")) })
+                    if (single) {
+                        Section("Use this part")
+                        TrimControl(clip = clip, onTrim = { from, to -> viewModel.edit { ProjectEditor.trimClip(it, clip.id, from, to) } })
+                    }
 
                     Section("Export as")
                     ChoiceRow("Video with its sound", !audioOnly) { viewModel.edit { it.copy(output = ExportOutput.VIDEO) } }
                     ChoiceRow("Sound only (M4A)", audioOnly) { viewModel.edit { it.copy(output = ExportOutput.AUDIO_ONLY) } }
 
-                    if (!audioOnly) VideoSettings(project = project, clip = clip, h265Available = ui.h265Available, onEdit = viewModel::edit)
+                    if (!audioOnly) VideoSettings(project = project, h265Available = ui.h265Available, onEdit = viewModel::edit)
                     if (audioOnly || project.video.includeAudio) {
                         ChipRow(
                             title = "Sound quality",
@@ -212,14 +216,22 @@ fun ExportSetupScreen(onClose: () -> Unit, onExportStarted: () -> Unit, modifier
 }
 
 @Composable
-private fun SourceSection(clip: Clip, ui: ExportSetupUi, onRelink: () -> Unit) {
+private fun SourceSection(project: Project, ui: ExportSetupUi, onRelink: () -> Unit) {
+    val clip = project.clips.singleOrNull()
     Section("From")
     Column(modifier = Modifier.padding(horizontal = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(clip.sourceName.ifEmpty { "Unnamed video" }, style = MaterialTheme.typography.bodyLarge)
-        val details = listOfNotNull(
-            TimeFormat.duration(clip.sourceDurationMs),
-            if (clip.width > 0 && clip.height > 0) "${clip.width} × ${clip.height}" else null,
-        ).joinToString(" · ")
+        Text(
+            text = if (clip != null) clip.sourceName.ifEmpty { "Unnamed video" } else "${project.clips.size} clips joined in order",
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        val details = if (clip != null) {
+            listOfNotNull(
+                TimeFormat.duration(clip.sourceDurationMs),
+                if (clip.width > 0 && clip.height > 0) "${clip.width} × ${clip.height}" else null,
+            ).joinToString(" · ")
+        } else {
+            "${TimeFormat.duration(project.durationMs)} in all. The clips are arranged in the Video Editor."
+        }
         Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (ui.recovered) {
             Text(
@@ -228,7 +240,7 @@ private fun SourceSection(clip: Clip, ui: ExportSetupUi, onRelink: () -> Unit) {
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (ui.sourceMissing) {
+        if (ui.sourceMissing && clip != null) {
             Text(
                 "This video can no longer be found. It may have been moved, renamed or deleted. " +
                     "The project is intact: choose the file again to continue.",
@@ -236,6 +248,13 @@ private fun SourceSection(clip: Clip, ui: ExportSetupUi, onRelink: () -> Unit) {
                 color = MaterialTheme.colorScheme.error,
             )
             FilledTonalButton(onClick = onRelink) { Text("Choose the file again") }
+        } else if (ui.sourceMissing) {
+            Text(
+                "The video of at least one clip can no longer be found. Open the project in the Video Editor " +
+                    "to replace or remove that clip; it cannot be exported until then.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -282,14 +301,29 @@ private fun TrimControl(clip: Clip, onTrim: (Long, Long) -> Unit) {
 }
 
 @Composable
-private fun VideoSettings(project: Project, clip: Clip, h265Available: Boolean, onEdit: ((Project) -> Project) -> Unit) {
-    val sizes = ExportPlan.shortSides(clip.width, clip.height)
+private fun VideoSettings(project: Project, h265Available: Boolean, onEdit: ((Project) -> Project) -> Unit) {
+    val several = project.clips.size > 1
+    ChipRow(
+        title = "Picture shape",
+        options = CanvasShape.entries,
+        selected = project.video.shape,
+        label = { if (it == CanvasShape.ORIGINAL && !several) "Same as the video" else it.label },
+        onSelect = { picked -> onEdit { it.copy(video = it.video.copy(shape = picked)) } },
+    )
+    val canvas = ExportPlan.canvas(project)
+    if (canvas != null) {
+        Note(
+            "${canvas.width} × ${canvas.height}. A clip of another shape is fitted inside whole, with black bars beside or above it; " +
+                "nothing is cropped or stretched." + if (several) " Very bright (HDR) video is brought to the standard range." else "",
+        )
+    }
+    val sizes = ExportPlan.shortSides(project)
     if (sizes.size > 1) {
         ChipRow(
             title = "Picture size",
             options = sizes,
             selected = project.video.shortSide.takeIf { it in sizes } ?: 0,
-            label = ExportPlan::shortSideLabel,
+            label = { if (it == 0 && several) "As large as the largest clip" else ExportPlan.shortSideLabel(it) },
             onSelect = { picked -> onEdit { it.copy(video = it.video.copy(shortSide = picked)) } },
         )
     }

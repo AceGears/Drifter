@@ -24,8 +24,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,10 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.datastore.UserPreferences
-import com.acegears.drifter.core.designsystem.DrifterIconButton
-import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.LocalMotion
-import com.acegears.drifter.core.designsystem.MessagePanel
 import com.acegears.drifter.core.designsystem.icon
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
@@ -66,13 +61,16 @@ import com.acegears.drifter.feature.musicplayer.MusicMode
 import com.acegears.drifter.feature.musicplayer.NowPlayingScreen
 import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import com.acegears.drifter.feature.settings.SettingsScreen
+import com.acegears.drifter.feature.videoeditor.VideoEditorMode
+import com.acegears.drifter.feature.videoeditor.VideoEditorScreen
+import com.acegears.drifter.feature.videoeditor.VideoEditorViewModel
 import com.acegears.drifter.feature.videoplayer.VideoMode
 import com.acegears.drifter.feature.videoplayer.VideoPlayerScreen
 import com.acegears.drifter.feature.videoplayer.VideoPlayerViewModel
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, EXPORT_SETUP, RECORDER, AUDIO_EDITOR, VIDEO }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, VIDEO_EDITOR, EXPORT_SETUP, RECORDER, AUDIO_EDITOR, VIDEO }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -100,6 +98,7 @@ fun DrifterRoot(
     val videoPlayer: VideoPlayerViewModel = viewModel()
     val exportSetup: ExportSetupViewModel = viewModel()
     val audioEditor: AudioEditorViewModel = viewModel()
+    val videoEditor: VideoEditorViewModel = viewModel()
     val currentOnModeShown by rememberUpdatedState(onModeShown)
 
     LaunchedEffect(pagerState) {
@@ -110,6 +109,19 @@ fun DrifterRoot(
     }
     LaunchedEffect(videoPlayer) {
         videoPlayer.messages.collect { snackbar.showSnackbar(it) }
+    }
+    LaunchedEffect(videoEditor) {
+        videoEditor.messages.collect { snackbar.showSnackbar(it) }
+    }
+    // The export setup edits the same project as the Video Editor beneath it. When it is
+    // left, the editor takes over what was chosen there, so its next save keeps it.
+    val topBefore = remember { mutableStateOf<Overlay?>(null) }
+    LaunchedEffect(overlays) {
+        val top = overlays.lastOrNull()
+        if (topBefore.value == Overlay.EXPORT_SETUP && top == Overlay.VIDEO_EDITOR) {
+            exportSetup.ui.value.project?.let(videoEditor::adoptSettings)
+        }
+        topBefore.value = top
     }
     val showMessage: (String) -> Unit = remember(scope, snackbar) {
         { message: String ->
@@ -168,7 +180,7 @@ fun DrifterRoot(
                     .padding(padding)
                     .fillMaxSize(),
             ) { page ->
-                when (val mode = modes[page]) {
+                when (modes[page]) {
                     AppMode.MUSIC_PLAYER -> MusicMode(
                         isActive = pagerState.currentPage == page && overlays.isEmpty(),
                         onOpenSettings = openSettings,
@@ -198,7 +210,27 @@ fun DrifterRoot(
                         },
                         onOpenExports = { open(Overlay.EXPORTS) },
                     )
-                    else -> ModeStatusScreen(mode = mode, onOpenSettings = openSettings)
+                    AppMode.VIDEO_EDITOR -> VideoEditorMode(
+                        isActive = pagerState.currentPage == page && overlays.isEmpty(),
+                        onOpenSettings = openSettings,
+                        onOpenExports = { open(Overlay.EXPORTS) },
+                        onNewProject = { videos ->
+                            videoEditor.newProject(videos)
+                            open(Overlay.VIDEO_EDITOR)
+                        },
+                        onNewProjectFromFiles = { uris ->
+                            videoEditor.newProjectFromFiles(uris)
+                            open(Overlay.VIDEO_EDITOR)
+                        },
+                        onOpenProject = { id ->
+                            videoEditor.openProject(id)
+                            open(Overlay.VIDEO_EDITOR)
+                        },
+                        onQuickExport = { video ->
+                            exportSetup.startFor(video)
+                            open(Overlay.EXPORT_SETUP)
+                        },
+                    )
                 }
             }
         }
@@ -241,7 +273,8 @@ fun DrifterRoot(
         }
 
         // Overlays are drawn in the order written here, so one that opens from another comes
-        // after it: export setup after the exports list, the video player after both.
+        // after it: the Video Editor after the exports list, export setup after both, the
+        // video player last.
         AnimatedVisibility(visible = Overlay.EXPORTS in overlays, enter = overlayEnter, exit = overlayExit) {
             ExportsScreen(
                 onBack = { close(Overlay.EXPORTS) },
@@ -253,6 +286,10 @@ fun DrifterRoot(
                         exportSetup.openProject(id)
                         open(Overlay.EXPORT_SETUP)
                     }
+                },
+                onOpenVideoProject = { id ->
+                    videoEditor.openProject(id)
+                    open(Overlay.VIDEO_EDITOR)
                 },
                 onPlayVideo = { job ->
                     val name = job.outputName.ifEmpty { job.title }
@@ -278,11 +315,23 @@ fun DrifterRoot(
                 onMessage = showMessage,
             )
         }
+        AnimatedVisibility(visible = Overlay.VIDEO_EDITOR in overlays, enter = overlayEnter, exit = overlayExit) {
+            VideoEditorScreen(
+                isCovered = overlays.lastOrNull() != Overlay.VIDEO_EDITOR,
+                onClose = { close(Overlay.VIDEO_EDITOR) },
+                onExport = { id ->
+                    exportSetup.openProject(id)
+                    open(Overlay.EXPORT_SETUP)
+                },
+            )
+        }
         AnimatedVisibility(visible = Overlay.EXPORT_SETUP in overlays, enter = overlayEnter, exit = overlayExit) {
             ExportSetupScreen(
                 onClose = { close(Overlay.EXPORT_SETUP) },
                 onExportStarted = {
-                    close(Overlay.EXPORT_SETUP)
+                    // The exports list lies beneath the Video Editor, so the editor is left
+                    // too; its project is saved and can be continued from that list.
+                    overlays = overlays - Overlay.EXPORT_SETUP - Overlay.VIDEO_EDITOR
                     open(Overlay.EXPORTS)
                 },
             )
@@ -323,37 +372,13 @@ fun DrifterRoot(
         )
 
         // Declared last so it takes the back gesture before anything inside the modes. The
-        // video player handles back itself: it has a lock, and must save and release on leaving.
-        BackHandler(enabled = overlays.isNotEmpty() && overlays.last() != Overlay.VIDEO) { overlays = overlays.dropLast(1) }
+        // video player handles back itself: it has a lock, and must save and release on
+        // leaving. So does the Video Editor, which first closes its own panels.
+        BackHandler(enabled = overlays.isNotEmpty() && overlays.last() != Overlay.VIDEO && overlays.last() != Overlay.VIDEO_EDITOR) {
+            overlays = overlays.dropLast(1)
+        }
     }
 }
 
 /** Roughly the navigation bar plus the mini player; messages are lifted above both. */
 private val BOTTOM_CHROME_HEIGHT = 144.dp
-
-/**
- * Shown for a mode that has not been built yet. It says so plainly and offers no controls
- * that would pretend otherwise; Settings stays reachable as it is from every mode.
- */
-@Composable
-private fun ModeStatusScreen(mode: AppMode, onOpenSettings: () -> Unit) {
-    val plan = when (mode) {
-        AppMode.MUSIC_EDITOR -> ""
-        AppMode.VIDEO_PLAYER -> ""
-        AppMode.VIDEO_EDITOR -> "It is planned for phases 10 and 11 of the build: the timeline editor, effects, recorders and text-to-speech."
-        AppMode.MUSIC_PLAYER -> ""
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(mode.label) },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            actions = { DrifterIconButton(DrifterIcons.Settings, "Settings", onClick = onOpenSettings) },
-        )
-        MessagePanel(
-            icon = mode.icon,
-            title = "Not built yet",
-            body = "The ${mode.label} is not part of this build. $plan",
-            modifier = Modifier.weight(1f),
-        )
-    }
-}

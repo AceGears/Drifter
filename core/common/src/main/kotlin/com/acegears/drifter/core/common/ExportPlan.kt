@@ -82,10 +82,15 @@ object ExportPlan {
         return FrameSize(even(width), even(height))
     }
 
-    /** Sizes that can be chosen for [project]: those below its largest clip. */
+    /**
+     * Sizes that can be chosen for [project]: those below its largest clip. When no clip's
+     * size is known, smaller sizes are offered only where the picture is laid out on a canvas
+     * anyway (treated as full HD); a lone clip of unknown size can only be kept as it is.
+     */
     fun shortSides(project: Project): List<Int> {
         val known = project.clips.filter { it.width > 0 && it.height > 0 }
-        val largest = known.maxByOrNull { min(it.width, it.height) } ?: return listOf(0) + SHORT_SIDES.filter { it < 1080 }
+        val largest = known.maxByOrNull { min(it.width, it.height) }
+            ?: return if (canvas(project) != null) shortSides(1920, 1080) else listOf(0)
         return shortSides(largest.width, largest.height)
     }
 

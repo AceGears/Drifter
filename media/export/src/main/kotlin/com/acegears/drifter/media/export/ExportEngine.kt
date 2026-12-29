@@ -1,6 +1,7 @@
 package com.acegears.drifter.media.export
 
 import android.content.Context
+import android.os.Build
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
@@ -41,7 +42,8 @@ sealed interface ExportOutcome {
 
 /**
  * Turns a project into one media file with Media3's Transformer: the clips in order, each cut
- * to its used part, resized and re-encoded as the project's export settings ask. Sources are
+ * to its used part, resized and re-encoded as the project's export settings ask. Several
+ * clips are fitted into one picture size (see [ExportPlan.canvas]). Sources are
  * opened for reading only; the result goes to the path it is given. Nothing is added to the
  * picture or the sound: no logo, no watermark.
  *
@@ -58,6 +60,9 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
         // Transformer must be created and driven from one thread with a looper: the main thread.
         withContext(Dispatchers.Main) {
             val audioOnly = project.output == ExportOutput.AUDIO_ONLY
+            if (audioOnly && project.clips.all { it.muted }) {
+                return@withContext ExportOutcome.Failed("Every clip is muted, so there is no sound to export.")
+            }
             val finished = CompletableDeferred<ExportOutcome>()
             val listener = object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -109,8 +114,15 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
 
     private fun composition(project: Project, audioOnly: Boolean): Composition {
         val silenceAll = !audioOnly && !project.video.includeAudio
-        val someMuted = !audioOnly && !silenceAll && project.clips.any { it.muted }
-        val items = project.clips.map { clip ->
+        // Several clips, or a chosen shape: every clip is fitted into one picture size.
+        val canvas = if (audioOnly) null else ExportPlan.canvas(project)
+        val sequence = EditedMediaItemSequence.Builder()
+        project.clips.forEach { clip ->
+            if (audioOnly && clip.muted) {
+                // A muted clip in a sound-only export is that much silence.
+                sequence.addGap(clip.durationMs * 1000)
+                return@forEach
+            }
             val media = MediaItem.Builder().setUri(clip.sourceUri)
             // Only a clip that is really cut gets a cut; an untouched clip can then be copied as it is.
             if (clip.startMs > 0 || clip.endMs < clip.sourceDurationMs) {
@@ -127,17 +139,27 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             } else {
                 if (silenceAll || clip.muted) edited.setRemoveAudio(true)
                 val shortSide = project.video.shortSide
-                if (shortSide > 0 && shortSide < min(clip.width, clip.height)) {
-                    edited.setEffects(Effects(emptyList(), listOf<Effect>(Presentation.createForShortSide(shortSide))))
+                val fit: Effect? = when {
+                    // Fitted whole inside the canvas: bars at the sides or top and bottom, nothing cropped.
+                    canvas != null -> Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
+                    shortSide > 0 && shortSide < min(clip.width, clip.height) -> Presentation.createForShortSide(shortSide)
+                    else -> null
                 }
+                if (fit != null) edited.setEffects(Effects(emptyList(), listOf(fit)))
             }
-            edited.build()
+            sequence.addItem(edited.build())
         }
-        val sequence = EditedMediaItemSequence.Builder(items)
-        // A muted clip among clips with sound: the sequence must still carry one audio track,
-        // so silence is generated for the muted ones.
-        if (someMuted && project.clips.any { !it.muted }) sequence.experimentalSetForceAudioTrack(true)
-        return Composition.Builder(sequence.build()).build()
+        // The output's sound track is decided by the first clip. When that one is muted or its
+        // file has no sound while a later clip has, silence must be asked for, or the export fails.
+        val carriesSound = !silenceAll && project.clips.any { !it.muted }
+        if (carriesSound && (project.clips.size > 1 || project.clips.any { it.muted })) sequence.experimentalSetForceAudioTrack(true)
+        val composition = Composition.Builder(sequence.build())
+        // Joined clips must share one colour format. Bright (HDR) pictures are brought to the
+        // standard range so that they can sit beside ordinary ones.
+        if (!audioOnly && project.clips.size > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            composition.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        }
+        return composition.build()
     }
 
     private fun describe(error: ExportException): String = when (error.errorCode) {

@@ -33,7 +33,7 @@ data class ExportSetupUi(
     /** The project being set up; null while one is loading or when it cannot be opened. */
     val project: Project? = null,
     val fileName: String = "",
-    /** The project's source file can no longer be read. */
+    /** A source file of the project can no longer be read. */
     val sourceMissing: Boolean = false,
     /** The newest save was damaged and the previous one was opened. */
     val recovered: Boolean = false,
@@ -49,9 +49,10 @@ data class ExportSetupUi(
 )
 
 /**
- * Sets up one export: which part of a video to use and how to write it. What is edited is a
- * [Project] with a single clip. Every change is saved automatically and can be undone; the
- * source video is only ever read.
+ * Sets up one export: how to write a project, and for a project of a single clip also which
+ * part of the video to use. A project of several clips comes from the Video Editor, where its
+ * clips are arranged. Every change is saved automatically and can be undone; source videos
+ * are only ever read.
  */
 @HiltViewModel
 class ExportSetupViewModel @Inject constructor(
@@ -174,7 +175,7 @@ class ExportSetupViewModel @Inject constructor(
 
     /** Points the project's clip at a file the user picked, after its source went missing. */
     fun relink(uri: Uri) {
-        val clip = history?.current?.clips?.firstOrNull() ?: return
+        val clip = history?.current?.clips?.singleOrNull() ?: return
         viewModelScope.launch {
             val found = withContext(Dispatchers.IO) { describe(uri) }
             if (found == null) {
@@ -231,12 +232,14 @@ class ExportSetupViewModel @Inject constructor(
         history = EditHistory(project)
         _ui.value = blank().copy(
             project = project,
-            fileName = FileNames.suggest(project.clips.firstOrNull()?.sourceName.orEmpty()),
+            // One clip is named after its video; several are named after the project.
+            fileName = if (project.clips.size == 1) FileNames.suggest(project.clips.first().sourceName) else FileNames.sanitize(project.name),
             recovered = recovered,
         )
-        val source = project.clips.firstOrNull()?.sourceUri ?: return
+        val sources = project.clips.map { it.sourceUri }.distinct()
+        if (sources.isEmpty()) return
         viewModelScope.launch {
-            val readable = withContext(Dispatchers.IO) { canRead(Uri.parse(source)) }
+            val readable = withContext(Dispatchers.IO) { sources.all { canRead(Uri.parse(it)) } }
             // Only if the same project is still on screen.
             _ui.update { if (it.project?.id == project.id) it.copy(sourceMissing = !readable) else it }
         }

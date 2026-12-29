@@ -55,6 +55,7 @@ dependencies {
     implementation(project(":feature:videoplayer"))
     implementation(project(":feature:export"))
     implementation(project(":feature:musiceditor"))
+    implementation(project(":feature:videoeditor"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

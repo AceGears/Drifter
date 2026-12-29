@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.common.VideoLabels
 import com.acegears.drifter.core.designsystem.ConfirmDialog
@@ -58,6 +59,8 @@ fun ExportsScreen(
     onBack: () -> Unit,
     /** Continues a project; the flag says whether it belongs to the Music Editor. */
     onOpenProject: (id: String, musicEditor: Boolean) -> Unit,
+    /** Continues a video project that is more than one clip to export: it opens in the Video Editor. */
+    onOpenVideoProject: (id: String) -> Unit,
     onPlayVideo: (ExportJob) -> Unit,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -109,7 +112,14 @@ fun ExportsScreen(
                 items(projects, key = { "project-${it.id}" }, contentType = { "project" }) { entry ->
                     ProjectRow(
                         entry = entry,
-                        onOpen = { onOpenProject(entry.id, entry.project?.audioEdit != null) },
+                        onOpen = {
+                            val project = entry.project
+                            when {
+                                project?.audioEdit != null -> onOpenProject(entry.id, true)
+                                project != null && project.kind == ProjectKind.VIDEO && project.clips.size != 1 -> onOpenVideoProject(entry.id)
+                                else -> onOpenProject(entry.id, false)
+                            }
+                        },
                         onRename = { renaming = entry },
                         onDuplicate = { viewModel.duplicateProject(entry.id) },
                         onDelete = { deleting = entry },
