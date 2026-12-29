@@ -158,4 +158,47 @@ class EditAndExportEndToEndTest {
         val original = TestMedia.findInLibrary(appContext, "video/mp4", videoFolder, videoTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
     }
+
+    /**
+     * An export runs in a foreground service so that it goes on when the user leaves
+     * Drifter. Here the user does just that: Export is pressed, then Home, and the file
+     * still has to arrive. (Whether the export was still running at the moment of leaving
+     * is not known to the test; the clip is made long enough to make that likely.)
+     */
+    @Test
+    fun aVideoExportGoesOnAfterLeavingTheApp() {
+        val file = TestMedia.scratch(appContext, "convert-clip.mp4")
+        assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 450))
+        TestMedia.addToLibrary(appContext, file, "$videoTitle.mp4", "video/mp4", videoFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.VIDEO_PLAYER)
+        val menu = hasContentDescription("More for $videoTitle")
+        compose.waitFor("the clip in the video library", timeoutMs = 60_000) { compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(menu).onFirst().performClick()
+        compose.waitFor("the clip's menu") { shows("Trim, convert or extract sound") }
+        compose.onNode(hasText("Trim, convert or extract sound")).performClick()
+
+        // Fifteen seconds long; a second comes off the start, so that it has to be re-encoded.
+        compose.waitFor("the export screen") { shows("From 0:00") }
+        compose.onAllNodesWithText("+1 s")[0].performClick()
+        compose.waitFor("the cut to show") { shows("From 0:01") }
+        val export = compose.onNode(hasText("Export") and hasClickAction())
+        runCatching { export.performScrollTo() }
+        export.performClick()
+        compose.waitFor("the exports list") { shows("Exports and projects") }
+
+        shell("input keyevent KEYCODE_HOME")
+
+        // Drifter is no longer on screen, so the library is asked directly.
+        val deadline = System.currentTimeMillis() + 180_000
+        var made = emptyList<TestMedia.LibraryFile>()
+        while (System.currentTimeMillis() < deadline) {
+            made = TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", videoTitle)
+            if (made.isNotEmpty() && made.all { it.durationMs > 0 }) break
+            Thread.sleep(500)
+        }
+        assertEquals("exported files: $made", 1, made.size)
+        assertTrue("length ${made.single().durationMs} ms", made.single().durationMs in 13_500L..14_500L)
+    }
 }

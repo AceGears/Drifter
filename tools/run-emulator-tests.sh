@@ -33,7 +33,13 @@ answering_yes() {
 
 echo "::group::Install the emulator and a system image"
 answering_yes "$TOOLS/sdkmanager" --licenses > /dev/null || true
-answering_yes "$TOOLS/sdkmanager" --install emulator platform-tools > /dev/null
+# A download can arrive damaged; it is tried again before giving up.
+for attempt in 1 2 3; do
+    if answering_yes "$TOOLS/sdkmanager" --install emulator platform-tools > /dev/null; then break; fi
+    [ "$attempt" -lt 3 ] || { echo "the emulator could not be installed"; exit 2; }
+    echo "installing the emulator failed (attempt $attempt); trying again"
+    sleep 10
+done
 IMAGE=""
 # The test image first (small, made for this), then the plain ones. Newer Android versions
 # are named with a minor number ("android-37.0").

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- An empty screen for tests that need the test app to be the one in front. -->
+    <application>
+        <activity
+            android:name="com.acegears.drifter.media.export.TestScreen"
+            android:exported="false" />
+    </application>
+</manifest>
