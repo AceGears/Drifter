@@ -12,6 +12,7 @@ object ExportPlan {
 
     private val SHORT_SIDES = listOf(2160, 1440, 1080, 720, 480)
     private const val ASSUMED_FRAME_RATE = 30
+    private const val MAX_LONG_SIDE = 3840
 
     /** Sizes that can be chosen for a source: 0 (keep the source size) and every standard size below it. */
     fun shortSides(sourceWidth: Int, sourceHeight: Int): List<Int> {
@@ -52,8 +53,45 @@ object ExportPlan {
         return bits / 8 * 102 / 100
     }
 
-    /** The video bitrate an export of [project] asks the encoder for, judged from its first clip. */
+    /**
+     * The one picture size every clip of [project] is fitted into, or null when there is a
+     * single clip kept in its own shape (it is then exported as it is, or only made smaller).
+     *
+     * The shape is the one chosen, or the first clip's. The size is that of the largest clip,
+     * or the smaller size chosen. Sides are even numbers, as encoders require, and the longer
+     * side is held to [MAX_LONG_SIDE].
+     */
+    fun canvas(project: Project): FrameSize? {
+        val shape = project.video.shape
+        if (project.clips.isEmpty() || (project.clips.size == 1 && shape == CanvasShape.ORIGINAL)) return null
+        val known = project.clips.filter { it.width > 0 && it.height > 0 }
+        // Clips whose picture size is not known are treated as full HD rather than as nothing.
+        val first = known.firstOrNull()?.let { FrameSize(it.width, it.height) } ?: FrameSize(1920, 1080)
+        val largest = known.maxOfOrNull { min(it.width, it.height) } ?: 1080
+        val chosen = project.video.shortSide
+        val short = if (chosen in 1 until largest) chosen else largest
+        val across = if (shape == CanvasShape.ORIGINAL) first.width else shape.widthUnits
+        val down = if (shape == CanvasShape.ORIGINAL) first.height else shape.heightUnits
+        var width = if (across >= down) short.toDouble() * across / down else short.toDouble()
+        var height = if (across >= down) short.toDouble() else short.toDouble() * down / across
+        val long = max(width, height)
+        if (long > MAX_LONG_SIDE) {
+            width = width * MAX_LONG_SIDE / long
+            height = height * MAX_LONG_SIDE / long
+        }
+        return FrameSize(even(width), even(height))
+    }
+
+    /** Sizes that can be chosen for [project]: those below its largest clip. */
+    fun shortSides(project: Project): List<Int> {
+        val known = project.clips.filter { it.width > 0 && it.height > 0 }
+        val largest = known.maxByOrNull { min(it.width, it.height) } ?: return listOf(0) + SHORT_SIDES.filter { it < 1080 }
+        return shortSides(largest.width, largest.height)
+    }
+
+    /** The video bitrate an export of [project] asks the encoder for, judged from its picture size. */
     fun videoBitrate(project: Project): Int {
+        canvas(project)?.let { return videoBitrate(it.width, it.height, project.video.codec, project.video.quality) }
         val first = project.clips.firstOrNull() ?: return MIN_VIDEO_BITRATE
         // A source whose picture size is not known is budgeted as 1080p rather than as nothing.
         val known = first.width > 0 && first.height > 0

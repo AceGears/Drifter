@@ -31,6 +31,7 @@ object ProjectCodec {
                 "shortSide" to project.video.shortSide.toLong(),
                 "codec" to project.video.codec.name,
                 "quality" to project.video.quality.name,
+                "shape" to project.video.shape.name,
                 "audio" to project.video.includeAudio,
             ),
             "audio" to linkedMapOf("bitrate" to project.audio.bitrateKbps.toLong(), "format" to project.audio.format.name),
@@ -106,6 +107,7 @@ object ProjectCodec {
                     codec = enumOr(video.string("codec"), defaults.codec),
                     quality = enumOr(video.string("quality"), defaults.quality),
                     includeAudio = video["audio"] as? Boolean ?: defaults.includeAudio,
+                    shape = enumOr(video.string("shape"), defaults.shape),
                 ),
                 audio = AudioExportSettings(
                     bitrateKbps = (audio.long("bitrate")?.toInt() ?: 192).coerceIn(32, 512),

@@ -13,12 +13,28 @@ enum class VideoCodec(val label: String) {
 
 enum class ExportQuality(val label: String) { LOW("Smaller file"), MEDIUM("Balanced"), HIGH("Best quality") }
 
+/** The shape of the exported picture. A clip of another shape is fitted inside it, never cropped or stretched. */
+enum class CanvasShape(val label: String, val widthUnits: Int, val heightUnits: Int) {
+    ORIGINAL("Same as the first clip", 0, 0),
+    WIDE_16_9("16:9", 16, 9),
+    TALL_9_16("9:16", 9, 16),
+    SQUARE("1:1", 1, 1),
+    CLASSIC_4_3("4:3", 4, 3),
+    TALL_3_4("3:4", 3, 4),
+    TALL_4_5("4:5", 4, 5),
+    CINEMA_21_9("21:9", 21, 9),
+}
+
+/** A picture size in pixels. */
+data class FrameSize(val width: Int, val height: Int)
+
 data class VideoExportSettings(
     /** Length of the picture's shorter side in pixels; 0 keeps the source size. */
     val shortSide: Int = 0,
     val codec: VideoCodec = VideoCodec.H264,
     val quality: ExportQuality = ExportQuality.MEDIUM,
     val includeAudio: Boolean = true,
+    val shape: CanvasShape = CanvasShape.ORIGINAL,
 )
 
 /** The file types an edited sound can be saved as. */
