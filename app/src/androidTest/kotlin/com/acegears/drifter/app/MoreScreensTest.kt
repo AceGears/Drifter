@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -163,6 +165,11 @@ class MoreScreensTest {
 
         // Closing keeps the project: it is listed on the editor's home.
         compose.onNode(hasContentDescription("Close the editor")).performClick()
-        compose.waitFor("the project on the Video Editor's home") { shows("2 clips", substring = true) }
+        compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+        // On a small screen the project is below what the list has built; scrolling there builds it.
+        compose.waitFor("the project on the Video Editor's home") {
+            runCatching { compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("2 clips", substring = true)) }
+            shows("2 clips", substring = true)
+        }
     }
 }

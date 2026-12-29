@@ -15,6 +15,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.acegears.drifter.core.common.AccentColors
 import com.acegears.drifter.core.common.DominantColor
+import com.acegears.drifter.core.common.HighContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,4 +64,29 @@ private const val SAMPLE_SIZE = 48
 fun ThemeSpec.withChosenAccent(rgb: Int): ThemeSpec {
     val pair = AccentColors.derive(rgb, surfaceRaised.toArgb() and 0xFFFFFF)
     return copy(accent = Color(0xFF000000.toInt() or pair.accent), onAccent = Color(0xFF000000.toInt() or pair.onAccent))
+}
+
+/**
+ * This theme in high contrast: text and outlines in pure white or black, and its surfaces
+ * and accents pulled apart until each pair reads at seven to one (`HighContrast`, tested for
+ * any colours). Secondary text takes the main text colour: dimmer text is what high
+ * contrast is there to remove.
+ */
+fun ThemeSpec.highContrast(): ThemeSpec {
+    fun Color.rgb(): Int = toArgb() and 0xFFFFFF
+    fun Int.opaque(): Color = Color(0xFF000000.toInt() or this)
+    val made = HighContrast.of(isDark, background.rgb(), surface.rgb(), surfaceRaised.rgb(), listOf(accent.rgb(), accentSecondary.rgb(), danger.rgb()))
+    val text = made.text.opaque()
+    return copy(
+        background = made.background.opaque(),
+        surface = made.surface.opaque(),
+        surfaceRaised = made.surfaceRaised.opaque(),
+        outline = text,
+        textPrimary = text,
+        textSecondary = text,
+        accent = made.accents[0].accent.opaque(),
+        onAccent = made.accents[0].onAccent.opaque(),
+        accentSecondary = made.accents[1].accent.opaque(),
+        danger = made.accents[2].accent.opaque(),
+    )
 }

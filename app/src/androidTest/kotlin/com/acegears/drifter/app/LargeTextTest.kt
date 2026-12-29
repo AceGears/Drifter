@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
@@ -137,11 +139,11 @@ class LargeTextTest {
 
                 compose.onNode(hasText(AppMode.VIDEO_EDITOR.shortLabel) and isSelectable()).performClick()
                 compose.waitFor("the Video Editor's home") {
-                    compose.onAllNodes(hasText("Exports and projects")).fetchSemanticsNodes().isNotEmpty()
+                    compose.onAllNodes(hasText("New project from your videos")).fetchSemanticsNodes().isNotEmpty()
                 }
-                val exports = compose.onAllNodes(hasText("Exports and projects")).onFirst()
-                runCatching { exports.performScrollTo() }
-                exports.performClick()
+                // At this size the row is far down the list, which only builds what is near the screen.
+                compose.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Exports and projects"))
+                compose.onAllNodes(hasText("Exports and projects")).onFirst().performClick()
                 compose.waitForIdle()
                 found["Exports and projects"] = cutOffDownTheList()
             }

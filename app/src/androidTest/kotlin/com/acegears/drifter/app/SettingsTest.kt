@@ -2,11 +2,14 @@ package com.acegears.drifter.app
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -82,6 +85,27 @@ class SettingsTest {
         compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
         row("Automatic")
         compose.onNode(hasText("Automatic") and isSelectable()).assertIsSelected()
+        Espresso.pressBack()
+    }
+
+    @Test
+    fun highContrastCanBeTurnedOnAndIsRemembered() {
+        val switch = hasText("High contrast") and isToggleable()
+        openSettings()
+        settingsList().performScrollToNode(hasText("High contrast"))
+        compose.onNode(switch).assertIsOff()
+        row("High contrast")
+        compose.onNode(switch).assertIsOn()
+        Espresso.pressBack()
+
+        // Still on after the screen is rebuilt, and the app still draws its tabs in the new colours.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("the four tabs in high contrast") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        openSettings()
+        settingsList().performScrollToNode(hasText("High contrast"))
+        compose.onNode(switch).assertIsOn()
+        row("High contrast")
+        compose.onNode(switch).assertIsOff()
         Espresso.pressBack()
     }
 }

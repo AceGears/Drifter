@@ -8,7 +8,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
@@ -72,7 +71,8 @@ class VideoEndToEndTest {
         // The subtitle options open from the player's controls and close with Back.
         compose.onNode(hasContentDescription("Subtitles, off")).performClick()
         compose.waitFor("the subtitle options") { shows("Subtitles") && shows("Off") && shows("Choose a subtitle file") }
-        Espresso.pressBack()
+        // The phone's Back key, sent as a key press: the sheet is a window of its own, over a video surface.
+        shell("input keyevent KEYCODE_BACK")
         compose.waitFor("the subtitle options to close") { !shows("Choose a subtitle file") }
 
         // Back closes the player and returns to the library.

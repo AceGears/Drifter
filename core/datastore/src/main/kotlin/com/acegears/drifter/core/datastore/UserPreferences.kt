@@ -33,6 +33,8 @@ data class UserPreferences(
     val showNavLabels: Boolean = true,
     val animationsEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
+    /** Text in pure white or black, and every theme colour pulled apart to seven to one. */
+    val highContrast: Boolean = false,
     val hapticsEnabled: Boolean = true,
     /** Saved as `PerformanceMode.key`. */
     val performanceMode: String = "automatic",
@@ -130,6 +132,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setShowNavLabels(on: Boolean) = store.edit { it[Keys.NAV_LABELS] = on }.unit()
     suspend fun setAnimationsEnabled(on: Boolean) = store.edit { it[Keys.ANIMATIONS] = on }.unit()
     suspend fun setReducedMotion(on: Boolean) = store.edit { it[Keys.REDUCED_MOTION] = on }.unit()
+    suspend fun setHighContrast(on: Boolean) = store.edit { it[Keys.HIGH_CONTRAST] = on }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
     suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
     suspend fun setOpenLastMode(on: Boolean) = store.edit { it[Keys.OPEN_LAST_MODE] = on }.unit()
@@ -218,6 +221,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             showNavLabels = prefs[Keys.NAV_LABELS] ?: defaults.showNavLabels,
             animationsEnabled = prefs[Keys.ANIMATIONS] ?: defaults.animationsEnabled,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
+            highContrast = prefs[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
             performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
             accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
@@ -282,6 +286,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val NAV_LABELS = booleanPreferencesKey("show_nav_labels")
         val ANIMATIONS = booleanPreferencesKey("animations_enabled")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val PERFORMANCE = stringPreferencesKey("performance_mode")
         val ACCENT = intPreferencesKey("accent_color")

@@ -32,6 +32,7 @@ import com.acegears.drifter.core.designsystem.DrifterTheme
 import com.acegears.drifter.core.designsystem.LocalHapticsEnabled
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
+import com.acegears.drifter.core.designsystem.highContrast
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
 import com.acegears.drifter.core.designsystem.withChosenAccent
@@ -156,14 +157,17 @@ class MainActivity : ComponentActivity() {
             )
             val chosenAccent = loaded?.accentColor ?: -1
             val chosenCorners = loaded?.cornerRadiusDp ?: -1
-            val spec = remember(baseSpec, artworkAccent, chosenAccent, chosenCorners) {
+            val highContrast = loaded?.highContrast ?: false
+            val spec = remember(baseSpec, artworkAccent, chosenAccent, chosenCorners, highContrast) {
                 val coloured = when {
                     artworkAccent != null -> baseSpec.withAccent(artworkAccent)
                     // The Adaptive Artwork theme exists to take its colour from the artwork.
                     chosenAccent >= 0 && baseSpec.id != ThemeId.ADAPTIVE_ARTWORK -> baseSpec.withChosenAccent(chosenAccent)
                     else -> baseSpec
                 }
-                if (chosenCorners >= 0) coloured.copy(cornerRadiusDp = chosenCorners) else coloured
+                val shaped = if (chosenCorners >= 0) coloured.copy(cornerRadiusDp = chosenCorners) else coloured
+                // Last, so that a chosen or artwork accent is pulled apart with the rest.
+                if (highContrast) shaped.highContrast() else shaped
             }
 
             // Status and navigation bar icons must contrast with the theme behind them.

@@ -172,6 +172,14 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
             onChange = viewModel::setLightThemeInLightMode,
         )
     }
+    item(key = "high-contrast") {
+        SwitchRow(
+            title = "High contrast",
+            subtitle = "White or black text, stronger colours and outlines, on whichever theme is chosen",
+            checked = prefs.highContrast,
+            onChange = viewModel::setHighContrast,
+        )
+    }
     item(key = "nav-labels") {
         SwitchRow(
             title = "Navigation labels",
