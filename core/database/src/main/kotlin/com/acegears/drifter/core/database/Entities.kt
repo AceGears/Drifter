@@ -85,6 +85,17 @@ data class SearchHistoryEntity(
     @ColumnInfo(name = "used_at") val usedAtMs: Long,
 )
 
+/** Lyrics the user imported or wrote, or that were found inside the audio file. */
+@Entity(tableName = "lyrics")
+data class LyricsEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    val text: String,
+    /** One of "embedded", "imported", "edited". */
+    val source: String,
+    /** The listener's timing correction for synchronised lyrics. */
+    @ColumnInfo(name = "offset_ms") val offsetMs: Long,
+)
+
 // Query result shapes
 
 data class StampRow(

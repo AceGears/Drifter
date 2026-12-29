@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.acegears.drifter.core.common.SortKeys
 import com.acegears.drifter.core.model.Track
 import dagger.Module
@@ -22,14 +24,28 @@ import javax.inject.Singleton
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
         SearchHistoryEntity::class,
+        LyricsEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class DrifterDatabase : RoomDatabase() {
     abstract fun trackDao(): TrackDao
     abstract fun userStateDao(): UserStateDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun lyricsDao(): LyricsDao
+
+    companion object {
+        /** Version 2 adds the lyrics table. Existing data is untouched. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lyrics` (`track_id` INTEGER NOT NULL, `text` TEXT NOT NULL, " +
+                        "`source` TEXT NOT NULL, `offset_ms` INTEGER NOT NULL, PRIMARY KEY(`track_id`))",
+                )
+            }
+        }
+    }
 }
 
 @Module
@@ -39,7 +55,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DrifterDatabase =
-        Room.databaseBuilder(context, DrifterDatabase::class.java, "drifter.db").build()
+        Room.databaseBuilder(context, DrifterDatabase::class.java, "drifter.db")
+            .addMigrations(DrifterDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideTrackDao(database: DrifterDatabase): TrackDao = database.trackDao()
@@ -49,6 +67,9 @@ object DatabaseModule {
 
     @Provides
     fun providePlaylistDao(database: DrifterDatabase): PlaylistDao = database.playlistDao()
+
+    @Provides
+    fun provideLyricsDao(database: DrifterDatabase): LyricsDao = database.lyricsDao()
 }
 
 private const val ALBUM_ART_BASE = "content://media/external/audio/albumart/"

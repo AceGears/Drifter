@@ -49,6 +49,7 @@ import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.feature.musicplayer.EqualizerScreen
+import com.acegears.drifter.feature.musicplayer.LyricsScreen
 import com.acegears.drifter.feature.musicplayer.MiniPlayer
 import com.acegears.drifter.feature.musicplayer.MusicMode
 import com.acegears.drifter.feature.musicplayer.NowPlayingScreen
@@ -57,7 +58,7 @@ import com.acegears.drifter.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -175,6 +176,7 @@ fun DrifterRoot(
             NowPlayingScreen(
                 onCollapse = { close(Overlay.NOW_PLAYING) },
                 onOpenEqualizer = { open(Overlay.EQUALIZER) },
+                onOpenLyrics = { open(Overlay.LYRICS) },
             )
         }
         val overlayEnter = if (motion.enabled) fadeIn(tween(motion.duration(200))) else EnterTransition.None
@@ -188,6 +190,9 @@ fun DrifterRoot(
         }
         AnimatedVisibility(visible = Overlay.EQUALIZER in overlays, enter = overlayEnter, exit = overlayExit) {
             EqualizerScreen(onBack = { close(Overlay.EQUALIZER) })
+        }
+        AnimatedVisibility(visible = Overlay.LYRICS in overlays, enter = overlayEnter, exit = overlayExit) {
+            LyricsScreen(onBack = { close(Overlay.LYRICS) }, onMessage = showMessage)
         }
 
         // Declared last so it takes the back gesture before anything inside the modes.

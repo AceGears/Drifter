@@ -65,7 +65,12 @@ private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** The full-screen player. Covers the whole window, including the navigation bar. */
 @Composable
-fun NowPlayingScreen(onCollapse: () -> Unit, onOpenEqualizer: () -> Unit, modifier: Modifier = Modifier) {
+fun NowPlayingScreen(
+    onCollapse: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenLyrics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val playback: PlaybackViewModel = viewModel()
     val state by playback.state.collectAsStateWithLifecycle()
     val isFavorite by playback.isCurrentFavorite.collectAsStateWithLifecycle()
@@ -143,7 +148,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit, onOpenEqualizer: () -> Unit, modifi
 
             SeekBar(playback = playback, durationMs = state.durationMs)
             TransportRow(state = state, playback = playback)
-            ExtrasRow(state = state, playback = playback, onOpenEqualizer = onOpenEqualizer)
+            ExtrasRow(state = state, playback = playback, onOpenEqualizer = onOpenEqualizer, onOpenLyrics = onOpenLyrics)
         }
     }
 
@@ -256,7 +261,12 @@ private fun TransportRow(state: PlaybackUiState, playback: PlaybackViewModel) {
 
 /** Secondary controls, in a row that scrolls sideways on narrow screens. */
 @Composable
-private fun ExtrasRow(state: PlaybackUiState, playback: PlaybackViewModel, onOpenEqualizer: () -> Unit) {
+private fun ExtrasRow(
+    state: PlaybackUiState,
+    playback: PlaybackViewModel,
+    onOpenEqualizer: () -> Unit,
+    onOpenLyrics: () -> Unit,
+) {
     val sleepEndsAt by playback.sleepTimerEndsAtMs.collectAsStateWithLifecycle()
     val loop by playback.abRepeat.collectAsStateWithLifecycle()
     // Re-read the clock every few seconds so the remaining time stays current.
@@ -275,6 +285,16 @@ private fun ExtrasRow(state: PlaybackUiState, playback: PlaybackViewModel, onOpe
             .padding(bottom = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        AssistChip(
+            onClick = onOpenLyrics,
+            label = { Text("Lyrics") },
+            leadingIcon = { Icon(DrifterIcons.Lyrics, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        AssistChip(
+            onClick = onOpenEqualizer,
+            label = { Text("Equalizer") },
+            leadingIcon = { Icon(DrifterIcons.Equalizer, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
         MenuChip(
             icon = DrifterIcons.Speed,
             label = "Speed ${speedLabel(state.speed)}",
@@ -308,11 +328,6 @@ private fun ExtrasRow(state: PlaybackUiState, playback: PlaybackViewModel, onOpe
                 )
             },
             leadingIcon = { Icon(DrifterIcons.Repeat, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
-        AssistChip(
-            onClick = onOpenEqualizer,
-            label = { Text("Equalizer") },
-            leadingIcon = { Icon(DrifterIcons.Equalizer, contentDescription = null, modifier = Modifier.size(18.dp)) },
         )
     }
 }

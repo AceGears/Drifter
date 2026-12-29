@@ -11,11 +11,15 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.extractor.metadata.id3.BinaryFrame
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
@@ -23,9 +27,11 @@ import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionError
+import com.acegears.drifter.core.common.EmbeddedLyrics
 import com.acegears.drifter.core.common.QueueSnapshot
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.RepeatMode
+import com.acegears.drifter.media.library.LyricsRepository
 import com.acegears.drifter.media.library.MusicRepository
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
@@ -55,6 +61,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var preferences: UserPreferencesRepository
     @Inject lateinit var queueStore: QueueStore
     @Inject lateinit var audioEffects: AudioEffectsController
+    @Inject lateinit var lyrics: LyricsRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -216,6 +223,13 @@ class PlaybackService : MediaLibraryService() {
             }
         }
 
+        override fun onTracksChanged(tracks: Tracks) {
+            // The file's own metadata becomes available here; keep any lyrics it carries.
+            val id = player.currentMediaItem?.trackId ?: return
+            val text = findEmbeddedLyrics(tracks) ?: return
+            scope.launch { lyrics.storeEmbedded(id, text) }
+        }
+
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveQueue()
         }
@@ -350,6 +364,27 @@ class PlaybackService : MediaLibraryService() {
         const val SAVE_INTERVAL_MS = 10_000L
         const val MAX_CONSECUTIVE_ERRORS = 5
     }
+}
+
+private val LYRICS_COMMENT_KEYS = setOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCEDLYRICS")
+
+/** Lyrics carried in the file's tags (ID3 USLT, Vorbis comments, MP4 lyrics atom), if any. */
+internal fun findEmbeddedLyrics(tracks: Tracks): String? {
+    for (group in tracks.groups) {
+        for (trackIndex in 0 until group.length) {
+            val metadata = group.getTrackFormat(trackIndex).metadata ?: continue
+            for (entryIndex in 0 until metadata.length()) {
+                val found = when (val entry = metadata.get(entryIndex)) {
+                    is VorbisComment -> entry.value.takeIf { entry.key.uppercase() in LYRICS_COMMENT_KEYS }
+                    is TextInformationFrame -> entry.values.firstOrNull().takeIf { entry.id == "USLT" }
+                    is BinaryFrame -> if (entry.id == "USLT") EmbeddedLyrics.parseUslt(entry.data) else null
+                    else -> null
+                }
+                if (!found.isNullOrBlank()) return found
+            }
+        }
+    }
+    return null
 }
 
 internal fun RepeatMode.toPlayer(): Int = when (this) {
