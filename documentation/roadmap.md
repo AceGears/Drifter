@@ -30,11 +30,14 @@ Every limitation falls into one of three kinds:
 | A3 | A test that leaves the app during an export | done; passes on Android 10 to 17 |
 | A3 | Move off the APIs the new libraries deprecate (sliders, tab rows, sheet state, test rules, Transformer's sequence builder, two Media3 overrides) | done: 0 warnings, all tests pass |
 | A3 | Database version 5 in one step: saved subtitle delay, video playlists' tables, anything stage C needs | with A2/C3 |
-| A3 | Android 14 "selected photos and videos" access handled; voice search ("Play … on Drifter") | pending |
-| A3 | Largest-font check on every screen; tests that open the Video Editor, equalizer, lyrics, subtitle options | pending |
+| A3 | Android 14 "selected photos and videos" access handled | done (rule verified; screens build) |
+| A3 | Voice search ("Play … on Drifter") | pending |
+| A3 | Tests that open the Video Editor, equalizer, lyrics, subtitle options; largest-font check on Settings and Exports | done; they found cut theme names, cut settings names on a small screen, and a Back key that does not close a sheet over video on Android 10 |
+| A3 | Largest-font check on the remaining screens | pending |
 | A3 | Instrumentation tests against the minified build, not only starting it | pending |
 | A3 | Settings search; queue drag and drop; custom shuffle done above | pending |
-| A3 | Widget buttons at 48 dp where the cell allows; a high-contrast theme | pending |
+| A3 | A high-contrast option | done (colours verified; switch verified on emulators; looks unseen) |
+| A3 | Widget buttons at 48 dp | not done: needs a launcher to look at (see `known-limitations.md`) |
 | A3 | Performance modes that reach preview quality and export effort, once there is a cheaper way to offer | with C1 |
 
 ## Stage B — cannot be done from here

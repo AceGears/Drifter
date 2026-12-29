@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.Slider
@@ -67,8 +66,8 @@ private fun RowText(title: String, subtitle: String, enabled: Boolean, modifier:
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            // A setting's name is never shortened: on a small screen at the largest font
+            // size two of them ran to a third line (found by LargeTextTest).
         )
         if (subtitle.isNotEmpty()) {
             Text(

@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 38 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 42 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -23,18 +23,19 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 five
-  of the 38 tests are skipped (playing and exporting a file from the media library),
+  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 seven
+  of the 42 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 38 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 42 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
   Until it is, the target stays at Android 16.
-- No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options
-  or picture in picture, and none can use the recorders or text-to-speech.
+- No test uses the recorders, text-to-speech or picture in picture, and the tests that
+  open the equalizer, the lyrics, the subtitle options and the Video Editor do one thing
+  each there, not everything.
 
 ## Music Player
 
@@ -69,6 +70,8 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Hiding a track hides it inside Drifter only. Deleting, renaming, moving and tag editing
   are not implemented.
 - Settings are not searchable yet.
+- While something is queued, the music home shows the queue. A queued track whose file
+  has been deleted stays in the queue until its turn, when it is skipped.
 - The system is told not to back up or transfer Drifter's data (see `CLAUDE.md` §18).
 
 ## Video Player
@@ -77,8 +80,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   of the controls, every gesture, subtitles on screen and picture-in-picture are untried.
 - A video does not keep playing with the screen off or the app in the background; it pauses.
   Picture-in-picture is the way to keep it going while using another app.
-- When Android offers "Select photos and videos" and you choose only some, Drifter treats
-  that as no access. It needs access to all videos.
+- Android 14 and later: when you choose "Select photos and videos" and tick only some,
+  Drifter lists those, says so, and offers to change the selection. The rule behind it is
+  tested; the screens are not (the tests cannot take a permission away again), so this
+  has not been seen working.
 - "Movies" is every video of 40 minutes or more; Drifter has no way to know what a film is.
 - Continue-watching applies to the video you open and to one reached with next or
   previous. A video that follows by itself when the one before ends starts from its
@@ -97,6 +102,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - The brightness gesture starts from 50% the first time, because an app cannot read the
   system brightness reliably. Brightness returns to the system's setting on leaving.
 - Thumbnails are the system's, fetched as you scroll and kept in memory only.
+- On the Android 10 emulator the Back key did not close the subtitle options while they
+  were open over a video (it did on Android 12 to 17); a tap beside them closes them. Not
+  understood yet.
 - No picture adjustments (brightness, contrast, colour), no screenshots, chapters,
   frame-by-frame stepping, sleep timer, video playlists or audio delay yet.
 - Formats: see `documentation/format-compatibility.md`. WMV and OGV (Theora) do not play.
@@ -233,13 +241,18 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - **Tab labels grow with the phone's font size only up to 130 %**, and less on a narrow
   screen (about 115 % at 320 dp): four tabs share the screen's width, and beyond that the
   labels lost their second word. Everything else scales fully.
-- There is no separate high-contrast mode; the twelve themes meet the AA contrast level.
+- High contrast (Settings → Appearance) makes text and outlines pure white or black and
+  pulls the chosen theme's colours apart to seven to one. The arithmetic is tested for any
+  colours and the switch on the emulators; how it looks has not been seen. A few blended
+  colours (the tinted background of a chosen chip, for one) are made from the adjusted
+  colours and are not themselves checked. The home-screen widget does not follow it.
 - Widget buttons are smaller than the recommended 48 dp in the 2 × 1, 4 × 1, 2 × 2 and
-  4 × 2 layouts (36–38 dp) and in the 4 × 4 layout (44 dp).
+  4 × 2 layouts (36–38 dp) and in the 4 × 4 layout (44 dp). They were left: the rows are
+  already as wide as the narrowest widget a launcher may give, and enlarging them without
+  a launcher to look at risks buttons falling off the edge.
 - "Play … on Drifter" voice search (Assistant, Android Auto) is not built.
-- On Android 14 and later, choosing "Select photos and videos" instead of "Allow all" in
-  the permission dialog is not handled specially: Drifter then sees only what was selected
-  and does not offer to change the selection.
+- At the largest font size, Drifter's own text is now checked on the four first screens,
+  on the whole of Settings and on the exports list. Other screens are not checked.
 - Entering picture-in-picture is told where the video is on screen, so that the window
   grows out of it. How that looks has not been seen.
 

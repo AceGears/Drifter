@@ -16,7 +16,7 @@ day, not a demonstration.
 - No placeholder buttons, simulated processing, demo libraries or settings that do nothing.
 - A feature is "verified" only with a test result. See §25 for the status vocabulary.
 - Local-first: no account, no ads, no analytics, no `INTERNET` permission, no network code
-  (§20 names the two harmless permissions a library adds).
+  (§20: two permissions a library would add are removed).
 - Original media is never modified unless the user explicitly authorises an overwrite.
 - Priority order when things conflict: reliability and data integrity → playback quality →
   editing accuracy → export reliability → widgets → responsiveness → security/privacy →
@@ -47,7 +47,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -439,7 +439,13 @@ renderer is the music visualizer:
 
 - Read access only, through MediaStore (`READ_MEDIA_AUDIO` and `READ_MEDIA_VIDEO`, or
   `READ_EXTERNAL_STORAGE` up to Android 12), each asked for by the mode that needs it. No
-  broad storage permission.
+  broad storage permission. From Android 14 the video request also names
+  `READ_MEDIA_VISUAL_USER_SELECTED`, so the user may give only chosen videos:
+  `MediaAccess` (pure, tested) turns what was granted into ALL, SELECTED or NONE;
+  `VideoRepository.access()` reads it; with SELECTED the Video tab lists those videos
+  under a note with a Change button, which asks again and so shows Android's chooser.
+  Read the result back from Android after asking: with a selection, "all videos" comes
+  back refused.
 - A subtitle file is opened through the system picker; Drifter keeps read access to that
   one document (persistable URI permission) so it can be reopened with the video.
 - Writing: only new files, from an export or a recording. Either a new MediaStore entry in
@@ -557,8 +563,14 @@ Rules learnt in the phase 13 audit:
   (`TextFit`, pure, tested; found on the 320 dp emulator). **Do not give Drifter's own words `maxLines = 1`** unless the test still passes;
   names the user supplied (titles, file names) may be shortened. Other screens have not
   been checked at large sizes.
-- Not met: widget buttons are 36–44 dp in the smaller layouts (the cells are too small for
-  48); there is no high-contrast mode beyond the themes' own contrast; no keyboard or
+- High contrast is a setting (`UserPreferences.highContrast`): `ThemeSpec.highContrast()`
+  applies `HighContrast.of` (pure, tested for any colours: text pure white or black,
+  surfaces and accents moved apart to seven to one) last, after a chosen or artwork
+  accent. Colours blended in `toColorScheme` from the adjusted ones are not checked.
+- `LargeTextTest` also scrolls through Settings and the exports list. Found there: theme
+  names and (on a small screen) settings names were cut; they wrap now.
+- Not met: widget buttons are 36–44 dp in the smaller layouts (left alone: their rows are
+  already as wide as the narrowest widget, and there is no launcher to look at); no keyboard or
   controller navigation has been designed or tried. **Nothing has been tried with
   TalkBack or with a keyboard**: that needs a device and a person.
 
@@ -583,8 +595,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 38 tests; on Android 8.0
-  and 9 five are skipped (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 42 tests; on Android 8.0
+  and 9 seven are skipped (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -604,6 +616,14 @@ Rules learnt in the phase 13 audit:
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
+  - While something is queued the music home shows the queue: a test that plays music
+    calls `emptyTheQueue()` (`Ui.kt`) before and after. `onPlayer { }` is there too.
+  - A row far down a lazy list does not exist until scrolled to (`performScrollToNode`);
+    at the largest font size or on the small screen that is most rows.
+  - A sheet over the video player: close it with its "Close sheet" action, not Espresso's
+    Back (no window has focus there on Android 10).
+  - A granted permission cannot be taken away inside a test run (revoking kills the
+    process), so "access to selected videos only" has no test.
   - The pager can have the neighbouring tab's screen composed; a node that exists on two
     tabs (a Settings button) must be picked with `onAllNodes(…).onFirst()`.
   - Traps met: the library learns a new file's length a moment after the file appears (wait
@@ -642,9 +662,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (244 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 38
-instrumentation tests pass (33 on Android 8.0 and 9, five skipped) and the minified build
+is verified (253 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 42
+instrumentation tests pass (35 on Android 8.0 and 9, seven skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -661,6 +681,8 @@ See `documentation/known-limitations.md`.
 |---|---|
 | Conservative toolchain at first (AGP 8.13.2 / Kotlin 2.2.20), upgraded once the app was tested on emulators | First build had to succeed without a compile loop (it did); the upgrade then had 37 tests on nine emulators to say whether anything broke |
 | Kotlin one release behind the newest; Room 2, not Room 3; targetSdk 36 | Each newest one is a risk of its own that the upgrade did not need: a month-old compiler under two annotation processors, a database library migration, and platform behaviour changes without an emulator of that version |
+| High contrast as a transformation of whichever theme is chosen, not a thirteenth theme | It keeps the user's theme and accent, and one tested function covers every theme and any accent |
+| Android 14's selected-videos access declared and handled | Without the declaration Android gives a temporary, silent version of the same thing; declared, Drifter knows and can say so and offer the chooser again |
 | Library tests target the app's Android version, not the newest | They are meant to say what the app will do; with the default they said what an app targeting Android 17 does, which is to fail |
 | Sliders through the design system's own two functions | Material 3 deprecated the value-holding slider; one wrapper each keeps fourteen call sites as they were and leaves one place to change next time |
 | Media3's exported Bluetooth activity kept | It is what lets Android 16 and 17 offer Drifter's music over Bluetooth, and only the system can start it |
@@ -728,7 +750,8 @@ order of work and says what is done**; the list below is the full inventory, ord
 when each thing was found. Done so far (stage A1): WorkManager's permissions removed,
 emulator runs on Android 8.0 to 16 and a small screen, play next under shuffle, saved
 pitch, resume on next/previous video, picture-in-picture's source rectangle. Next: the
-toolchain upgrade (item 3) is done too; next is stage A3 of the roadmap.
+toolchain upgrade (item 3) is done too, and most of stage A3 (see the roadmap). Next is
+stage C1, the Video Editor's tools.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -765,13 +788,12 @@ toolchain upgrade (item 3) is done too; next is stage A3 of the roadmap.
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder
-   choices, thread counts); a
-   high-contrast mode; 48 dp buttons in the small widget layouts; Android 14's "selected
-   photos" access; voice search (lint's
+   choices, thread counts); 48 dp buttons in the small widget layouts (needs a launcher);
+   voice search (lint's
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
-13. Phase 14 leftovers: tests for the screens no test opens (Video Editor, equalizer,
-   lyrics, subtitles, picture in picture); the largest-font-size check on every screen, not
-   four; Android 11 as an emulator run, and the four library tests on Android 8.0 and 9;
+13. Phase 14 leftovers: tests for picture in picture and for more of what the equalizer,
+   lyrics, subtitle options and Video Editor do; the largest-font-size check on the
+   screens beyond the first four, Settings and Exports; Android 11 as an emulator run, and the four library tests on Android 8.0 and 9;
    making the emulator jobs blocking once they have shown themselves steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).

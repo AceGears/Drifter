@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (244 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (253 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -88,6 +88,8 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Shuffle order after an add: play next straight after the playing track, queued tracks spread over what is still to come, a misfit order left alone | 6 |
 | The visible part of a placed picture (picture-in-picture's source rectangle) | 3 |
 | Fitting a label by font scale: unchanged when it fits, in proportion when not, a floor | 4 |
+| Access to videos: what to ask for on each Android version; all, a selection (Android 14+) or none | 4 |
+| High-contrast colours: seven to one for text, surfaces and accents on any dark or light theme; colours that already read well untouched | 5 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -867,3 +869,18 @@ is all that is known.
 | Why exports failed on Android 17 in the engine's tests | They were built declaring Android 17; they now declare 16, as the app does | Three temporary tests told the causes apart, then were removed | All 38 tests pass on the Android 17 emulator. Raising the app's target to Android 17 is **blocked**: it brings a decoder failure not yet understood |
 | An export failure carries the encoder library's own words | `ExportOutcome.Failed.technical` | Used by the tests' messages | Not shown, stored or logged |
 | CI steadier | Wrapper download timeout 60 s; the emulator's install is retried | Two jobs had failed on downloads | Seen to pass since; a download can still fail |
+
+## After the phases: gap fixes, round 3 (2026-12-29)
+
+| Change | Implementation | Testing | Verification |
+|---|---|---|---|
+| Tests for screens none opened | `MoreScreensTest`; a step in `VideoEndToEndTest` | Equalizer and lyrics from Now Playing; a Video Editor project made, split, undone, redone and listed; the subtitle options | **Verified on emulators** (Android 10 to 17 and the small screen) for what each does; these screens' other functions remain "implemented, builds" |
+| Large-text check on Settings and Exports | `LargeTextTest`, second test, scrolling through both | Found theme names and, on a small screen, settings names cut | Fixed (they wrap); **verified on emulators** |
+| High contrast | Settings → Appearance; `HighContrast` (pure), `ThemeSpec.highContrast()` | 5 unit tests for any colours; `SettingsTest` switches it on, rebuilds, switches it off | Colours **verified**; the switch **verified on emulators**; how it looks unseen |
+| Android 14+: only chosen videos | `MediaAccess` (pure), a note with Change above the Video tab's library, the editor's picker | 4 unit tests | Rule **verified**; screens **implemented, builds** (a test cannot take a permission away) |
+| Widget buttons at 48 dp | Not done | | Needs a launcher: reason in `known-limitations.md` |
+| Settings search; queue drag and drop | Not done | | Pending |
+
+Found and left open: on the Android 10 emulator, Back does not close the subtitle options
+over a video. Found and noted: a queued track whose file is deleted stays queued until it
+is skipped.

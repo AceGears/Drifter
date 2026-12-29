@@ -47,14 +47,13 @@ thing that needs it, and saying no only switches that thing off.
 | Camera | You open the video recorder | The video recorder cannot be used |
 | Screen capture ("Start recording or casting?") | Every time you start a screen recording | Nothing is recorded |
 
-On Android 14 and later, choosing "Select photos and videos" instead of "Allow all" shows
-Drifter only the videos you ticked.
+On Android 14 and later you may choose "Select photos and videos" instead of "Allow all".
+Drifter then lists only the videos you ticked, says so above the list, and offers
+**Change** to tick others.
 
-Android's page of all permissions for Drifter also lists two that you are never asked
-about: **view network connections** and **run at startup**. Drifter did not ask for them;
-they come with the library that draws home-screen widgets. Drifter has no internet
-permission and no network code, and an automatic test confirms that Android refuses it a
-network connection. See "Privacy" in `known-limitations.md`.
+Drifter has no internet permission and no network code, and an automatic test confirms
+that Android refuses it a network connection. The two permissions the widget library used
+to add ("view network connections", "run at startup") are no longer in the app.
 
 ## The home-screen widget
 
