@@ -48,6 +48,7 @@ import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.feature.musicplayer.EqualizerScreen
 import com.acegears.drifter.feature.musicplayer.MiniPlayer
 import com.acegears.drifter.feature.musicplayer.MusicMode
 import com.acegears.drifter.feature.musicplayer.NowPlayingScreen
@@ -56,7 +57,7 @@ import com.acegears.drifter.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NONE, NOW_PLAYING, SETTINGS }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -74,7 +75,11 @@ fun DrifterRoot(
     val haptics = rememberDrifterHaptics()
     val motion = LocalMotion.current
     val snackbar = remember { SnackbarHostState() }
-    var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    // Overlays stack: the equaliser can open on top of Now Playing or Settings, and back
+    // returns to whichever was underneath.
+    var overlays by rememberSaveable { mutableStateOf(listOf<Overlay>()) }
+    val open: (Overlay) -> Unit = { overlay -> if (overlay !in overlays) overlays = overlays + overlay }
+    val close: (Overlay) -> Unit = { overlay -> overlays = overlays - overlay }
     val playback: PlaybackViewModel = viewModel()
     val currentOnModeShown by rememberUpdatedState(onModeShown)
 
@@ -90,7 +95,7 @@ fun DrifterRoot(
             Unit
         }
     }
-    val openSettings = { overlay = Overlay.SETTINGS }
+    val openSettings = { open(Overlay.SETTINGS) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -99,7 +104,7 @@ fun DrifterRoot(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
-                    MiniPlayer(onExpand = { overlay = Overlay.NOW_PLAYING })
+                    MiniPlayer(onExpand = { open(Overlay.NOW_PLAYING) })
                     NavigationBar {
                         modes.forEachIndexed { index, mode ->
                             NavigationBarItem(
@@ -136,7 +141,7 @@ fun DrifterRoot(
             HorizontalPager(
                 state = pagerState,
                 // Swiping between modes is off while an overlay covers them.
-                userScrollEnabled = overlay == Overlay.NONE,
+                userScrollEnabled = overlays.isEmpty(),
                 key = { modes[it].name },
                 modifier = Modifier
                     .padding(padding)
@@ -144,7 +149,7 @@ fun DrifterRoot(
             ) { page ->
                 when (val mode = modes[page]) {
                     AppMode.MUSIC_PLAYER -> MusicMode(
-                        isActive = pagerState.currentPage == page && overlay == Overlay.NONE,
+                        isActive = pagerState.currentPage == page && overlays.isEmpty(),
                         onOpenSettings = openSettings,
                         onMessage = showMessage,
                     )
@@ -155,7 +160,7 @@ fun DrifterRoot(
 
         val slide = motion.enabled && !motion.reduced
         AnimatedVisibility(
-            visible = overlay == Overlay.NOW_PLAYING,
+            visible = Overlay.NOW_PLAYING in overlays,
             enter = when {
                 !motion.enabled -> EnterTransition.None
                 slide -> slideInVertically(tween(motion.duration(280))) { it } + fadeIn(tween(motion.duration(200)))
@@ -167,18 +172,26 @@ fun DrifterRoot(
                 else -> fadeOut(tween(motion.duration(200)))
             },
         ) {
-            NowPlayingScreen(onCollapse = { overlay = Overlay.NONE })
+            NowPlayingScreen(
+                onCollapse = { close(Overlay.NOW_PLAYING) },
+                onOpenEqualizer = { open(Overlay.EQUALIZER) },
+            )
         }
-        AnimatedVisibility(
-            visible = overlay == Overlay.SETTINGS,
-            enter = if (motion.enabled) fadeIn(tween(motion.duration(200))) else EnterTransition.None,
-            exit = if (motion.enabled) fadeOut(tween(motion.duration(160))) else ExitTransition.None,
-        ) {
-            SettingsScreen(versionName = versionName, onBack = { overlay = Overlay.NONE })
+        val overlayEnter = if (motion.enabled) fadeIn(tween(motion.duration(200))) else EnterTransition.None
+        val overlayExit = if (motion.enabled) fadeOut(tween(motion.duration(160))) else ExitTransition.None
+        AnimatedVisibility(visible = Overlay.SETTINGS in overlays, enter = overlayEnter, exit = overlayExit) {
+            SettingsScreen(
+                versionName = versionName,
+                onBack = { close(Overlay.SETTINGS) },
+                onOpenEqualizer = { open(Overlay.EQUALIZER) },
+            )
+        }
+        AnimatedVisibility(visible = Overlay.EQUALIZER in overlays, enter = overlayEnter, exit = overlayExit) {
+            EqualizerScreen(onBack = { close(Overlay.EQUALIZER) })
         }
 
         // Declared last so it takes the back gesture before anything inside the modes.
-        BackHandler(enabled = overlay != Overlay.NONE) { overlay = Overlay.NONE }
+        BackHandler(enabled = overlays.isNotEmpty()) { overlays = overlays.dropLast(1) }
     }
 }
 

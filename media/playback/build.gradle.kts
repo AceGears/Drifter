@@ -28,8 +28,10 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:datastore"))
     implementation(project(":media:library"))
+    api(project(":media:dsp"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.extractor)
     // api: the service's supertypes must be visible to the module that builds the Hilt graph.
     api(libs.media3.session)
     api(libs.media3.common)

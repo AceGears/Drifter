@@ -46,6 +46,18 @@ data class UserPreferences(
     val shuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val playbackSpeed: Float = 1f,
+    /** Audio-enhancement settings, encoded by `EffectSettings.encode()`. */
+    val effectsEncoded: String = "",
+    /** User-saved equaliser presets, each encoded by `EqPreset.encode()`. */
+    val customEqPresets: Set<String> = emptySet(),
+    // Music home carousel
+    val carouselStyle: String = "centered_classic",
+    val carouselSizePercent: Int = 72,
+    val carouselSpacingDp: Int = 16,
+    val carouselReflection: Boolean = false,
+    val carouselSingleStep: Boolean = true,
+    // Lyrics
+    val lyricsTextScale: Float = 1f,
 ) {
     /** The mode to show at launch. */
     val startMode: AppMode get() = if (openLastMode) lastMode else defaultMode
@@ -81,6 +93,22 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setRepeatMode(mode: RepeatMode) = store.edit { it[Keys.REPEAT] = mode.name }.unit()
     suspend fun setPlaybackSpeed(speed: Float) = store.edit { it[Keys.SPEED] = speed.coerceIn(0.25f, 4f) }.unit()
 
+    suspend fun setEffectsEncoded(encoded: String) = store.edit { it[Keys.EFFECTS] = encoded }.unit()
+    suspend fun setCarouselStyle(key: String) = store.edit { it[Keys.CAROUSEL_STYLE] = key }.unit()
+    suspend fun setCarouselSizePercent(percent: Int) = store.edit { it[Keys.CAROUSEL_SIZE] = percent.coerceIn(50, 90) }.unit()
+    suspend fun setCarouselSpacingDp(dp: Int) = store.edit { it[Keys.CAROUSEL_SPACING] = dp.coerceIn(0, 40) }.unit()
+    suspend fun setCarouselReflection(on: Boolean) = store.edit { it[Keys.CAROUSEL_REFLECTION] = on }.unit()
+    suspend fun setCarouselSingleStep(on: Boolean) = store.edit { it[Keys.CAROUSEL_SINGLE_STEP] = on }.unit()
+    suspend fun setLyricsTextScale(scale: Float) = store.edit { it[Keys.LYRICS_SCALE] = scale.coerceIn(0.8f, 1.6f) }.unit()
+
+    suspend fun addCustomEqPreset(encoded: String) {
+        store.edit { it[Keys.EQ_PRESETS] = it[Keys.EQ_PRESETS].orEmpty() + encoded }
+    }
+
+    suspend fun removeCustomEqPreset(encoded: String) {
+        store.edit { it[Keys.EQ_PRESETS] = it[Keys.EQ_PRESETS].orEmpty() - encoded }
+    }
+
     suspend fun addExcludedFolder(path: String) {
         if (path.isBlank()) return
         store.edit { it[Keys.EXCLUDED] = it[Keys.EXCLUDED].orEmpty() + path }
@@ -109,6 +137,14 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             shuffle = prefs[Keys.SHUFFLE] ?: defaults.shuffle,
             repeatMode = enumOr(prefs[Keys.REPEAT], defaults.repeatMode),
             playbackSpeed = prefs[Keys.SPEED] ?: defaults.playbackSpeed,
+            effectsEncoded = prefs[Keys.EFFECTS] ?: defaults.effectsEncoded,
+            customEqPresets = prefs[Keys.EQ_PRESETS] ?: defaults.customEqPresets,
+            carouselStyle = prefs[Keys.CAROUSEL_STYLE] ?: defaults.carouselStyle,
+            carouselSizePercent = prefs[Keys.CAROUSEL_SIZE] ?: defaults.carouselSizePercent,
+            carouselSpacingDp = prefs[Keys.CAROUSEL_SPACING] ?: defaults.carouselSpacingDp,
+            carouselReflection = prefs[Keys.CAROUSEL_REFLECTION] ?: defaults.carouselReflection,
+            carouselSingleStep = prefs[Keys.CAROUSEL_SINGLE_STEP] ?: defaults.carouselSingleStep,
+            lyricsTextScale = prefs[Keys.LYRICS_SCALE] ?: defaults.lyricsTextScale,
         )
     }
 
@@ -134,5 +170,13 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val SHUFFLE = booleanPreferencesKey("shuffle")
         val REPEAT = stringPreferencesKey("repeat_mode")
         val SPEED = floatPreferencesKey("playback_speed")
+        val EFFECTS = stringPreferencesKey("audio_effects")
+        val EQ_PRESETS = stringSetPreferencesKey("custom_eq_presets")
+        val CAROUSEL_STYLE = stringPreferencesKey("carousel_style")
+        val CAROUSEL_SIZE = intPreferencesKey("carousel_size_percent")
+        val CAROUSEL_SPACING = intPreferencesKey("carousel_spacing_dp")
+        val CAROUSEL_REFLECTION = booleanPreferencesKey("carousel_reflection")
+        val CAROUSEL_SINGLE_STEP = booleanPreferencesKey("carousel_single_step")
+        val LYRICS_SCALE = floatPreferencesKey("lyrics_text_scale")
     }
 }

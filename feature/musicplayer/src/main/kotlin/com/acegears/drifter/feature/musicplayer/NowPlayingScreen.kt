@@ -2,6 +2,8 @@ package com.acegears.drifter.feature.musicplayer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -32,12 +35,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -54,12 +59,13 @@ import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.media.playback.PlaybackUiState
 import com.acegears.drifter.media.playback.QueueItem
+import kotlinx.coroutines.delay
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** The full-screen player. Covers the whole window, including the navigation bar. */
 @Composable
-fun NowPlayingScreen(onCollapse: () -> Unit, modifier: Modifier = Modifier) {
+fun NowPlayingScreen(onCollapse: () -> Unit, onOpenEqualizer: () -> Unit, modifier: Modifier = Modifier) {
     val playback: PlaybackViewModel = viewModel()
     val state by playback.state.collectAsStateWithLifecycle()
     val isFavorite by playback.isCurrentFavorite.collectAsStateWithLifecycle()
@@ -137,7 +143,7 @@ fun NowPlayingScreen(onCollapse: () -> Unit, modifier: Modifier = Modifier) {
 
             SeekBar(playback = playback, durationMs = state.durationMs)
             TransportRow(state = state, playback = playback)
-            SpeedControl(speed = state.speed, onSelect = playback::setSpeed)
+            ExtrasRow(state = state, playback = playback, onOpenEqualizer = onOpenEqualizer)
         }
     }
 
@@ -248,27 +254,99 @@ private fun TransportRow(state: PlaybackUiState, playback: PlaybackViewModel) {
     }
 }
 
+/** Secondary controls, in a row that scrolls sideways on narrow screens. */
 @Composable
-private fun SpeedControl(speed: Float, onSelect: (Float) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.padding(bottom = Spacing.md)) {
-        TextButton(onClick = { open = true }) {
-            Icon(DrifterIcons.Speed, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(text = "Speed ${speedLabel(speed)}", modifier = Modifier.padding(start = Spacing.sm))
+private fun ExtrasRow(state: PlaybackUiState, playback: PlaybackViewModel, onOpenEqualizer: () -> Unit) {
+    val sleepEndsAt by playback.sleepTimerEndsAtMs.collectAsStateWithLifecycle()
+    val loop by playback.abRepeat.collectAsStateWithLifecycle()
+    // Re-read the clock every few seconds so the remaining time stays current.
+    val now by produceState(System.currentTimeMillis(), sleepEndsAt) {
+        while (sleepEndsAt != null) {
+            value = System.currentTimeMillis()
+            delay(5_000)
         }
+    }
+    val semitones = pitchToSemitones(state.pitch)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.lg)
+            .padding(bottom = Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        MenuChip(
+            icon = DrifterIcons.Speed,
+            label = "Speed ${speedLabel(state.speed)}",
+            options = SPEEDS.map { speedLabel(it) to it },
+            selected = state.speed,
+            onSelect = playback::setSpeed,
+        )
+        MenuChip(
+            icon = DrifterIcons.Pitch,
+            label = "Pitch ${signed(semitones)}",
+            options = (4 downTo -4).map { (signed(it) + if (it == 1 || it == -1) " semitone" else " semitones") to it },
+            selected = semitones,
+            onSelect = { playback.setPitch(semitonesToPitch(it)) },
+        )
+        MenuChip(
+            icon = DrifterIcons.Timer,
+            label = sleepEndsAt?.let { "Sleep in ${remainingMinutes(it, now)} min" } ?: "Sleep timer",
+            options = listOf("Off" to 0, "5 minutes" to 5, "15 minutes" to 15, "30 minutes" to 30, "45 minutes" to 45, "1 hour" to 60),
+            selected = if (sleepEndsAt == null) 0 else null,
+            onSelect = { minutes -> if (minutes == 0) playback.cancelSleepTimer() else playback.startSleepTimer(minutes) },
+        )
+        AssistChip(
+            onClick = playback::cycleAbRepeat,
+            label = {
+                Text(
+                    when {
+                        loop == null -> "A–B repeat"
+                        loop?.endMs == null -> "A set · tap to set B"
+                        else -> "Repeating A–B · tap to stop"
+                    },
+                )
+            },
+            leadingIcon = { Icon(DrifterIcons.Repeat, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        AssistChip(
+            onClick = onOpenEqualizer,
+            label = { Text("Equalizer") },
+            leadingIcon = { Icon(DrifterIcons.Equalizer, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+    }
+}
+
+/** A chip that opens a menu of [options]; the current one, if any, is ticked. */
+@Composable
+private fun <T> MenuChip(
+    icon: ImageVector,
+    label: String,
+    options: List<Pair<String, T>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(
+            onClick = { open = true },
+            label = { Text(label) },
+            leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SPEEDS.forEach { option ->
-                MenuItem(
-                    label = speedLabel(option),
-                    icon = if (option == speed) DrifterIcons.Check else DrifterIcons.Speed,
-                ) {
+            options.forEach { (text, value) ->
+                MenuItem(label = text, icon = if (value == selected) DrifterIcons.Check else icon) {
                     open = false
-                    onSelect(option)
+                    onSelect(value)
                 }
             }
         }
     }
 }
+
+private fun signed(value: Int): String = if (value > 0) "+$value" else value.toString()
+
+private fun remainingMinutes(endsAtMs: Long, nowMs: Long): Long = ((endsAtMs - nowMs).coerceAtLeast(0) + 59_999) / 60_000
 
 private fun speedLabel(speed: Float): String {
     val text = if (speed == speed.toInt().toFloat()) speed.toInt().toString() else speed.toString()

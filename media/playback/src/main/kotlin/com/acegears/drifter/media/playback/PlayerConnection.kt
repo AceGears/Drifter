@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -29,6 +30,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** An A–B loop. [endMs] is null while only the start has been marked. */
+data class AbRepeat(val startMs: Long, val endMs: Long?)
+
 data class QueueItem(
     val trackId: Long,
     val title: String,
@@ -51,6 +55,8 @@ data class PlaybackUiState(
     val shuffle: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val speed: Float = 1f,
+    /** 1 is the original pitch; changing it does not change the speed. */
+    val pitch: Float = 1f,
     val queue: List<QueueItem> = emptyList(),
     val queueIndex: Int = -1,
 ) {
@@ -77,6 +83,17 @@ class PlayerConnection @Inject constructor(
 
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
+    private var sleepJob: Job? = null
+    private val _sleepTimerEndsAtMs = MutableStateFlow<Long?>(null)
+
+    /** Wall-clock time at which the sleep timer will pause playback, or null when it is off. */
+    val sleepTimerEndsAtMs: StateFlow<Long?> = _sleepTimerEndsAtMs.asStateFlow()
+
+    private val _abRepeat = MutableStateFlow<AbRepeat?>(null)
+
+    /** The A–B loop in the current track, or null. Cleared when the track changes. */
+    val abRepeat: StateFlow<AbRepeat?> = _abRepeat.asStateFlow()
 
     private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -190,7 +207,65 @@ class PlayerConnection @Inject constructor(
         }
     }
 
-    fun setSpeed(speed: Float) = withController { it.setPlaybackSpeed(speed.coerceIn(0.25f, 4f)) }
+    fun setSpeed(speed: Float) = withController { player ->
+        player.playbackParameters = PlaybackParameters(speed.coerceIn(0.25f, 4f), player.playbackParameters.pitch)
+    }
+
+    /** Changes pitch without changing speed. 1 is the original pitch. */
+    fun setPitch(pitch: Float) = withController { player ->
+        player.playbackParameters = PlaybackParameters(player.playbackParameters.speed, pitch.coerceIn(0.5f, 2f))
+    }
+
+    /** Makes a queue item current without starting playback if it is paused. */
+    fun selectQueueItem(queueIndex: Int) = withController { player ->
+        if (queueIndex in 0 until player.mediaItemCount && queueIndex != player.currentMediaItemIndex) {
+            player.seekToDefaultPosition(queueIndex)
+        }
+    }
+
+    // Sleep timer
+
+    /** Fades out and pauses after [minutes]. Replaces any timer already running. */
+    fun startSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        val durationMs = minutes.coerceIn(1, 720) * 60_000L
+        _sleepTimerEndsAtMs.value = System.currentTimeMillis() + durationMs
+        sleepJob = scope.launch {
+            delay(durationMs)
+            controller?.let { player ->
+                if (player.isPlaying) {
+                    for (step in FADE_STEPS - 1 downTo 0) {
+                        player.volume = step / FADE_STEPS.toFloat()
+                        delay(FADE_STEP_MS)
+                    }
+                    player.pause()
+                    player.volume = 1f
+                }
+            }
+            _sleepTimerEndsAtMs.value = null
+        }
+    }
+
+    fun cancelSleepTimer() {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleepTimerEndsAtMs.value = null
+        controller?.volume = 1f
+    }
+
+    // A–B repeat
+
+    /** First call marks A, the second marks B and starts looping, the third clears the loop. */
+    fun cycleAbRepeat() = withController { player ->
+        val position = player.currentPosition.coerceAtLeast(0)
+        val loop = _abRepeat.value
+        _abRepeat.value = when {
+            loop == null -> AbRepeat(position, null)
+            loop.endMs == null && position > loop.startMs + MIN_LOOP_MS -> loop.copy(endMs = position)
+            else -> null
+        }
+        restartTicker(player)
+    }
 
     fun moveQueueItem(from: Int, to: Int) = withController { player ->
         val count = player.mediaItemCount
@@ -222,7 +297,8 @@ class PlayerConnection @Inject constructor(
                 Player.EVENT_MEDIA_METADATA_CHANGED,
             )
             publish(player, rebuildQueue = queueChanged)
-            if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) restartTicker(player)
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) _abRepeat.value = null
+            if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) restartTicker(player)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -249,6 +325,7 @@ class PlayerConnection @Inject constructor(
             shuffle = player.shuffleModeEnabled,
             repeatMode = player.repeatMode.toModel(),
             speed = player.playbackParameters.speed,
+            pitch = player.playbackParameters.pitch,
             queue = if (rebuildQueue) buildQueue(player) else previous.queue,
             queueIndex = if (player.mediaItemCount == 0) -1 else player.currentMediaItemIndex,
         )
@@ -278,13 +355,26 @@ class PlayerConnection @Inject constructor(
         if (!player.isPlaying) return
         ticker = scope.launch {
             while (isActive) {
-                _positionMs.value = player.currentPosition.coerceAtLeast(0)
-                delay(POSITION_INTERVAL_MS)
+                val position = player.currentPosition.coerceAtLeast(0)
+                val loop = _abRepeat.value
+                val loopEnd = loop?.endMs
+                if (loop != null && loopEnd != null && position >= loopEnd) {
+                    player.seekTo(loop.startMs)
+                    _positionMs.value = loop.startMs
+                } else {
+                    _positionMs.value = position
+                }
+                // A loop needs a finer clock than the progress bar does.
+                delay(if (loopEnd != null) LOOP_INTERVAL_MS else POSITION_INTERVAL_MS)
             }
         }
     }
 
     private companion object {
         const val POSITION_INTERVAL_MS = 500L
+        const val LOOP_INTERVAL_MS = 50L
+        const val MIN_LOOP_MS = 500L
+        const val FADE_STEPS = 10
+        const val FADE_STEP_MS = 300L
     }
 }

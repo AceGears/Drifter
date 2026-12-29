@@ -70,7 +70,12 @@ import kotlin.math.roundToInt
 
 /** The settings screen. Every control here changes real behaviour and is saved at once. */
 @Composable
-fun SettingsScreen(versionName: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    versionName: String,
+    onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val viewModel: SettingsViewModel = viewModel()
     val prefs by viewModel.preferencesState.collectAsStateWithLifecycle()
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
@@ -92,6 +97,15 @@ fun SettingsScreen(versionName: String, onBack: () -> Unit, modifier: Modifier =
                 LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
                     appearance(loaded, viewModel)
                     general(loaded, viewModel)
+                    item(key = "player-header") { SectionHeader("Music player") }
+                    item(key = "equalizer") {
+                        ActionRow(
+                            title = "Equalizer and audio enhancement",
+                            subtitle = "10-band equalizer, presets, bass, treble, balance, stereo width",
+                            actionLabel = "Open",
+                            onAction = onOpenEqualizer,
+                        )
+                    }
                     library(
                         prefs = loaded,
                         viewModel = viewModel,

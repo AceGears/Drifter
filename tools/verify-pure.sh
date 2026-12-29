@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles :core:model and :core:common and runs their JUnit tests WITHOUT Gradle
+# Compiles the pure modules (:core:model, :core:common, :media:dsp) and runs their JUnit tests WITHOUT Gradle
 # dependency resolution, using the Kotlin compiler and JUnit that ship inside a
 # Gradle distribution. For machines that cannot reach Maven repositories.
 # On a normal machine use:  ./gradlew :core:common:test
@@ -20,8 +20,8 @@ kotlinc() {
     | grep -v -e '^Picked up' -e 'warning: unable to find kotlin-' || true
 }
 
-MAIN_SRC=$(find "$ROOT/core/model/src/main" "$ROOT/core/common/src/main" -name '*.kt')
-TEST_SRC=$(find "$ROOT/core/common/src/test" -name '*.kt')
+MAIN_SRC=$(find "$ROOT/core/model/src/main" "$ROOT/core/common/src/main" "$ROOT/media/dsp/src/main" -name '*.kt')
+TEST_SRC=$(find "$ROOT/core/common/src/test" "$ROOT/media/dsp/src/test" -name '*.kt')
 
 echo "== compile main"
 kotlinc -cp "$STDLIB" -d "$OUT/main" $MAIN_SRC

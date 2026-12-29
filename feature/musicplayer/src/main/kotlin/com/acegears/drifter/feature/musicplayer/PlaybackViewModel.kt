@@ -3,6 +3,7 @@ package com.acegears.drifter.feature.musicplayer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.media.library.MusicRepository
+import com.acegears.drifter.media.playback.AbRepeat
 import com.acegears.drifter.media.playback.PlaybackUiState
 import com.acegears.drifter.media.playback.PlayerConnection
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,8 @@ class PlaybackViewModel @Inject constructor(
     val state: StateFlow<PlaybackUiState> = player.state
     val positionMs: StateFlow<Long> = player.positionMs
     val errors: SharedFlow<String> = player.errors
+    val sleepTimerEndsAtMs: StateFlow<Long?> = player.sleepTimerEndsAtMs
+    val abRepeat: StateFlow<AbRepeat?> = player.abRepeat
 
     val isCurrentFavorite: StateFlow<Boolean> =
         combine(player.state, repository.favoriteIds()) { playback, favorites -> playback.trackId in favorites }
@@ -41,6 +44,11 @@ class PlaybackViewModel @Inject constructor(
     fun setShuffle(enabled: Boolean) = player.setShuffle(enabled)
     fun cycleRepeat() = player.cycleRepeat()
     fun setSpeed(speed: Float) = player.setSpeed(speed)
+    fun setPitch(pitch: Float) = player.setPitch(pitch)
+    fun startSleepTimer(minutes: Int) = player.startSleepTimer(minutes)
+    fun cancelSleepTimer() = player.cancelSleepTimer()
+    fun cycleAbRepeat() = player.cycleAbRepeat()
+    fun selectQueueItem(queueIndex: Int) = player.selectQueueItem(queueIndex)
     fun skipTo(queueIndex: Int) = player.skipTo(queueIndex)
     fun moveQueueItem(from: Int, to: Int) = player.moveQueueItem(from, to)
     fun removeQueueItem(index: Int) = player.removeQueueItem(index)

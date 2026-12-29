@@ -62,6 +62,13 @@ object DrifterIcons {
     val Refresh: ImageVector by lazy { icon("Refresh", s("M19.5 12a7.5 7.5 0 1 1-2.2-5.3"), s("M19.5 4v4.2h-4.2")) }
     val Speed: ImageVector by lazy { icon("Speed", s("M4.6 16.5a8.5 8.5 0 1 1 14.8 0"), s("M12 13l3.8-4.2"), f("M12 11.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z")) }
 
+    val Equalizer: ImageVector by lazy { icon("Equalizer", s("M6 4v6.5"), s("M6 15v5"), s("M12 4v2.5"), s("M12 11v9"), s("M18 4v8.5"), s("M18 17v3"), s("M6 10.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z"), s("M12 6.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z"), s("M18 12.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z")) }
+    val Lyrics: ImageVector by lazy { icon("Lyrics", s("M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"), s("M7.5 8.5h9"), s("M7.5 12h6")) }
+    val Timer: ImageVector by lazy { icon("Timer", s("M12 6.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"), s("M12 10v3.5l2.2 1.6"), s("M9.5 3.5h5")) }
+    val Pitch: ImageVector by lazy { icon("Pitch", s("M3.5 15c2-6 3.5-6 5 0s3 6 5 0 3.5-6 5 0"), s("M18 4.5v5"), s("M15.5 7h5")) }
+    val Edit: ImageVector by lazy { icon("Edit", s("M4.5 19.5l1-4.2L16 4.8a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z"), s("M14 6.8l3.2 3.2")) }
+    val Library: ImageVector by lazy { icon("Library", s("M5 4.5v15"), s("M9.5 4.5v15"), s("M13.5 5.5l4.5 13.5")) }
+
     /** The Drifter mark: a play wedge with three trailing motion lines. */
     val Mark: ImageVector by lazy { icon("Mark", f("M10 7.2v9.6a.8.8 0 0 0 1.21.69l8-4.8a.8.8 0 0 0 0-1.38l-8-4.8A.8.8 0 0 0 10 7.2z"), s("M4.5 9h2.7", 1.8f), s("M3 12h4.2", 1.8f), s("M4.5 15h2.7", 1.8f)) }
 
