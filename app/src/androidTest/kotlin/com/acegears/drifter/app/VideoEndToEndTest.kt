@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
@@ -49,6 +50,8 @@ class VideoEndToEndTest {
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
     }
 
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
     private fun says(description: String, substring: Boolean = false) =
         compose.onAllNodes(hasContentDescription(description, substring = substring)).fetchSemanticsNodes().isNotEmpty()
 
@@ -65,6 +68,12 @@ class VideoEndToEndTest {
 
         // The player opens and reports that the video is playing.
         compose.waitFor("the video to play", timeoutMs = 30_000) { says("Pause") }
+
+        // The subtitle options open from the player's controls and close with Back.
+        compose.onNode(hasContentDescription("Subtitles, off")).performClick()
+        compose.waitFor("the subtitle options") { shows("Subtitles") && shows("Off") && shows("+0.5 s") }
+        Espresso.pressBack()
+        compose.waitFor("the subtitle options to close") { !shows("+0.5 s") }
 
         // Back closes the player and returns to the library.
         scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }

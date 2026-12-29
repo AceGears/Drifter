@@ -1,0 +1,166 @@
+package com.acegears.drifter.app
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.shortLabel
+import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.testing.TestMedia
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Screens the other tests do not open: the equalizer and the lyrics from Now Playing, and
+ * the Video Editor's own screen with its timeline. Each is opened the way a user would and
+ * made to do one real thing.
+ */
+@RunWith(AndroidJUnit4::class)
+class MoreScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+    private val tone = "Drifter test screens tone"
+    private val toneFolder = "Music/DrifterTest"
+    private val clip = "Drifter test editor clip"
+    private val clipFolder = "Movies/DrifterTest"
+
+    @Before
+    fun allowWhatAUserWould() {
+        assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
+        allow(readAudioPermission, readVideoPermission)
+        removeEverything()
+    }
+
+    @After
+    fun tidyUp() {
+        if (!canAddToLibrary) return
+        scenario?.close()
+        removeEverything()
+    }
+
+    private fun removeEverything() {
+        TestMedia.removeFromLibrary(appContext, "audio/x-wav", toneFolder, tone)
+        TestMedia.removeFromLibrary(appContext, "video/mp4", clipFolder, clip)
+    }
+
+    private fun shows(text: String, substring: Boolean = false) =
+        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun says(description: String, substring: Boolean = false) =
+        compose.onAllNodes(hasContentDescription(description, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openMode(mode: AppMode) {
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(mode.shortLabel) and isSelectable()).performClick()
+    }
+
+    /** Presses the first control with this text, scrolled into view where its row scrolls. */
+    private fun press(text: String) {
+        val node = compose.onAllNodes(hasText(text) and hasClickAction()).onFirst()
+        runCatching { node.performScrollTo() }
+        node.performClick()
+    }
+
+    @Test
+    fun theEqualizerAndTheLyricsOpenFromNowPlaying() {
+        val file = TestMedia.scratch(appContext, "screens-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * 20, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$tone.wav", "audio/x-wav", toneFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the tone on the music home", timeoutMs = 60_000) { shows(tone) }
+        val play = hasText("Play") or hasContentDescription("Play")
+        compose.waitFor("a Play button") { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(play).onFirst().performClick()
+        compose.waitFor("the player to say it is playing") { says("Pause") }
+
+        // Now Playing, by the name in the mini player (the lowest one on screen).
+        val names = compose.onAllNodes(hasText(tone), useUnmergedTree = true)
+        val lowest = names.fetchSemanticsNodes().withIndex().maxByOrNull { it.value.boundsInRoot.top }!!.index
+        names[lowest].performClick()
+        compose.waitFor("Now Playing") { shows("Now playing") && shows("Equalizer") && shows("Lyrics") }
+
+        // The equalizer: its switch, its curve, and a setting that can be changed.
+        press("Equalizer")
+        compose.waitFor("the equalizer") { shows("Audio enhancement") && says("Frequency response curve") }
+        press("Audio enhancement")
+        compose.waitFor("the equalizer's settings") { shows("Mono audio") || shows("Reset") }
+        Espresso.pressBack()
+        compose.waitFor("Now Playing after the equalizer") { shows("Now playing") && !shows("Audio enhancement") }
+
+        // Lyrics: none yet; typed in, saved, and shown as lines.
+        press("Lyrics")
+        compose.waitFor("the lyrics screen without lyrics") { shows("No lyrics for this track") }
+        press("Write or paste")
+        compose.waitFor("the lyrics editor") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput("[00:00.50] First line of the test\n[00:15.00] Second line of the test")
+        press("Save")
+        compose.waitFor("the typed lyrics on screen") {
+            shows("First line of the test", substring = true) && shows("Second line of the test", substring = true)
+        }
+        // The time stamps were understood, not shown.
+        compose.waitFor("the time stamps to be gone") { !shows("[00:00.50]", substring = true) }
+    }
+
+    @Test
+    fun aVideoEditorProjectIsMadeSplitAndUndone() {
+        val file = TestMedia.scratch(appContext, "editor-clip.mp4")
+        assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))
+        TestMedia.addToLibrary(appContext, file, "$clip.mp4", "video/mp4", clipFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.VIDEO_EDITOR)
+        compose.waitFor("the Video Editor's home") { shows("New project from your videos") }
+        press("New project from your videos")
+        compose.waitFor("the list of videos to choose from") { shows("Tick the videos to use") }
+        compose.waitFor("the clip among the videos to choose from", timeoutMs = 60_000) { shows(clip) }
+        // The last one in the tree: the Video tab beside this one may have the clip listed too.
+        compose.onAllNodes(hasText(clip)).onLast().performClick()
+        compose.waitFor("the button that starts the project") { shows("Start: 1 video") }
+        press("Start: 1 video")
+
+        // The editor: a preview, a timeline with the one clip, nothing to undo yet.
+        compose.waitFor("the editor with its clip", timeoutMs = 30_000) { says("Preview") && says("Clip 1 of 1", substring = true) }
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Split") && shows("Trim") }
+
+        // The playhead goes to the middle of the six seconds, and the clip is cut there.
+        val position = compose.onNode(hasContentDescription("Position in the project"))
+        val range = position.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!!.range
+        position.performSemanticsAction(SemanticsActions.SetProgress) { it((range.start + range.endInclusive) / 2) }
+        compose.waitFor("the playhead in the middle", timeoutMs = 30_000) { shows("0:03 / 0:06") || shows("0:02 / 0:06") }
+        press("Split")
+        compose.waitFor("two clips after the split") { says("Clip 1 of 2", substring = true) && says("Clip 2 of 2", substring = true) }
+
+        // Undo takes the cut back; redo makes it again.
+        press("Undo")
+        compose.waitFor("one clip after undo") { says("Clip 1 of 1", substring = true) }
+        press("Redo")
+        compose.waitFor("two clips after redo") { says("Clip 2 of 2", substring = true) }
+
+        // Closing keeps the project: it is listed on the editor's home.
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+        compose.waitFor("the project on the Video Editor's home") { shows("2 clips", substring = true) }
+    }
+}

@@ -4,12 +4,19 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
@@ -87,6 +94,63 @@ class LargeTextTest {
         }
         // Names the user gave (a project called after its file) may be shortened; Drifter's own words may not.
         val ownWords = large.mapValues { (_, cut) -> cut.filterNot { it.startsWith("Drifter test") || " · changed " in it } }
+        val problems = ownWords.filterValues { it.isNotEmpty() }
+        assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
+    }
+
+    private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
+    /** What is cut off anywhere down the list that is on top, found by scrolling through it. */
+    private fun cutOffDownTheList(): List<String> {
+        val found = LinkedHashSet<String>()
+        found += cutOff()
+        repeat(16) {
+            // A screen that fits has nothing to scroll.
+            runCatching { compose.onAllNodes(scrollsVertically).onLast().performTouchInput { swipeUp() } }
+            compose.waitForIdle()
+            found += cutOff()
+        }
+        return found.toList()
+    }
+
+    /**
+     * The same check on two screens with much of Drifter's own text: the whole of Settings,
+     * and the exports and projects list.
+     */
+    @Test
+    fun atTheLargestFontSizeSettingsAndExportsStillFit() {
+        val found = LinkedHashMap<String, List<String>>()
+        try {
+            shell("settings put system font_scale 2.0")
+            Thread.sleep(1_500)
+            ActivityScenario.launch(MainActivity::class.java).use {
+                compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+                compose.onAllNodes(isSelectable())[1].performClick()
+                compose.waitFor("the Music Editor's home") {
+                    compose.onAllNodes(hasContentDescription("Settings")).fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
+                compose.waitFor("the settings screen") { compose.onAllNodes(hasText("Settings")).fetchSemanticsNodes().isNotEmpty() }
+                found["Settings"] = cutOffDownTheList()
+                Espresso.pressBack()
+
+                compose.onAllNodes(isSelectable())[3].performClick()
+                compose.waitFor("the Video Editor's home") {
+                    compose.onAllNodes(hasText("Exports and projects")).fetchSemanticsNodes().isNotEmpty()
+                }
+                val exports = compose.onAllNodes(hasText("Exports and projects")).onFirst()
+                runCatching { exports.performScrollTo() }
+                exports.performClick()
+                compose.waitForIdle()
+                found["Exports and projects"] = cutOffDownTheList()
+            }
+        } finally {
+            shell("settings put system font_scale 1.0")
+            val report = found.entries.joinToString("\n") { (screen, cut) -> "$screen: " + if (cut.isEmpty()) "nothing" else cut.joinToString(" | ") }
+            TestMedia.writeReport(appContext, "large-text-more.txt", "At the largest font size (200 %), scrolled through:\n$report")
+        }
+        // Names the user gave (projects, exported files) may be shortened; Drifter's own words may not.
+        val ownWords = found.mapValues { (_, cut) -> cut.filterNot { it.startsWith("Drifter test") || " · changed " in it } }
         val problems = ownWords.filterValues { it.isNotEmpty() }
         assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
     }
