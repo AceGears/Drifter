@@ -24,6 +24,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.PerformancePlan
+import com.acegears.drifter.core.datastore.PerformanceMonitor
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.DrifterTheme
@@ -59,6 +61,7 @@ class DrifterApplication : Application() {
     @Inject lateinit var exports: ExportRepository
     @Inject lateinit var voiceRecorder: VoiceRecorder
     @Inject lateinit var screenRecorder: ScreenRecorder
+    @Inject lateinit var heavyWork: HeavyWorkWatcher
 
     override fun onCreate() {
         super.onCreate()
@@ -70,13 +73,19 @@ class DrifterApplication : Application() {
         voiceRecorder.recoverAfterRestart()
         // A screen or camera recording cut short the same way cannot be played or repaired; it is removed and counted.
         screenRecorder.recoverAfterRestart()
+        // Decoration steps aside while an export or a recording runs.
+        heavyWork.start()
     }
 }
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
     private val preferences: UserPreferencesRepository,
+    monitor: PerformanceMonitor,
 ) : ViewModel() {
+
+    /** How much decoration may run now: the performance mode, battery saver, heat and heavy work. */
+    val performance: StateFlow<PerformancePlan> = monitor.plan
 
     /** Null until the saved settings have been read, so nothing is drawn with wrong defaults. */
     val preferencesState: StateFlow<UserPreferences?> = run {
@@ -125,6 +134,7 @@ class MainActivity : ComponentActivity() {
             val appViewModel: AppViewModel = viewModel()
             val prefs by appViewModel.preferencesState.collectAsStateWithLifecycle()
             val loaded = prefs
+            val performance by appViewModel.performance.collectAsStateWithLifecycle()
             SideEffect { autoPictureInPicture = loaded?.videoAutoPip ?: true }
             val systemDark = isSystemInDarkTheme()
             val baseSpec = remember(loaded?.themeKey, loaded?.lightThemeInLightMode, systemDark) {
@@ -168,7 +178,7 @@ class MainActivity : ComponentActivity() {
             DrifterTheme(
                 spec = spec,
                 animationsEnabled = (loaded?.animationsEnabled ?: true) && !systemAnimationsOff,
-                reducedMotion = loaded?.reducedMotion ?: false,
+                reducedMotion = (loaded?.reducedMotion ?: false) || performance.reduceMotion,
             ) {
                 CompositionLocalProvider(LocalHapticsEnabled provides (loaded?.hapticsEnabled ?: true)) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {

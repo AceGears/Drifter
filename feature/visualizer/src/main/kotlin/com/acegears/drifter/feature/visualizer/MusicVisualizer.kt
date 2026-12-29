@@ -1,7 +1,5 @@
 package com.acegears.drifter.feature.visualizer
 
-import android.content.Context
-import android.os.PowerManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -15,12 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.PerformancePlan
+import com.acegears.drifter.core.datastore.PerformanceMonitor
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.media.dsp.AnalysisFrame
@@ -31,7 +30,6 @@ import com.acegears.drifter.media.dsp.VisualizerSmoother
 import com.acegears.drifter.media.dsp.VisualizerStyle
 import com.acegears.drifter.media.playback.VisualizerTap
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,10 +49,13 @@ data class VisualizerSettings(
 
 @HiltViewModel
 class VisualizerViewModel @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val tap: VisualizerTap,
     preferences: UserPreferencesRepository,
+    monitor: PerformanceMonitor,
 ) : ViewModel() {
+
+    /** Whether, and how often, a visualizer may be redrawn now (performance mode, battery saver, heat, heavy work). */
+    val plan: StateFlow<PerformancePlan> = monitor.plan
 
     val settings: StateFlow<VisualizerSettings> = preferences.preferences
         .map { prefs ->
@@ -72,8 +73,6 @@ class VisualizerViewModel @Inject constructor(
 
     /** False while the sound being played cannot be analysed (surround or high-resolution output). */
     val available: StateFlow<Boolean> = tap.available
-
-    fun isSavingBattery(): Boolean = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
 
     /** Says a visualizer is on screen, so the sound is analysed; [release] when it leaves. */
     fun acquire() = tap.acquire()
@@ -173,8 +172,9 @@ class MusicVisualizer internal constructor() {
 /**
  * The visualizer for the music now playing, as chosen in Settings. It runs only while
  * [isPlaying] (and for the moment after, while the picture settles), only while this is on
- * screen, and not at all when animations are off, reduced motion is on, the phone is saving
- * battery or the sound cannot be analysed: its [MusicVisualizer.style] is then OFF.
+ * screen, and not at all when animations are off, reduced motion is on, the performance plan
+ * says so (battery saver, a hot phone, an export or recording in progress; see
+ * `PerformancePolicy`) or the sound cannot be analysed: its [MusicVisualizer.style] is then OFF.
  */
 @Composable
 fun rememberMusicVisualizer(isPlaying: Boolean): MusicVisualizer {
@@ -182,17 +182,17 @@ fun rememberMusicVisualizer(isPlaying: Boolean): MusicVisualizer {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val available by viewModel.available.collectAsStateWithLifecycle()
     val motion = LocalMotion.current
-    var savingBattery by remember { mutableStateOf(viewModel.isSavingBattery()) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { savingBattery = viewModel.isSavingBattery() }
+    val plan by viewModel.plan.collectAsStateWithLifecycle()
 
     val visualizer = remember { MusicVisualizer() }
-    val resting = !motion.enabled || motion.reduced || savingBattery || !available
+    val resting = !motion.enabled || motion.reduced || plan.visualizerEvery == 0 || !available
     val style = if (resting) VisualizerStyle.OFF else settings.style
     visualizer.style = style
     visualizer.barCount = settings.bars
     visualizer.rainbow = settings.rainbow
 
     val current by rememberUpdatedState(settings)
+    val pace by rememberUpdatedState(plan)
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(style != VisualizerStyle.OFF, isPlaying, owner) {
         if (style == VisualizerStyle.OFF) return@LaunchedEffect
@@ -201,10 +201,14 @@ fun rememberMusicVisualizer(isPlaying: Boolean): MusicVisualizer {
             viewModel.acquire()
             try {
                 var moving = true
+                var screenFrame = 0L
                 while (isPlaying || moving) {
                     withFrameNanos { now ->
-                        val heard = viewModel.read(now - current.delayMs * 1_000_000L, visualizer.frame)
-                        moving = visualizer.advance(now, heard, current)
+                        // At half rate every second screen frame is left as it was drawn.
+                        if (pace.drawsOn(screenFrame++)) {
+                            val heard = viewModel.read(now - current.delayMs * 1_000_000L, visualizer.frame)
+                            moving = visualizer.advance(now, heard, current)
+                        }
                     }
                 }
             } finally {

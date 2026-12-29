@@ -144,9 +144,15 @@ class ExportCoordinator @Inject constructor(
                     val fileName = row.title + if (isVideo) ".mp4" else ".${format.extension}"
                     val mimeType = if (isVideo) "video/mp4" else format.mimeType
                     val destination = row.destinationUri.takeIf { it.isNotEmpty() }?.let(Uri::parse)
-                    when (val saved = output.publish(temp, fileName, isVideo, mimeType, destination)) {
-                        is PublishResult.Saved -> dao.setDone(row.id, saved.uri, saved.name, saved.sizeBytes, outcome.durationMs, now())
-                        is PublishResult.Failed -> fail(row.id, saved.message)
+                    // Checked before it is copied to where it is kept: nothing unplayable is saved or called done.
+                    val problem = withContext(Dispatchers.IO) { ExportCheck.problem(temp, expectPicture = isVideo) }
+                    if (problem != null) {
+                        fail(row.id, problem)
+                    } else {
+                        when (val saved = output.publish(temp, fileName, isVideo, mimeType, destination)) {
+                            is PublishResult.Saved -> dao.setDone(row.id, saved.uri, saved.name, saved.sizeBytes, outcome.durationMs, now())
+                            is PublishResult.Failed -> fail(row.id, saved.message)
+                        }
                     }
                 }
             }

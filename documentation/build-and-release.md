@@ -9,14 +9,26 @@
 
 ## Build on GitHub (no computer needed)
 
-`.github/workflows/build.yml` runs on every push and on demand:
+`.github/workflows/build.yml` runs on every push and on demand. Any step that fails stops
+the run, and nothing is published:
 
-1. Runs the unit tests of the pure modules.
-2. Builds `app-debug.apk`.
-3. Uploads it as the artifact **drifter-debug-apk**.
+1. Static checks: project structure, the privacy guards (no logging, no network code, no
+   `INTERNET` permission in our manifests) and the contrast of every theme.
+2. The unit tests of the pure modules.
+3. Builds `app-debug.apk`, then runs the Android modules' unit tests.
+4. Builds the minified release APK (unsigned; proves R8 and the keep rules, nothing more;
+   it is not uploaded).
+5. Android Lint over every module. Errors fail the run; the full report is printed in the
+   log under `===== LINT REPORT =====`.
+6. Checks the merged manifests of both builds against the list in
+   `tools/check-manifest.py`: no forbidden permission, no permission or exported component
+   that is not listed there with its reason.
+7. Uploads the debug APK as the artifact **drifter-debug-apk**.
+8. On a push to `main`, publishes the debug APK as the public pre-release
+   **latest-debug**, replacing the previous one.
 
-4. On a push to `main`, publishes the APK as the public pre-release **latest-debug**,
-   replacing the previous one.
+A new library that brings a permission or an exported component will fail step 6. That is
+intended: read what it adds, then list it with its reason or remove it.
 
 To get the APK on a phone, open this link and then open the downloaded file:
 `https://github.com/AceGears/Drifter/releases/download/latest-debug/drifter-debug.apk`
@@ -52,6 +64,9 @@ python3 tools/check-contrast.py
 python3 tools/render-icons.py   # writes tools/out/icons.svg
 ```
 
+After a build, `python3 tools/check-manifest.py` (or `… release`) prints every permission
+and component of the merged manifest and fails on anything unlisted.
+
 `verify-pure.sh` expects a Gradle distribution at `/opt/gradle`; set `GRADLE_LIB` to the
 `lib` folder of any Gradle 8.x install otherwise.
 
@@ -68,4 +83,6 @@ repository and none should be.
 3. Before any public release: decide the final `applicationId` (it cannot change later),
    raise `versionCode`, run the device checklist in `feature-completion.md`.
 
-The release build has not been attempted.
+CI builds the release variant unsigned on every push, so it is known to compile and to
+survive minification. It has never been installed or run: nothing is known about whether
+the minified app works.

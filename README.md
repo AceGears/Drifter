@@ -3,7 +3,7 @@
 An original, offline, ad-free Android multimedia app: Music Player, Music Editor, Video
 Player and Video Editor on one shared engine.
 
-**Status (2026-12-29): spec phases 1–12 of 15, not a finished app.** The Music Player
+**Status (2026-12-29): spec phases 1–13 of 15, not a finished app.** The Music Player
 (library, playback, equalizer, lyrics, home-screen widget, Android Auto browsing) and the
 Video Player (library, player, gestures, subtitles, picture in picture) are written and the
 project builds in GitHub Actions. A video can be trimmed, converted or have its sound
@@ -12,8 +12,12 @@ to M4A or WAV) with a voice recorder. The Video Editor is a first single-track v
 (join, split, trim, mute and reorder clips, with a preview and undo, exported as one
 video); effects, transitions and text are not built. There is a screen recorder, a camera
 recorder and text-to-speech using the phone's own speech engine. Now Playing has music
-visualizers worked out from the sound being played. The app has not been run on a device
-yet. Read these before anything else:
+visualizers worked out from the sound being played. Phase 13 was an audit of security,
+accessibility and performance by reading the code, with fixes: every build now also
+compiles the minified release, runs Android Lint and checks the app's final permissions
+and exposed components against a written list. The app has not been run on a device yet,
+and nothing about its speed, memory or battery use has been measured. Read these before
+anything else:
 
 - `documentation/feature-completion.md` — what exists, what was tested, what is verified.
 - `documentation/known-limitations.md`

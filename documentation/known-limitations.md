@@ -13,6 +13,8 @@ Updated 2026-12-29 (UTC).
   the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
+- The minified release build compiles in CI but has never been run; only debug builds are
+  published.
 
 ## Music Player
 
@@ -187,6 +189,31 @@ Updated 2026-12-29 (UTC).
   lighter or darker than the swatch suggests. The Adaptive Artwork theme ignores it. The
   home-screen widget has its own accent setting and does not follow it.
 - No custom background, font, font size or saved custom theme.
+
+## Privacy, accessibility and performance
+
+- **Two permissions come from a library, not from Drifter.** The widget library (Glance)
+  uses Android's WorkManager, which adds "view network connections"
+  (`ACCESS_NETWORK_STATE`) and "run at startup" (`RECEIVE_BOOT_COMPLETED`). Drifter has no
+  `INTERNET` permission and no network code, so it cannot connect to anything; the first
+  only lets WorkManager see whether a connection exists. They are kept because removing
+  them cannot be tested without a phone, and a widget that crashes is the worse outcome.
+- **Performance modes change decoration only**: whether visualizers run (and how often)
+  and whether screens move or fade. They do not change video or audio quality, preview
+  resolution, encoders or how many things run at once.
+- Heat is only known from Android 10 on; on Android 8 and 9 the modes cannot react to it.
+- A finished export is checked by opening it and looking for its picture or sound. That
+  catches empty and broken files, not a picture that is wrong.
+- Accessibility has been checked by reading the code only. Nothing has been tried with
+  TalkBack, at the largest font size, with a keyboard or a game controller.
+- There is no separate high-contrast mode; the twelve themes meet the AA contrast level.
+- Widget buttons are smaller than the recommended 48 dp in the 2 × 1, 4 × 1, 2 × 2 and
+  4 × 2 layouts (36–38 dp) and in the 4 × 4 layout (44 dp).
+- "Play … on Drifter" voice search (Assistant, Android Auto) is not built.
+- On Android 14 and later, choosing "Select photos and videos" instead of "Allow all" in
+  the permission dialog is not handled specially: Drifter then sees only what was selected
+  and does not offer to change the selection.
+- Entering picture-in-picture does not animate from the video's position on screen.
 
 ## Exporting and projects
 

@@ -34,6 +34,8 @@ data class UserPreferences(
     val animationsEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
     val hapticsEnabled: Boolean = true,
+    /** Saved as `PerformanceMode.key`. */
+    val performanceMode: String = "automatic",
     /** The accent colour chosen instead of the theme's own, as RGB; -1 keeps the theme's. */
     val accentColor: Int = -1,
     /** Corner roundness in dp chosen instead of the theme's own; -1 keeps the theme's. */
@@ -127,6 +129,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setAnimationsEnabled(on: Boolean) = store.edit { it[Keys.ANIMATIONS] = on }.unit()
     suspend fun setReducedMotion(on: Boolean) = store.edit { it[Keys.REDUCED_MOTION] = on }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
+    suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
     suspend fun setOpenLastMode(on: Boolean) = store.edit { it[Keys.OPEN_LAST_MODE] = on }.unit()
     suspend fun setDefaultMode(mode: AppMode) = store.edit { it[Keys.DEFAULT_MODE] = mode.name }.unit()
     suspend fun setLastMode(mode: AppMode) = store.edit { it[Keys.LAST_MODE] = mode.name }.unit()
@@ -211,6 +214,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             animationsEnabled = prefs[Keys.ANIMATIONS] ?: defaults.animationsEnabled,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
+            performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
             accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
             cornerRadiusDp = prefs[Keys.CORNERS] ?: defaults.cornerRadiusDp,
             visualizerStyle = prefs[Keys.VIS_STYLE] ?: defaults.visualizerStyle,
@@ -273,6 +277,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val ANIMATIONS = booleanPreferencesKey("animations_enabled")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val PERFORMANCE = stringPreferencesKey("performance_mode")
         val ACCENT = intPreferencesKey("accent_color")
         val CORNERS = intPreferencesKey("corner_radius_dp")
         val VIS_STYLE = stringPreferencesKey("visualizer_style")

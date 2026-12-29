@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 12. Phases 1–12 are written, each as a first version with its gaps named; phases 13–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 13. Phases 1–13 are written, each as a first version with its gaps named; phases 14–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: PHASE13RUN). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -26,7 +26,7 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (212 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (221 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -455,7 +455,7 @@ the phone's hardware, encoders and installed speech engine.
 | Make a sound file (WAV or M4A) in Music/Drifter, with progress and cancel | Implemented, builds | Joining sums: unit test; no file made |
 | Open the result in the Music Editor | Implemented, builds | None |
 | Direct insertion on a video timeline | Pending: the Video Editor has no sound tracks yet | — |
-| Offline use | By construction: Drifter has no network permission and never picks an online voice | — |
+| Offline use | By construction: Drifter has no `INTERNET` permission (checked in the merged manifest in CI) and never picks an online voice | — |
 
 ### Screen recorder (spec §8.10)
 
@@ -524,10 +524,81 @@ and what it costs in battery are unmeasured.
 | Ambience: embers, stars, floating particles, ambient lighting per theme | Pending. Themes name their ambience but nothing draws it | — |
 | Card tilt, animated playback buttons, icon transformations | Pending | — |
 
-## Phases 13–15
+## Phase 13 — security, accessibility, performance
 
-All pending: performance measurement, instrumentation and UI tests, release build
-verification.
+An audit of the source with fixes, plus three new checks in CI. **No device was involved**:
+nothing here was seen, heard, timed or tried with TalkBack. Every "checked" below means
+"checked by reading the code or by a tool in CI".
+
+### Security and privacy (spec §17)
+
+| Item | What was done | Result |
+|---|---|---|
+| No internet permission | `tools/check-manifest.py` reads the **merged** manifest of the debug and the release build in CI and fails on `INTERNET` and nine other permissions | **Verified in CI**: absent from both |
+| Permissions libraries add | Same check lists every permission; anything not on its written list fails the build | Found `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, added by WorkManager (used by Glance widgets). Kept and listed with reasons; not removable without a device test. The documents used to say "no network permission"; they now say what is true |
+| Exported components | Same check; every exported component must be on the list with its reason | Found Compose's preview activity exported in debug builds (the published APK is a debug build). **Fixed**: the unused dependency is gone. The rest are the five intended ones and three that only the system can call |
+| Required intent filters, backup off, no cleartext | Same check | Verified in CI |
+| PendingIntents | All eight creation sites read | All immutable; none can be redirected |
+| Broadcast receivers | Both registered receivers read | Both not exported |
+| Files shared with other apps | Searched for `FileProvider` and URI grants | None; Drifter only takes read permission it is given |
+| Logging | Searched; then made a rule in `tools/static-check.py` (runs in CI) | No log call anywhere; a new one fails CI. Also fails on network classes and web views |
+| Parsed files | Size caps and failure paths of playlists, subtitles, lyrics, project files, the JSON reader, the sound cache | All capped and all fail closed; regular expressions are bounded. No change needed |
+| Finished exports validated | **New**: `ExportCheck` opens the working file before it is saved; an empty or unplayable file, or one missing the picture or sound asked for, fails the export | Implemented, builds; never run |
+| Minified release build | `./gradlew :app:assembleRelease` added to CI, blocking | **Builds** (R8 with the libraries' own keep rules; no rule had to be added). Unsigned, not published, **never run** |
+| Android Lint | `:app:lintDebug` over all modules added to CI, blocking on errors | First report: 3 errors, 68 warnings, 4 hints. Now 0 errors, 6 warnings. See below |
+
+Lint findings and what became of them:
+
+- Fixed: the screen recorder's module did not itself declare the microphone permissions its
+  service type needs (they came from another module); an SDK check lint could not follow in
+  `MediaOutput`; four boxed integer states; an obsolete resource folder name.
+- False alarm, switched off with the reason written beside it: "missing media browser
+  intent filter" (lint reads one module's manifest; the filter is in another and is now
+  asserted in the merged manifest).
+- Real gap, not fixed, check switched off until it is: no voice search for Android Auto.
+- Switched off as noise: reminders that newer library versions exist (the toolchain is
+  pinned on purpose), style suggestions, a free-space suggestion that would make the
+  pre-export check less cautious.
+- Left as warnings: attributes that only newer Android versions read (intended);
+  picture-in-picture without a source rectangle; no handling of Android 14's "selected
+  photos" access; the media service is exported without a permission (by design: it checks
+  callers itself).
+
+### Accessibility (spec §18)
+
+| Item | What was done | Result |
+|---|---|---|
+| Controls without a spoken role | Every `clickable` read | Six rows that act as buttons now say so |
+| Touch targets | Sizes under 48 dp searched | **Fixed**: the equalizer's "delete preset" was a 24 dp cross inside a chip that also deleted without asking. It is now a full-size button with a confirmation. Not fixed: widget buttons are 36–44 dp in the smaller layouts |
+| Custom-drawn views | Waveform, timeline, carousel, response curve, visualizers | Each has a description and a non-gesture alternative, or is hidden as decoration. No change needed |
+| Sliders | All 14 checked by script | All have a spoken name |
+| State by colour alone | Selected and active states read | Each also has a tick, a glyph, a label or a spoken state. No change needed |
+| Text at large font sizes | Fixed heights around text searched | None found around text; **not tried on a screen** |
+| High-contrast mode | — | Pending. The themes pass AA; there is no separate mode |
+| Keyboard and controller navigation | — | Not designed, not tried |
+| TalkBack | — | **Not tried**: needs a device |
+
+### Performance, battery, thermal (spec §16)
+
+| Item | What was done | Result |
+|---|---|---|
+| Performance modes | **New**: Automatic, Battery saver, Balanced, High performance in Settings. The decision is `PerformancePolicy` (9 unit tests): the mode, the phone's battery saver, Android's thermal status and "an export or recording is running" decide whether visualizers run at full rate, half rate or not at all, and whether the interface drops movement | Policy **verified** by tests; the rest implemented, builds. The modes change decoration only: not codecs, preview quality or thread counts |
+| Thermal awareness | Through the same policy, from Android 10 | Implemented, builds; no phone has been warm near it |
+| Effects reduced during exports and recording | Through the same policy (voice and screen recorder, exports) | Implemented, builds |
+| Main-thread work | Decoding, file reads and codec work searched | All on background threads except Media3 Transformer, which must be driven from the main thread. No change needed |
+| Caches and bitmaps | All caches and decode sites read | Byte-bounded; decoded at display size (before Android 8.1/10 a video still is decoded whole, then scaled) |
+| Wake locks and services | All read | The export wake lock has a time limit; each service stops when its work ends |
+| Measurements: frame rate, start-up, memory, battery, heat, large libraries | — | **None.** No figure exists for anything |
+
+### Housekeeping
+
+Seven screen files over the project's 400-line guideline were split by responsibility
+(settings rows, the queue sheet, Now Playing extras, video library screens, playlists,
+player overlays, editor dialogs). No behaviour changed.
+
+## Phases 14–15
+
+Pending: instrumentation and UI tests, the final verification and delivery.
 
 ## Device checklist for the owner
 
@@ -630,3 +701,14 @@ Once an APK exists, these are the first things to try, in order:
 45. Settings → Appearance: choose accent colours on a dark theme and on Pure Light; move
     the colour-wheel slider; change Corners. Check buttons, sliders and switches stay
     readable in every case.
+46. Settings → Performance: with music playing on Now Playing, choose Battery saver (the
+    visualizer disappears, screens fade instead of sliding), Balanced (it moves a little
+    less smoothly) and High performance. In Automatic, start an export and return to Now
+    Playing: the visualizer should be gone until the export ends.
+47. Equalizer: save a preset, select it, press "Delete preset": a question appears first.
+48. Turn on TalkBack and walk each tab: say which controls are unnamed, unreachable or
+    confusing. Set the system font size to its largest: say where text is cut off.
+49. Android's app info → Permissions → All permissions: besides media, microphone, camera
+    and notifications it lists "view network connections" and "run at startup". Both come
+    from the widget library (see known limitations). Say if you want them removed; that
+    needs a check that widgets still work afterwards.

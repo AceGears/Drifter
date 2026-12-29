@@ -116,7 +116,7 @@ internal fun SwitchRow(
 }
 
 @Composable
-internal fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+internal fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit, subtitle: String = "") {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -127,7 +127,7 @@ internal fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSele
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
-        RowText(label, "", enabled)
+        RowText(label, subtitle, enabled)
     }
 }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.PerformanceMode
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.designsystem.ConfirmDialog
 import com.acegears.drifter.core.designsystem.DrifterIconButton
@@ -71,6 +72,7 @@ fun SettingsScreen(
                     appearance(loaded, viewModel)
                     personalise(loaded, viewModel)
                     visualizer(loaded, viewModel)
+                    performance(loaded, viewModel)
                     general(loaded, viewModel)
                     carousel(loaded, viewModel)
                     item(key = "player-header") { SectionHeader("Music player") }
@@ -258,6 +260,44 @@ private fun LazyListScope.carousel(prefs: UserPreferences, viewModel: SettingsVi
             onChange = viewModel::setCarouselReflection,
         )
     }
+}
+
+/** Each mode's description says what it changes today: decoration only, never playback or exports. */
+private fun LazyListScope.performance(prefs: UserPreferences, viewModel: SettingsViewModel) {
+    val chosen = PerformanceMode.fromKey(prefs.performanceMode)
+    item(key = "performance-header") { SectionHeader("Performance") }
+    items(PerformanceMode.entries, key = { "performance-" + it.key }) { mode ->
+        RadioRow(
+            label = mode.label(),
+            subtitle = mode.summary(),
+            selected = chosen == mode,
+            enabled = true,
+            onSelect = { viewModel.setPerformanceMode(mode) },
+        )
+    }
+    item(key = "performance-note") {
+        InfoRow(
+            title = "Always",
+            subtitle = "Visualizers and movement stop when the phone's own battery saver is on or Android reports " +
+                "the phone as hot, whichever mode is chosen. Heat is reported from Android 10.",
+        )
+    }
+}
+
+private fun PerformanceMode.label(): String = when (this) {
+    PerformanceMode.AUTOMATIC -> "Automatic"
+    PerformanceMode.BATTERY_SAVER -> "Battery saver"
+    PerformanceMode.BALANCED -> "Balanced"
+    PerformanceMode.HIGH_PERFORMANCE -> "High performance"
+}
+
+private fun PerformanceMode.summary(): String = when (this) {
+    PerformanceMode.AUTOMATIC ->
+        "Full visualizers; they pause during exports and recordings, and run at half rate when the phone is warm"
+    PerformanceMode.BATTERY_SAVER -> "No visualizers; fades instead of movement"
+    PerformanceMode.BALANCED -> "Visualizers at half the screen's rate; they pause during exports and recordings"
+    PerformanceMode.HIGH_PERFORMANCE ->
+        "Full visualizers, also during exports and recordings; half rate when the phone is warm"
 }
 
 private fun LazyListScope.general(prefs: UserPreferences, viewModel: SettingsViewModel) {

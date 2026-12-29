@@ -2,6 +2,7 @@ package com.acegears.drifter.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.acegears.drifter.core.common.PerformanceMode
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.AppMode
@@ -51,6 +52,7 @@ class SettingsViewModel @Inject constructor(
     fun setAnimationsEnabled(on: Boolean) = save { preferences.setAnimationsEnabled(on) }
     fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
     fun setHapticsEnabled(on: Boolean) = save { preferences.setHapticsEnabled(on) }
+    fun setPerformanceMode(mode: PerformanceMode) = save { preferences.setPerformanceMode(mode.key) }
     fun setAccentColor(rgb: Int) = save { preferences.setAccentColor(rgb) }
     fun setCornerRadiusDp(dp: Int) = save { preferences.setCornerRadiusDp(dp) }
     fun setVisualizerStyle(key: String) = save { preferences.setVisualizerStyle(key) }

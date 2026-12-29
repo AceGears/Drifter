@@ -15,7 +15,8 @@ day, not a demonstration.
 
 - No placeholder buttons, simulated processing, demo libraries or settings that do nothing.
 - A feature is "verified" only with a test result. See §25 for the status vocabulary.
-- Local-first: no account, no ads, no analytics, no network permission.
+- Local-first: no account, no ads, no analytics, no `INTERNET` permission, no network code
+  (§20 names the two harmless permissions a library adds).
 - Original media is never modified unless the user explicitly authorises an overwrite.
 - Priority order when things conflict: reliability and data integrity → playback quality →
   editing accuracy → export reliability → widgets → responsiveness → security/privacy →
@@ -44,16 +45,16 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 
 | Module | Kind | Contents |
 |---|---|---|
-| `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
+| `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
-| `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
+| `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
@@ -86,7 +87,9 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 7. Coding standards
 
-- Kotlin official style. No file over ~400 lines; split by responsibility.
+- Kotlin official style. No file over ~400 lines; split by responsibility. (Still over,
+  each one cohesive: `Visualizer.kt`, `VideoPlayerController.kt`, `PlaybackService.kt`,
+  `AudioEdit.kt`, `VideoPlayerControls.kt`, `VideoEditorViewModel.kt`.)
 - Structured concurrency only: `viewModelScope`, or a `SupervisorJob` scope owned by a
   `@Singleton`. No `GlobalScope`.
 - Errors are handled where they can be explained to the user; nothing is swallowed
@@ -316,8 +319,8 @@ renderer is the music visualizer:
   counter in the draw phase, so a frame redraws without recomposition. Styles are plain
   `DrawScope` functions; adding one is an enum entry and a function.
 - **Resting.** No acquire → no analysis. Style is OFF when animations are off, reduced
-  motion is on, the battery saver is on, or the format cannot be read (not 16-bit mono or
-  stereo).
+  motion is on, the performance plan says so (§19), or the format cannot be read (not
+  16-bit mono or stereo). At half rate the loop skips every second screen frame.
 - Not built: theme ambience (embers, stars, particles), a full-screen visualizer, the four
   remaining styles. Particles in quantity would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
@@ -344,7 +347,9 @@ renderer is the music visualizer:
   main thread, progress polled twice a second) writes to `cacheDir/export-tmp` →
   `MediaOutput` copies it into a new MediaStore entry (`Movies/Drifter`, `Music/Drifter`,
   pending until complete) or into the document the user created → the row becomes `DONE`,
-  `FAILED`, `CANCELLED` or `INTERRUPTED`.
+  `FAILED`, `CANCELLED` or `INTERRUPTED`. Between the engine and the copy, `ExportCheck`
+  opens the working file with `MediaExtractor`: an empty file, one that will not open, or
+  one without the picture or sound asked for fails the export instead of being saved.
 - A project of several clips, or one with a chosen picture shape, is exported in one
   picture size, `ExportPlan.canvas` (pure, tested): the first clip's shape or the chosen
   one, as large as the largest clip or the smaller size chosen, even sides, long side at
@@ -406,18 +411,45 @@ renderer is the music visualizer:
 
 ## 19. Performance requirements
 
-Targets are in spec §16. **None has been measured.** Design choices made for them so far:
-incremental scan (only changed rows are written), position updates isolated to the
-components that show them, list keys and content types on every lazy list, queue writes
-conflated, visualizers that analyse only while shown and redraw without recomposing.
+Targets are in spec §16. **None has been measured**: there has been no device, emulator,
+profiler or benchmark. What exists is design, and a source audit (phase 13).
+
+- **Performance modes** (Settings → Performance): Automatic, Battery saver, Balanced, High
+  performance. `PerformancePolicy.plan(mode, DeviceLoad)` (pure, tested) turns the mode,
+  the phone's battery saver, Android's thermal status (Android 10+) and "an export or
+  recording is running" into a `PerformancePlan`: whether the visualizer is drawn every
+  frame, every second frame or not at all, and whether the interface drops movement.
+  `PerformanceMonitor` (`:core:datastore`) listens for the inputs only while something
+  collects its `plan`; `HeavyWorkWatcher` (`:app`) tells it about exports and recordings.
+  The modes govern **decoration only**. They do not change codecs, bitrates, preview
+  quality or thread counts; say so if asked, and extend `PerformancePlan` when they do.
+- Design choices made for the targets: incremental scan (only changed rows are written),
+  position updates isolated to the components that show them, list keys and content types
+  on every lazy list, queue writes conflated, visualizers that analyse only while shown and
+  redraw without recomposing, artwork and video stills decoded at the size shown and held
+  in byte-bounded caches, decoding and file work on `Dispatchers.IO`.
+- Known and left: Media3 Transformer must be driven from the main thread (its encoding is
+  not on it); before Android 8.1/10 a video still is decoded at full size and then scaled.
 
 ## 20. Security requirements
 
-- No network permission.
+- **No `INTERNET` permission, in any manifest and in the merged one.** Two checks keep it
+  so: `tools/static-check.py` (our manifests; also fails on any log call, network class or
+  web view in our code) and `tools/check-manifest.py` (the merged debug and release
+  manifests in CI: fails on a forbidden permission, and on any permission or exported
+  component not listed in the script with its reason).
+- **Permissions that libraries add** (found by that check, not asked for by Drifter):
+  `ACCESS_NETWORK_STATE` and `RECEIVE_BOOT_COMPLETED`, both from WorkManager, which Glance
+  widgets use. Neither is a runtime permission; the first lets WorkManager see whether a
+  connection exists, not use one. They are **kept**: whether WorkManager runs correctly
+  without them depends on its version and cannot be tested here. Removing them
+  (`tools:node="remove"`) is a decision to take with a device in hand.
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
-  widget provider and the widget settings activity. The export, recorder and screen
-  recorder services are not exported.
+  widget provider and the widget settings activity. Libraries add three that only the
+  system can call (they require `BIND_JOB_SERVICE`, `BIND_REMOTEVIEWS` or `DUMP`). The
+  export, recorder and screen recorder services are not exported. Compose's preview
+  activity (exported, debug builds only) was removed with its unused dependency.
 - Permissions beyond reading media: foreground service (playback; data sync / media
   processing for exports; microphone for recording; media projection for the screen
   recorder), wake lock, notifications (asked when the first export or screen recording
@@ -429,23 +461,43 @@ conflated, visualizers that analyse only while shown and redraw without recompos
 - The app can see one kind of other app: installed speech engines (`<queries>` for
   `TTS_SERVICE`). Text is given only to an engine voice that works without a network.
 - Every `PendingIntent` Drifter creates is immutable. The picture-in-picture button's
-  broadcast is limited to this package and received by a receiver that is not exported.
-  Widget buttons use Glance's own pending intents, which name this app's components.
+  broadcast is limited to this package and received by a receiver that is not exported;
+  the battery-saver receiver is not exported either. Widget buttons use Glance's own
+  pending intents, which name this app's components. There is no `FileProvider` and no URI
+  permission is granted to other apps; Drifter only takes read permission it was given.
+- **Nothing is logged.** There is no `Log`, `println` or `printStackTrace` in the code, so
+  no file path, lyric, subtitle or text typed for speech reaches the system log.
 - SQL parameters always bound; `LIKE` input escaped.
-- Imported playlist and subtitle files are size-capped (4 MB) and parsed leniently; a file
-  that cannot be read is reported, never guessed at.
-- Release build is minified.
+- Files Drifter parses are size-capped before they are read and parsed leniently: playlists
+  and subtitles 4 MB, lyrics 1 MB, project files 8 MB, JSON nesting 64 levels. A file that
+  cannot be read is reported, never guessed at. Media files themselves are parsed by
+  Android's and Media3's extractors; a failure there is caught and shown.
+- Release build is minified; CI builds it (unsigned) on every push, so a missing keep rule
+  fails the build. That it *runs* is unproven.
 
 ## 21. Accessibility requirements
 
 Spoken descriptions on all controls; state is never shown by colour alone (shuffle and
-repeat announce their state, repeat-one changes glyph, the playing queue row is labelled);
-gestures always have a button or accessibility-action alternative; text contrast of every
-theme is checked by `tools/check-contrast.py` (AA or better), and an accent colour the user
-chooses is passed through `AccentColors.derive` (pure, tested for every hue on every
-theme's surfaces) so it cannot break that; system "remove animations" is honoured, plus
-in-app reduced-motion and animations-off settings, which also switch the visualizers off.
-Visualizers are decoration and are hidden from screen readers.
+repeat announce their state, repeat-one changes glyph, the playing queue row is labelled,
+a chosen swatch carries a tick); gestures always have a button or accessibility-action
+alternative (the waveform and the timeline say so and are operated by labelled sliders and
+buttons); every slider has a spoken name; rows that act as buttons say so (`Role.Button`).
+Text contrast of every theme is checked by `tools/check-contrast.py` (AA or better), and
+an accent colour the user chooses is passed through `AccentColors.derive` (pure, tested for
+every hue on every theme's surfaces) so it cannot break that; system "remove animations"
+is honoured, plus in-app reduced-motion and animations-off settings, which also switch the
+visualizers off. Visualizers are decoration and are hidden from screen readers.
+
+Rules learnt in the phase 13 audit:
+
+- `DrifterIconButton` is always 48 dp. Do not pass it a smaller `Modifier.size`: the outer
+  size wins and the touch target shrinks with the picture.
+- A destructive action is a full-size button followed by a question, never a small cross
+  inside another control (the equalizer's saved presets were the exception; fixed).
+- Not met: widget buttons are 36–44 dp in the smaller layouts (the cells are too small for
+  48); there is no high-contrast mode beyond the themes' own contrast; no keyboard or
+  controller navigation has been designed or tried. **Nothing has been tried with
+  TalkBack, at 200 % font size or with a keyboard**: that needs a device.
 
 ## 22. Testing procedures
 
@@ -453,8 +505,17 @@ Visualizers are decoration and are hidden from screen readers.
 - `tools/verify-pure.sh` — the same tests on a machine with no access to Maven, using the
   Kotlin compiler and JUnit bundled in a Gradle distribution.
 - `tools/static-check.py` — XML well-formedness, version-catalog references, module graph,
-  project imports. Not a compiler.
-- `tools/check-contrast.py` — theme contrast. `tools/render-icons.py` — icon contact sheet.
+  project imports, and the privacy guards (no logging, no network classes, no web view, no
+  `INTERNET` permission). Not a compiler. Runs in CI.
+- `tools/check-manifest.py [debug|release]` — the merged manifest after a build: forbidden
+  and unlisted permissions, unlisted exported components, required intent filters, backup
+  off. Runs in CI for both builds. **A new permission or exported component, also one a
+  new library brings, fails CI until it is listed there with its reason.**
+- `./gradlew :app:lintDebug` — Android Lint over every module; CI fails on errors and
+  prints the report. Checks switched off, each with its reason, are in `app/build.gradle.kts`.
+- `./gradlew :app:assembleRelease` — the minified build, in CI on every push.
+- `tools/check-contrast.py` — theme contrast (in CI). `tools/render-icons.py` — icon
+  contact sheet.
 - New pure logic is written test-first. Android behaviour needs instrumentation tests,
   which do not exist yet.
 
@@ -479,8 +540,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–12 are implemented and build in CI; pure logic is verified
-(212 tests). Nothing has run on a device. Phases 13–15 are pending.
+As of 2026-12-29 (UTC): phases 1–13 are implemented and build in CI, debug and minified
+release; pure logic is verified (221 tests); Android Lint reports no errors. Nothing has
+run on a device, and nothing about performance has been measured. Phases 14–15 are pending.
 
 ## 26. Known limitations
 
@@ -531,6 +593,12 @@ See `documentation/known-limitations.md`.
 | Visualizer frames stamped with the time they are heard | Sound is processed up to a second before it plays; stamping by arrival would show the music early |
 | Visualizers drawn with Compose `Canvas` | Bars, rings and lines at screen rate are well within it; redraw is driven from the draw phase, not recomposition |
 | A chosen accent is adjusted, never refused | Any colour can be picked; contrast is kept by moving it only as far as needed |
+| Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
+| The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
+| WorkManager's two permissions kept | They arrive with Glance; removing them cannot be tested without a device, and a widget that crashes is worse than a permission that grants nothing private |
+| Merged manifest checked against a written list in CI | Libraries add permissions and components silently; the list makes every addition a decision |
+| A finished export is opened before it is saved | "The encoder ended without an error" is not "the file plays" |
+| Lint fails the build on errors; version-reminder checks are off | Errors are real defects; the toolchain is pinned on purpose (§6) |
 
 ## 28. Remaining development tasks
 
@@ -565,6 +633,13 @@ See `documentation/known-limitations.md`.
    (cybernetic, particles, rotating vinyl, light waves); full-screen visualizer; custom
    backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
    visualizer timing.
-12. Next: phase 13, security, accessibility and performance. Then 14–15 as in the spec.
-13. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+12. Phase 13 leftovers: everything that needs a device (TalkBack, 200 % font size,
+   keyboard, every performance, battery, memory and thermal measurement; that the minified
+   build runs); performance modes that reach beyond decoration (preview quality, encoder
+   choices, thread counts); the decision on WorkManager's two permissions (§20); a
+   high-contrast mode; 48 dp buttons in the small widget layouts; picture-in-picture's
+   source rectangle; Android 14's "selected photos" access; voice search (lint's
+   `MissingIntentFilterForMediaSearch` is switched off until it exists).
+13. Next: phase 14, testing (spec §23). Then 15, final delivery.
+14. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.
