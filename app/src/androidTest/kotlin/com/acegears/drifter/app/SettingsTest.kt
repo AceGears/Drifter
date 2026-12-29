@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -36,7 +37,9 @@ class SettingsTest {
         compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
         compose.onAllNodes(isSelectable())[1].performClick()
         compose.waitFor("the Music Editor's home") { says("Settings") }
-        compose.onNode(hasContentDescription("Settings")).performClick()
+        // The pager may have the next tab's screen ready beside this one, with a Settings
+        // button of its own; the first in the tree is the one on screen.
+        compose.onAllNodes(hasContentDescription("Settings")).onFirst().performClick()
         compose.waitFor("the settings screen") { compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty() }
     }
 

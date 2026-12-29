@@ -75,6 +75,10 @@ SYSTEM_ONLY_PERMISSIONS = {
     "android.permission.BIND_JOB_SERVICE",
     "android.permission.BIND_REMOTEVIEWS",
     "android.permission.DUMP",
+    # Media3's BluetoothValidationActivity (since 1.11): Android 16 and 17's Bluetooth
+    # looks for an activity like it before it offers an app's media to a car or headset.
+    # Only apps built into the system hold this permission, and the activity ends at once.
+    "android.permission.BLUETOOTH_PRIVILEGED",
 }
 
 

@@ -35,15 +35,22 @@ echo "::group::Install the emulator and a system image"
 answering_yes "$TOOLS/sdkmanager" --licenses > /dev/null || true
 answering_yes "$TOOLS/sdkmanager" --install emulator platform-tools > /dev/null
 IMAGE=""
-# The test image first (small, made for this), then the plain ones.
-for flavour in aosp_atd default google_apis; do
-    candidate="system-images;android-$API;$flavour;x86_64"
-    if answering_yes "$TOOLS/sdkmanager" --install "$candidate" > /dev/null 2>&1; then
-        IMAGE="$candidate"
-        break
-    fi
+# The test image first (small, made for this), then the plain ones. Newer Android versions
+# are named with a minor number ("android-37.0").
+for platform in "$API" "$API.0"; do
+    for flavour in aosp_atd default google_apis google_atd; do
+        candidate="system-images;android-$platform;$flavour;x86_64"
+        if answering_yes "$TOOLS/sdkmanager" --install "$candidate" > /dev/null 2>&1; then
+            IMAGE="$candidate"
+            break 2
+        fi
+    done
 done
-[ -n "$IMAGE" ] || { echo "no x86_64 system image for API $API could be installed"; exit 2; }
+if [ -z "$IMAGE" ]; then
+    echo "no x86_64 system image for API $API could be installed; the SDK offers:"
+    "$TOOLS/sdkmanager" --list 2> /dev/null | grep "system-images;android-$API" | awk '{print $1}' | sort -u || true
+    exit 2
+fi
 echo "System image: $IMAGE"
 # An ordinary phone's screen. Without a device the emulator is 320 dp wide, narrower than
 # any phone Drifter will meet. EMULATOR_DEVICE=none asks for exactly that, on purpose.
