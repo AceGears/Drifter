@@ -15,7 +15,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
@@ -190,21 +192,24 @@ fun rememberMusicVisualizer(isPlaying: Boolean): MusicVisualizer {
     visualizer.rainbow = settings.rainbow
 
     val current by rememberUpdatedState(settings)
-    LaunchedEffect(style != VisualizerStyle.OFF, isPlaying) {
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(style != VisualizerStyle.OFF, isPlaying, owner) {
         if (style == VisualizerStyle.OFF) return@LaunchedEffect
-        // Only from here on is the sound analysed at all.
-        viewModel.acquire()
-        try {
-            var moving = true
-            while (isPlaying || moving) {
-                withFrameNanos { now ->
-                    val heard = viewModel.read(now - current.delayMs * 1_000_000L, visualizer.frame)
-                    moving = visualizer.advance(now, heard, current)
+        // Only while Drifter is on screen: when it is left, the sound stops being analysed.
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.acquire()
+            try {
+                var moving = true
+                while (isPlaying || moving) {
+                    withFrameNanos { now ->
+                        val heard = viewModel.read(now - current.delayMs * 1_000_000L, visualizer.frame)
+                        moving = visualizer.advance(now, heard, current)
+                    }
                 }
+            } finally {
+                visualizer.rest()
+                viewModel.release()
             }
-        } finally {
-            visualizer.rest()
-            viewModel.release()
         }
     }
     return visualizer

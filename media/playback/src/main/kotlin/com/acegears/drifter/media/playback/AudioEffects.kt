@@ -110,7 +110,7 @@ internal class EffectsAudioProcessor(
         if (!supported) {
             chain = null
             analyzer = null
-            tap.detach()
+            tap.detach(unreadable = true)
             return AudioProcessor.AudioFormat.NOT_SET
         }
         channels = inputAudioFormat.channelCount
@@ -187,7 +187,7 @@ internal class EffectsAudioProcessor(
         chain = null
         applied = null
         analyzer = null
-        tap.detach()
+        tap.detach(unreadable = false)
     }
 }
 
@@ -213,9 +213,13 @@ class VisualizerTap @Inject constructor() {
     @Volatile
     private var analyzer: AudioAnalyzer? = null
 
-    private val _available = MutableStateFlow(false)
+    private val _available = MutableStateFlow(true)
 
-    /** False while the sound being played is in a format that cannot be analysed (more than two channels, or high resolution). */
+    /**
+     * False while the sound being played is in a format that cannot be analysed (more than
+     * two channels, or high resolution). True before anything has played: there is then no
+     * reason to think it cannot be.
+     */
     val available: StateFlow<Boolean> = _available.asStateFlow()
 
     fun acquire() {
@@ -236,8 +240,9 @@ class VisualizerTap @Inject constructor() {
         return created
     }
 
-    internal fun detach() {
+    /** The player let go of its analyser. [unreadable] says it did so because it cannot read the format now playing. */
+    internal fun detach(unreadable: Boolean) {
         analyzer = null
-        _available.value = false
+        if (unreadable) _available.value = false
     }
 }

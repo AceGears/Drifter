@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 11. Phases 1–11 are written, each as a first version with its gaps named; phases 12–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 12. Phases 1–12 are written, each as a first version with its gaps named; phases 13–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -22,11 +22,11 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
 | Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing verified on a device; all device-dependent |
 | Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
-| Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
+| Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork, a chosen accent colour and corner roundness, eight music visualizers; no ambience such as embers or stars, no custom backgrounds, fonts or saved custom themes) | Contrast script; unit tests for colour picking, chosen accents on every theme, the sound analyser and the visualizer smoothing | Palettes and chosen accents verified for contrast; the analyser verified on test tones; nothing seen on a screen |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (185 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (212 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -73,6 +73,10 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Speech voices: only on-phone voices offered, numbering, which voice is used | 3 |
 | Screen recording sums: picture size, sizes and frame rates on offer, bitrate | 4 |
 | Recording clock: time runs only while recording | 2 |
+| Fourier transform: impulse, a tone in its bin | 2 |
+| Sound analyser: tones land in the right band at the right height, silence, bass and treble told apart, stereo, transients, waveform; frames stamped with the time they are heard (bursts, pause, double speed, seek, track change without a gap) | 13 |
+| Visualizer smoothing: quick rise, slow fall, sensitivity, peak marks, settling; grouping bands into bars; saved style names | 8 |
+| Chosen accent colours: readable on every theme's surfaces and able to carry readable text, for every hue; untouched when already readable | 4 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -480,10 +484,50 @@ the phone's hardware, encoders and installed speech engine.
 | Saved to Movies/Drifter; play it or open it in the Video Editor | Implemented, builds | None |
 | Frame rate, bitrate, stabilisation, pinch to zoom, switching camera while recording | Pending | — |
 
-## Phases 12–15
+## Phase 12 — visualizers, theme options, ambience
 
-All pending: theme ambience and customisation, visualizers, performance measurement,
-instrumentation and UI tests, release build verification.
+Everything is **implemented, builds** and has never been seen on a screen. The analysis of
+the sound is unit-tested on test tones; how it looks, how well it keeps time with the sound
+and what it costs in battery are unmeasured.
+
+### Music visualizers (spec §13)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Driven by the sound actually being played | Implemented, builds: Drifter's own audio processor hands the samples (after the equalizer) to an analyser. No microphone, no recording permission, no canned animation | 13 unit tests on tones |
+| Responds to frequency, bass, middle, treble, loudness and transients | Implemented, builds: 48 bands from 40 Hz to 16 kHz on a decibel scale, three band summaries, loudness, a transient figure, the waveform | Unit tests |
+| In time with the sound | Implemented, builds: each moment is stamped with the time it is heard, worked out from the samples, across pauses, seeks, speed changes and gapless track changes; a Timing setting covers what the phone's audio output adds | Clock: unit tests. Never compared with real sound |
+| Frequency spectrum, digital bars, waveform (in a strip under the artwork) | Implemented, builds | None |
+| Circular spectrum, radial waveform, audio pulse, bass-reactive light (round the artwork) | Implemented, builds | None |
+| Pulsating artwork | Implemented, builds | None |
+| Cybernetic, particle-based, rotating vinyl, atmospheric light waves | Pending | — |
+| Settings: style, sensitivity, smoothing, bar count, accent or spectrum colours, timing | Implemented, builds | Smoothing and grouping: 8 unit tests |
+| Frequency range, particle density, rotation speed, glow, background opacity, hiding the artwork, full screen, rendering quality | Pending | — |
+| Fallback when the sound cannot be analysed (surround, high-resolution output) | Implemented, builds: the visualizer is simply absent | None |
+| Rests when it should | Implemented, builds: no analysis unless a visualizer is on screen; off with animations off, reduced motion, battery saver, or Drifter in the background; stops redrawing once the picture has settled after a pause | None |
+
+### Themes and personalisation (spec §11)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Accent colour: the theme's own, ten ready-made, or any hue | Implemented, builds; applies to every screen except under the Adaptive Artwork theme | 4 unit tests: every hue on every theme's three surfaces meets 4.5 : 1, with readable text on it |
+| Corner radius: the theme's own or four fixed levels | Implemented, builds | None |
+| Twelve themes, light/dark follow-the-system, animation on/off, reduced motion, haptics | Earlier phases | Contrast script: 12 themes, 0 failures |
+| Background colours and images, typography, font size, artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed, saved custom themes, restore defaults | Pending | — |
+
+### Motion and ambience (spec §12)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Music-reactive effects | The visualizers above, including the bass-reactive light behind the artwork | See above |
+| Suspend invisible effects; reduced-motion and animations-off respected | Implemented, builds | None |
+| Ambience: embers, stars, floating particles, ambient lighting per theme | Pending. Themes name their ambience but nothing draws it | — |
+| Card tilt, animated playback buttons, icon transformations | Pending | — |
+
+## Phases 13–15
+
+All pending: performance measurement, instrumentation and UI tests, release build
+verification.
 
 ## Device checklist for the owner
 
@@ -575,3 +619,14 @@ Once an APK exists, these are the first things to try, in order:
     project; from text-to-speech press "Edit this sound".
 41. Start a screen recording and force-stop Drifter; reopen: the recorder should say that a
     recording cut short was removed.
+42. Now Playing with music playing: a row of bars under the artwork should move with the
+    music. Watch whether it is in time (clap-like sounds are easiest to judge); if the
+    picture runs ahead or behind, change Settings → Visualizer → Timing and say what value
+    fits, on the speaker and on Bluetooth.
+43. Settings → Visualizer: try each style, the bar counts, sensitivity, smoothing and the
+    spectrum colours. Say which styles look wrong. Pause: the picture should settle and
+    stop. Seek, skip to the next track and change the speed: it should stay in time.
+44. Turn on battery saver, or Reduced motion: the visualizer should disappear.
+45. Settings → Appearance: choose accent colours on a dark theme and on Pure Light; move
+    the colour-wheel slider; change Corners. Check buttons, sliders and switches stay
+    readable in every case.

@@ -46,13 +46,13 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
@@ -63,8 +63,9 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
+| `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style) |
 
-Modules for visualizers are added in the phase that fills them. There are no empty modules.
+There are no empty modules.
 
 ## 5. Technology stack
 
@@ -150,6 +151,10 @@ coroutines 1.10.2 · JUnit 4.13.2.
   It handles 16-bit mono/stereo; anything else passes through unprocessed.
   `AudioEffectsController` holds the settings: the UI writes, the audio thread reads a
   volatile snapshot, and changes are saved 400 ms after the last one.
+- The same processor feeds the visualizers: after the effects, the samples go to an
+  `AudioAnalyzer` (pure, `:media:dsp`) owned through `VisualizerTap`. This is audio-thread
+  code: no allocation, no locks, no waiting. While no visualizer is on screen only the
+  analyser's clock is advanced (`skip`), nothing is analysed. See §15.
 - Lyrics found in a file's tags are stored when the track first plays; imported and typed
   lyrics live in the `lyrics` table. Audio files are never written.
 
@@ -286,7 +291,36 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 15. Rendering architecture
 
-Not started. Compose draws all current UI; no custom GPU rendering yet.
+Compose draws everything; there is no custom GPU rendering. The one frame-by-frame
+renderer is the music visualizer:
+
+- **Analysis** (`AudioAnalyzer`, pure, tested): 1024-sample windows of the played sound →
+  Hann window → FFT → 48 bands, equal steps in pitch from 40 Hz to 16 kHz, on a decibel
+  scale tilted 3 dB per octave; plus loudness, peak, bass/mid/treble, a transient figure
+  and a 128-point waveform. Frames go into a ring of preallocated `AnalysisFrame`s; the
+  writer publishes a volatile sequence number last, the reader copies and checks it, so
+  neither thread waits.
+- **Timing.** Sound reaches the player in bursts, well before it is heard. Each frame is
+  stamped with when it is heard, counted from the samples (and the playback speed) from an
+  anchor: start or seek → heard at once; pause → behind what was queued. ExoPlayer also
+  flushes processors where nothing is discarded (gapless track change, speed change; checked
+  in `DefaultAudioSink` 1.8.0): after a `reset` the analyser waits 200 ms to see whether a
+  refill burst follows (a seek) and otherwise carries the queue length over. The reader asks
+  for the frame at "now minus the Timing setting", which stands for the output latency
+  Drifter cannot know. Both sides use `System.nanoTime` (Compose's frame time is the same
+  clock).
+- **Drawing** (`:feature:visualizer`): `rememberMusicVisualizer` runs one `withFrameNanos`
+  loop while a visualizer is shown, music plays (or the picture is still settling) and the
+  lifecycle is started. It reads the frame, steps `VisualizerSmoother` (pure, tested) and
+  bumps a frame counter. `VisualizerSurface` and the artwork's `graphicsLayer` read that
+  counter in the draw phase, so a frame redraws without recomposition. Styles are plain
+  `DrawScope` functions; adding one is an enum entry and a function.
+- **Resting.** No acquire → no analysis. Style is OFF when animations are off, reduced
+  motion is on, the battery saver is on, or the format cannot be read (not 16-bit mono or
+  stereo).
+- Not built: theme ambience (embers, stars, particles), a full-screen visualizer, the four
+  remaining styles. Particles in quantity would be the first reason to leave Compose
+  `Canvas` for a shader or a `SurfaceView`.
 
 ## 16. Projects and the export pipeline
 
@@ -375,7 +409,7 @@ Not started. Compose draws all current UI; no custom GPU rendering yet.
 Targets are in spec §16. **None has been measured.** Design choices made for them so far:
 incremental scan (only changed rows are written), position updates isolated to the
 components that show them, list keys and content types on every lazy list, queue writes
-conflated.
+conflated, visualizers that analyse only while shown and redraw without recomposing.
 
 ## 20. Security requirements
 
@@ -407,8 +441,11 @@ conflated.
 Spoken descriptions on all controls; state is never shown by colour alone (shuffle and
 repeat announce their state, repeat-one changes glyph, the playing queue row is labelled);
 gestures always have a button or accessibility-action alternative; text contrast of every
-theme is checked by `tools/check-contrast.py` (AA or better); system "remove animations"
-is honoured, plus in-app reduced-motion and animations-off settings.
+theme is checked by `tools/check-contrast.py` (AA or better), and an accent colour the user
+chooses is passed through `AccentColors.derive` (pure, tested for every hue on every
+theme's surfaces) so it cannot break that; system "remove animations" is honoured, plus
+in-app reduced-motion and animations-off settings, which also switch the visualizers off.
+Visualizers are decoration and are hidden from screen readers.
 
 ## 22. Testing procedures
 
@@ -442,8 +479,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–11 are implemented and build in CI; pure logic is verified
-(185 tests). Nothing has run on a device. Phases 12–15 are pending.
+As of 2026-12-29 (UTC): phases 1–12 are implemented and build in CI; pure logic is verified
+(212 tests). Nothing has run on a device. Phases 13–15 are pending.
 
 ## 26. Known limitations
 
@@ -490,6 +527,10 @@ See `documentation/known-limitations.md`.
 | `MediaRecorder` for the screen recorder | The simplest reliable path for picture plus microphone; app sound needs `AudioRecord` capture and own muxing, left for later |
 | Only on-phone voices for text-to-speech | An online voice would send the user's text to the engine maker's servers; local-first is a rule that does not bend |
 | Screen-capture consent kept in memory, not passed in an intent | The token is single-use and sensitive; the service and the recorder share a process |
+| Visualizer fed from Drifter's own audio processor, not `android.media.audiofx.Visualizer` | The platform class needs the microphone permission and gives 8-bit data of the mixed output; the processor gives the real samples with no permission |
+| Visualizer frames stamped with the time they are heard | Sound is processed up to a second before it plays; stamping by arrival would show the music early |
+| Visualizers drawn with Compose `Canvas` | Bars, rings and lines at screen rate are well within it; redraw is driven from the draw phase, not recomposition |
+| A chosen accent is adjusted, never refused | Any colour can be picked; contrast is kept by moving it only as far as needed |
 
 ## 28. Remaining development tasks
 
@@ -520,6 +561,10 @@ See `documentation/known-limitations.md`.
    touch marks, following rotation, save-folder choice; camera frame rate, bitrate,
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
-11. Next: phase 12, themes, visualizers, animation and ambience. Then 13–15 as in the spec.
-12. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+11. Phase 12 leftovers: theme ambience (embers, stars, particles); four visualizer styles
+   (cybernetic, particles, rotating vinyl, light waves); full-screen visualizer; custom
+   backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
+   visualizer timing.
+12. Next: phase 13, security, accessibility and performance. Then 14–15 as in the spec.
+13. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

@@ -110,6 +110,11 @@ class AnalysisFrame {
  * themselves: the first sample after a start or a seek is heard at once, and each later one
  * follows its predecessor by one sample period. After a pause, new sound is heard behind
  * whatever was still queued when the pause began.
+ *
+ * A player also calls [reset] where nothing was thrown away: between two tracks played
+ * without a gap, and when the speed changes. The two cases are told apart by what follows.
+ * After a seek the emptied queue is refilled in a burst; where sound simply keeps arriving at
+ * the pace it is played, the queue was never emptied and its length is carried over.
  */
 class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
     private val fft = Fft(FFT_SIZE)
@@ -143,6 +148,11 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
     private var stepNanos = 1e9 / sampleRate
     private var lastFeedNanos = 0L
     private var leadNanos = 0L
+
+    /** After a reset: the queue length to restore if no refill follows, and until when to wait for one. */
+    private var carryNanos = 0L
+    private var checkUntilNanos = 0L
+    private var checking = false
 
     init {
         val binHz = sampleRate.toFloat() / FFT_SIZE
@@ -189,10 +199,14 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
 
     /** Starts a run of [push] calls for sound that arrived at [wallNanos]. */
     fun beginBlock(wallNanos: Long, speed: Float) {
-        if (!anchored || wallNanos - lastFeedNanos > GAP_NANOS) {
-            // Nothing arrived for a while: playback was paused. What arrives now waits behind what was queued then.
-            playNanos = wallNanos.toDouble() + if (anchored) leadNanos.coerceIn(0, MAX_LEAD_NANOS) else 0
+        if (!anchored) {
+            playNanos = wallNanos.toDouble()
             anchored = true
+            checking = carryNanos > 0
+            checkUntilNanos = wallNanos + CHECK_NANOS
+        } else if (wallNanos - lastFeedNanos > GAP_NANOS) {
+            // Nothing arrived for a while: playback was paused. What arrives now waits behind what was queued then.
+            playNanos = wallNanos.toDouble() + leadNanos.coerceIn(0, MAX_LEAD_NANOS)
         }
         stepNanos = 1e9 / (sampleRate * speed.coerceIn(0.25f, 4f))
     }
@@ -213,6 +227,18 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
         // Held within what a player can really have queued, so an error cannot grow without limit.
         if (lead > MAX_LEAD_NANOS) playNanos = wallNanos.toDouble() + MAX_LEAD_NANOS
         if (lead < 0) playNanos = wallNanos.toDouble()
+        if (checking) {
+            if (playNanos - wallNanos >= BURST_NANOS) {
+                // The queue is being refilled from empty: this was a seek.
+                checking = false
+                carryNanos = 0
+            } else if (wallNanos >= checkUntilNanos) {
+                // Sound kept arriving only as fast as it is played: nothing was thrown away.
+                playNanos = wallNanos + (playNanos - wallNanos + carryNanos).coerceAtMost(MAX_LEAD_NANOS.toDouble())
+                checking = false
+                carryNanos = 0
+            }
+        }
         leadNanos = (playNanos - wallNanos).toLong()
     }
 
@@ -227,12 +253,18 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
         endBlock(wallNanos)
     }
 
-    /** After a seek or a new track: what was queued is gone, and the next sound is heard at once. */
+    /**
+     * The player flushed its processing: after a seek (what was queued is gone and the next
+     * sound is heard at once) or between tracks and on a speed change (nothing is gone). Which
+     * it was shows in the sound that follows; see the class description.
+     */
     fun reset() {
         filled = 0
-        anchored = false
-        leadNanos = 0
         previous.fill(0f)
+        if (anchored) carryNanos = leadNanos.coerceIn(0, MAX_LEAD_NANOS)
+        anchored = false
+        checking = false
+        leadNanos = 0
     }
 
     /** When the newest frame is heard; 0 before there is one. */
@@ -349,6 +381,8 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
         private const val MID_TOP_HZ = 4_000f
         private const val ONSET_GAIN = 6f
         private const val GAP_NANOS = 300_000_000L
+        private const val CHECK_NANOS = 200_000_000L
+        private const val BURST_NANOS = 150_000_000L
         private const val MAX_LEAD_NANOS = 1_000_000_000L
         private const val STALE_NANOS = 500_000_000L
 

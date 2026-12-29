@@ -156,6 +156,41 @@ class AudioAnalyzerTest {
         assertEquals(normal.latestTimeNanos() / 2.0, fast.latestTimeNanos().toDouble(), 1e6)
     }
 
+    /** A burst of [queuedBlocks] at time zero, then [steadyBlocks] arriving one block period apart; returns the last arrival time. */
+    private fun play(analyzer: AudioAnalyzer, queuedBlocks: Int, steadyBlocks: Int, from: Long = 0): Long {
+        val block = sine(440.0, AudioAnalyzer.FFT_SIZE)
+        val period = AudioAnalyzer.FFT_SIZE * SECOND / SAMPLE_RATE
+        var wall = from
+        repeat(queuedBlocks) { analyzer.feed(block, AudioAnalyzer.FFT_SIZE, wall, 1f) }
+        repeat(steadyBlocks) {
+            wall += period
+            analyzer.feed(block, AudioAnalyzer.FFT_SIZE, wall, 1f)
+        }
+        return wall
+    }
+
+    @Test fun aFlushBetweenTracksKeepsTheQueueThatIsStillPlaying() {
+        val analyzer = AudioAnalyzer(SAMPLE_RATE, 1)
+        var wall = play(analyzer, queuedBlocks = 19, steadyBlocks = 20)
+        val before = analyzer.latestTimeNanos() - wall
+        assertTrue("queued $before", before > 350_000_000L)
+        // The next track starts without a gap: processing is flushed but sound keeps arriving at the pace it plays.
+        analyzer.reset()
+        wall = play(analyzer, queuedBlocks = 0, steadyBlocks = 20, from = wall)
+        val after = analyzer.latestTimeNanos() - wall
+        assertEquals(before.toDouble(), after.toDouble(), 60_000_000.0)
+    }
+
+    @Test fun aFlushFollowedByARefillIsASeekAndStartsFromAnEmptyQueue() {
+        val analyzer = AudioAnalyzer(SAMPLE_RATE, 1)
+        var wall = play(analyzer, queuedBlocks = 19, steadyBlocks = 20)
+        analyzer.reset()
+        // Half a second arrives at once, then sound keeps coming at the pace it plays.
+        wall = play(analyzer, queuedBlocks = 24, steadyBlocks = 20, from = wall + SECOND / 100)
+        val after = analyzer.latestTimeNanos() - wall
+        assertTrue("queued $after", after > 450_000_000L && after < 600_000_000L)
+    }
+
     @Test fun afterAResetTheClockStartsAgain() {
         val analyzer = AudioAnalyzer(SAMPLE_RATE, 1)
         analyzer.feed(sine(440.0, SAMPLE_RATE), SAMPLE_RATE, 0, 1f)

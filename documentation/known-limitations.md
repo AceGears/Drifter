@@ -168,6 +168,26 @@ Updated 2026-12-29 (UTC).
 - Recordings are saved to Movies/Drifter or Music/Drifter; on Android 8–9 to Drifter's own
   folder instead. The folder cannot be chosen.
 
+## Visualizers and themes
+
+- Never seen on a screen. Whether the visualizers look right, move smoothly and keep time
+  with the sound is untested; so is their cost in battery.
+- The picture is timed from the sound handed to the phone's audio output. What the output
+  itself adds (more over Bluetooth) is not known to Drifter: the Timing setting is there to
+  correct it by eye, and there is one value for all outputs.
+- Visualizers work for ordinary stereo or mono sound. With more than two channels or
+  high-resolution output they are absent, as the equalizer is.
+- Eight of the twelve styles in the specification exist. There is no full-screen
+  visualizer, and they appear only on Now Playing, not on the home screen, the mini player
+  or the widget.
+- With a visualizer in a strip, the artwork is a little smaller; with one round the
+  artwork, the artwork steps in to make room.
+- No theme ambience: no embers, stars or particles, although the themes are named for them.
+- A chosen accent colour is adjusted where needed to stay readable, so on some themes it is
+  lighter or darker than the swatch suggests. The Adaptive Artwork theme ignores it. The
+  home-screen widget has its own accent setting and does not follow it.
+- No custom background, font, font size or saved custom theme.
+
 ## Exporting and projects
 
 - No export has ever been run: this code was compiled, not tried. Which sizes, codecs and
