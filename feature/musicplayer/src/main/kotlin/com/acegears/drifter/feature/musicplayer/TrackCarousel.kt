@@ -126,7 +126,10 @@ internal fun TrackCarousel(
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val vertical = style == CarouselStyle.VERTICAL
         val showReflection = prefs.reflection && !vertical
-        val available = minOf(maxWidth, maxHeight * if (showReflection) 0.74f else 1f)
+        // Captured here: the constraints are not reachable from inside the nested layout scopes.
+        val boxWidth = maxWidth
+        val boxHeight = maxHeight
+        val available = minOf(boxWidth, boxHeight * if (showReflection) 0.74f else 1f)
         val itemSize = available * prefs.sizeFraction
         val fling = PagerDefaults.flingBehavior(
             state = pagerState,
@@ -159,7 +162,7 @@ internal fun TrackCarousel(
                     state = pagerState,
                     pageSize = PageSize.Fixed(itemSize),
                     pageSpacing = prefs.spacing,
-                    contentPadding = PaddingValues(vertical = ((maxHeight - itemSize) / 2).coerceAtLeast(0.dp)),
+                    contentPadding = PaddingValues(vertical = ((boxHeight - itemSize) / 2).coerceAtLeast(0.dp)),
                     flingBehavior = fling,
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f),
@@ -169,7 +172,7 @@ internal fun TrackCarousel(
                     state = pagerState,
                     pageSize = PageSize.Fixed(itemSize),
                     pageSpacing = prefs.spacing,
-                    contentPadding = PaddingValues(horizontal = ((maxWidth - itemSize) / 2).coerceAtLeast(0.dp)),
+                    contentPadding = PaddingValues(horizontal = ((boxWidth - itemSize) / 2).coerceAtLeast(0.dp)),
                     flingBehavior = fling,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false),
