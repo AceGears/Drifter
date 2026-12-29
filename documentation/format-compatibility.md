@@ -93,6 +93,18 @@ sound is not, the video plays silently and the player says why.
 Sources an export can read are the same as playback: if the player cannot decode a file's
 picture or sound, the exporter cannot either, and says so.
 
+Clips joined in the Video Editor may differ in container, codec, picture size, shape and
+frame rate: each is decoded, fitted into one picture size and encoded again, so the output
+is always one MP4 in one format. What decides whether a mix works is each clip's decoder
+and the one encoder; nothing has been measured. HDR clips are converted to the standard
+range when joined (Android 10 and later).
+
+## Video Editor input
+
+Any video the Video Player can play (the video table above) can be a clip, from the
+library or picked as a file. A file without a picture track is refused. Images are not
+accepted yet.
+
 ## Music Editor input
 
 The editor opens whatever the phone can decode to plain samples: the audio table above

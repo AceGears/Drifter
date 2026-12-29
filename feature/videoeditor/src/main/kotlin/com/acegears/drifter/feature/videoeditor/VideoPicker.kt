@@ -64,13 +64,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
 class VideoPickerViewModel @Inject constructor(private val repository: VideoRepository) : ViewModel() {
-    /** The videos Drifter lists, newest first. */
-    val videos: StateFlow<List<Video>> = repository.videos
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The videos Drifter lists, without those hidden in the Video tab. */
+    val videos: StateFlow<List<Video>> =
+        combine(repository.videos, repository.states) { list, states -> list.filterNot { states[it.id]?.hidden == true } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val permission: String = VideoRepository.REQUIRED_PERMISSION
 

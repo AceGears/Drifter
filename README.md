@@ -3,13 +3,15 @@
 An original, offline, ad-free Android multimedia app: Music Player, Music Editor, Video
 Player and Video Editor on one shared engine.
 
-**Status (2026-12-29): spec phases 1–9 of 15, not a finished app.** The Music Player
+**Status (2026-12-29): spec phases 1–10 of 15, not a finished app.** The Music Player
 (library, playback, equalizer, lyrics, home-screen widget, Android Auto browsing) and the
 Video Player (library, player, gestures, subtitles, picture in picture) are written and the
 project builds in GitHub Actions. A video can be trimmed, converted or have its sound
 extracted. The Music Editor is a first single-track version (waveform editing, undo, export
-to M4A or WAV) with a voice recorder. The Video Editor is not built. The app has not been run on a device yet. Read these before anything
-else:
+to M4A or WAV) with a voice recorder. The Video Editor is a first single-track version
+(join, split, trim, mute and reorder clips, with a preview and undo, exported as one
+video); effects, transitions and text are not built. The app has not been run on a device
+yet. Read these before anything else:
 
 - `documentation/feature-completion.md` — what exists, what was tested, what is verified.
 - `documentation/known-limitations.md`

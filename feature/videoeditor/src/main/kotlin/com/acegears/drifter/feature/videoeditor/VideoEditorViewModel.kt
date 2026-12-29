@@ -219,12 +219,15 @@ class VideoEditorViewModel @Inject constructor(
     }
 
     /**
-     * Takes over the name and export settings from [from], the same project as the export
-     * screen left it. That screen edits the project while it covers the editor; without this
-     * the editor's next save would undo what was chosen there.
+     * Takes over [from], the same project as the export screen left it. That screen edits the
+     * project while it covers the editor; without this the editor's next save would undo
+     * what was chosen there. A clip trimmed there is an edit like any other and can be
+     * undone; the name and the export settings are taken as they are.
      */
-    fun adoptSettings(from: Project) {
-        if (history?.current?.id != from.id) return
+    fun adopt(from: Project) {
+        val current = history?.current ?: return
+        if (current.id != from.id) return
+        if (from.clips != current.clips) edit(positionAfter = { 0 }) { it.copy(clips = from.clips) }
         setting { it.copy(name = from.name, output = from.output, video = from.video, audio = from.audio) }
     }
 

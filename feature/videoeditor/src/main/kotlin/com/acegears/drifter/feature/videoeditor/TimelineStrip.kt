@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,6 +128,8 @@ private fun ClipBlock(
     onTap: (Float) -> Unit,
 ) {
     val density = LocalDensity.current
+    // The tap handler outlives recompositions; it must see the clip's place as it is now.
+    val currentOnTap by rememberUpdatedState(onTap)
     val bitmap by produceState<Bitmap?>(null, clip.sourceUri, clip.startMs) { value = still(clip, stillHeightPx) }
     val outline = when {
         missing -> MaterialTheme.colorScheme.error
@@ -147,7 +150,7 @@ private fun ClipBlock(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(if (selected || missing) 2.dp else 1.dp, outline, MaterialTheme.shapes.small)
             .pointerInput(clip.id, widthPx) {
-                detectTapGestures { offset -> onTap((offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)) }
+                detectTapGestures { offset -> currentOnTap((offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)) }
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = spoken

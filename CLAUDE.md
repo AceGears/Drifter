@@ -46,13 +46,13 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
@@ -60,9 +60,10 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
+| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `TimelineStrip`, `VideoSources` and their view models |
 
-Modules for the video editor, screen and camera recording and visualizers are added in the
-phase that fills them. There are no empty modules.
+Modules for screen and camera recording and visualizers are added in the phase that fills
+them. There are no empty modules.
 
 ## 5. Technology stack
 
@@ -106,12 +107,16 @@ coroutines 1.10.2 · JUnit 4.13.2.
   `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
-- Now Playing, Settings, Equalizer, Lyrics, Exports, export setup, the voice recorder, the
-  sound editor and the video player are overlays above the pager, kept as a stack so one can open over another. They are drawn
-  in the order written in `DrifterRoot`, so an overlay that opens from another must be
-  declared after it. While any is open, swiping between
-  modes is disabled and the system back gesture closes the top one. The video player takes
-  back itself (it has a screen lock and must save and release on leaving).
+- Now Playing, Settings, Equalizer, Lyrics, Exports, the Video Editor, export setup, the
+  voice recorder, the sound editor and the video player are overlays above the pager, kept
+  as a stack so one can open over another. They are drawn in the order written in
+  `DrifterRoot`, so an overlay that opens from another must be declared after it (the
+  Video Editor opens from Exports and opens export setup). While any is open, swiping
+  between modes is disabled and the system back gesture closes the top one. The video
+  player takes back itself (it has a screen lock and must save and release on leaving), and
+  so does the Video Editor (it closes its own panels first).
+- Starting an export from export setup also closes the Video Editor beneath it, because the
+  exports list it leads to is drawn below the editor.
 - Messages (the snackbar) are drawn above the overlays, not inside the scaffold.
 - The activity handles orientation and size changes itself (`configChanges`), so rotating
   or entering picture-in-picture does not rebuild it.
@@ -198,9 +203,40 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 13. Video editing architecture
 
-Not started (phase 10). It builds on §16; `ExportEngine` already turns a multi-clip project
-into a Transformer `Composition`. Still to design: the timeline, preview with
-`CompositionPlayer`, effects and transitions, proxy files for heavy sources.
+- A Video Editor project is a `Project` of kind VIDEO with no `audioEdit`: its `clips` in
+  order are the timeline. There is **one track**; a join is a straight cut. Every change is
+  a `ProjectEditor` or `Timeline` function (pure, tested) that returns a new project;
+  `VideoEditorViewModel.edit` pushes it on `EditHistory`, autosaves and reloads the preview.
+  The name and the export settings (including the picture shape) are changed outside undo.
+- Timeline times are milliseconds from the start of the first clip. `Timeline` converts
+  between them and a place in a clip; `TimelineLayout` converts between them and distance
+  on screen, block by block, because a short clip is drawn wider than its length.
+- Preview: `ProjectPreview` (`@Singleton`, `:media:playback`), a third ExoPlayer, given the
+  clips as a playlist of clipped `MediaItem`s. It is created when a project is shown and
+  released when the editor closes. An edit that changes a source or a cut reloads the
+  playlist paused; muting does not. Media3's `CompositionPlayer` is **not** used: in 1.8.0
+  it is `@RestrictTo(LIBRARY_GROUP)`. Revisit after the toolchain upgrade; it is the way to
+  preview effects and transitions.
+- The preview is not a render of the export, so the screen reproduces what the export adds:
+  the black frame is `ExportPlan.canvas(project)` and the `SurfaceView` is laid out inside
+  it at the current clip's shape, as `Presentation` will fit it.
+- Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
+  shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`, forces a
+  silent sound track where the first clip has none, turns a muted clip in a sound-only
+  export into a gap, and tone-maps HDR to SDR when joining (API 29+). A single clip in its
+  own shape goes the phase 8 way and can still be copied without re-encoding.
+- Export settings are edited in export setup, which opens above the editor on the same
+  project file. `DrifterRoot` hands the project back (`VideoEditorViewModel.adopt`) when
+  export setup is left, so the editor's next save does not undo what was changed there.
+- Source files: `VideoSources` reads name, length and picture size, checks that files can
+  still be read (a missing one is outlined and can be replaced), and makes timeline stills
+  (two at a time, 12 MB cache). Picked files are kept by persistable read permission.
+- The editor's view model keeps the open project's id in `SavedStateHandle`, so the project
+  is reopened after process death.
+- Not built: more tracks, images, text, overlays, effects, transitions, speed, transforms,
+  clip volume, colour, stabilisation, keyframes, proxies. Effects need a real preview
+  (`CompositionPlayer`), and more tracks need the `Project` model extended: `clips` is one
+  sequence.
 
 ## 14. Recording architecture
 
@@ -241,6 +277,10 @@ Not started. Compose draws all current UI; no custom GPU rendering yet.
   `MediaOutput` copies it into a new MediaStore entry (`Movies/Drifter`, `Music/Drifter`,
   pending until complete) or into the document the user created → the row becomes `DONE`,
   `FAILED`, `CANCELLED` or `INTERRUPTED`.
+- A project of several clips, or one with a chosen picture shape, is exported in one
+  picture size, `ExportPlan.canvas` (pure, tested): the first clip's shape or the chosen
+  one, as large as the largest clip or the smaller size chosen, even sides, long side at
+  most 3840.
 - An export never overwrites: MediaStore picks a free name, and a chosen document is one
   the system picker created for this export. Nothing draws on the picture.
 - Cancel cancels the engine's coroutine, which calls `Transformer.cancel()`; the partial
@@ -360,8 +400,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–9 are implemented and build in CI; pure logic is verified
-(149 tests). Nothing has run on a device. Phases 10–15 are pending.
+As of 2026-12-29 (UTC): phases 1–10 are implemented and build in CI; pure logic is verified
+(169 tests). Nothing has run on a device. Phases 11–15 are pending.
 
 ## 26. Known limitations
 
@@ -400,6 +440,10 @@ See `documentation/known-limitations.md`.
 | Decode the whole source to working storage before editing | Random access to any sample for preview, reversal and waveform; costs space, bounded by a 30-minute limit |
 | Record to WAV, convert afterwards | A recording written as plain samples survives a crash and can be repaired from its length |
 | Project file format 2 | Adds `audioEdit` and the audio file type; format 1 files still open |
+| Video preview with an ExoPlayer playlist, not `CompositionPlayer` | `CompositionPlayer` is library-restricted in Media3 1.8.0; a playlist of clipped items is well-trodden and enough while a join is a straight cut |
+| One canvas for joined clips, clips fitted with bars | An encoder has one picture size; fitting whole is the only choice that never loses picture |
+| Picture shape added to the project file without a new format number | A new optional field with a default; no existing field changed meaning |
+| Export settings stay on the export setup screen, also for editor projects | One place for sizes, codecs and names; the editor hands the project over and takes the settings back |
 
 ## 28. Remaining development tasks
 
@@ -422,6 +466,10 @@ See `documentation/known-limitations.md`.
 8. Phase 9 leftovers (most of spec §6.3): multi-track mixing, joining files, crossfades,
    effects, equalizer, speed and pitch, compression, markers, level meters; MP3/FLAC/OGG
    output, tags and artwork; relinking sound projects; M4A bitrate for recordings.
-9. Next: phase 10, the Video Editor. Then 11–15 as in the spec.
-10. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
+   transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
+   background music and voice-over, colour, stabilisation, keyframes, frame stepping, pinch
+   zoom, drag-and-drop arranging, timeline waveforms, proxies, project thumbnails.
+10. Next: phase 11, screen and camera recording and text-to-speech. Then 12–15 as in the spec.
+11. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

@@ -114,12 +114,12 @@ fun DrifterRoot(
         videoEditor.messages.collect { snackbar.showSnackbar(it) }
     }
     // The export setup edits the same project as the Video Editor beneath it. When it is
-    // left, the editor takes over what was chosen there, so its next save keeps it.
+    // left, the editor takes over what was changed there, so its next save keeps it.
     val topBefore = remember { mutableStateOf<Overlay?>(null) }
     LaunchedEffect(overlays) {
         val top = overlays.lastOrNull()
         if (topBefore.value == Overlay.EXPORT_SETUP && top == Overlay.VIDEO_EDITOR) {
-            exportSetup.ui.value.project?.let(videoEditor::adoptSettings)
+            exportSetup.ui.value.project?.let(videoEditor::adopt)
         }
         topBefore.value = top
     }

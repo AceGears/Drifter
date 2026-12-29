@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 9. Phases 1–9 are written; phases 10–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 10. Phases 1–10 are written, each as a first version with its gaps named; phases 11–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -18,15 +18,15 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
 | Music editing | Partial (one sound at a time: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, export to M4A/WAV; no multi-track, effects, speed or pitch) | Unit tests for every edit, the renderer, waveform peaks, WAV files | That logic verified; nothing verified on a device |
 | Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing | That logic verified; nothing verified on a device |
-| Video editing | Pending | — | — |
+| Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; no effects, transitions, text, speed, colour, stabilisation, extra sound tracks, images) | Unit tests for timeline positions, splitting, moving, snapping, the timeline layout and the export picture size | That logic verified; nothing verified on a device |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
 | Recording systems | Partial (voice recorder; no screen or camera recording) | WAV header tests only | Unverified; device-dependent |
-| Export systems | Partial (one video at a time: trim, resize, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC/WAV output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
+| Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (149 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (169 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -66,6 +66,9 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Waveform peaks and their mapping through an edit | 2 |
 | WAV header: write, read, reject others, length cap | 3 |
 | Music Editor projects: file format round trip, format 1 still opens, exact WAV size | 3 |
+| Video timeline: clip start times, place ↔ time, the clip under a time, split at a time, move, insert, snapping to joins | 8 |
+| Timeline drawing: block widths with a minimum, time ↔ distance both ways, empty project | 3 |
+| Export picture: shared size for joined clips, chosen shape, largest-clip size, even sides, long-side cap, unknown sizes, which sizes are offered, bitrate, saved with the project | 9 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -277,7 +280,7 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 
 | Feature | Implementation | Testing |
 |---|---|---|
-| Non-destructive projects: clips point at source files; trim, split, move, duplicate, mute | Implemented, builds. Only single-clip projects can be made from the screens so far | 8 unit tests |
+| Non-destructive projects: clips point at source files; trim, split, move, duplicate, mute | Implemented, builds. Projects of several clips are made in the Video Editor (phase 10) | 8 unit tests |
 | Undo and redo | Implemented, builds (in export setup) | 4 unit tests |
 | Automatic saving | Implemented, builds: saved shortly after each change and when leaving | None |
 | Versioned project files | Implemented, builds | 5 unit tests |
@@ -299,7 +302,8 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction |
 | Audio-file conversion (MP3, FLAC, WAV, OGG out; bit depth; metadata; artwork) | Pending (phase 9) | — |
 | Frame rate, exact bitrate fields, HDR choice, estimated time, batch setup, 8K presets | Pending | — |
-| Joining several clips, transitions, effects, text | Pending (phases 9–10); the model and exporter accept several clips but no screen builds them | — |
+| Joining several clips | Implemented, builds (phase 10, below) | Picture-size sums tested; no export run |
+| Transitions, effects, text | Pending | — |
 
 ## Phase 9 — Music Editor and voice recorder
 
@@ -361,10 +365,72 @@ gaps are named below.
 | Open the recording in the editor | Implemented, builds | None |
 | Bitrate choice for M4A (fixed at 128 kbit/s), choosing the save location | Pending | — |
 
-## Phases 10–15
+## Phase 10 — Video Editor
 
-All pending: the whole
-Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
+The Video Editor tab makes a project from library videos or files and opens it in a
+workspace: a preview, the clips on a timeline, and tools for the selected clip. Everything
+is **implemented, builds** and unverified on a device unless it says otherwise. This is a
+first version on **one track**; most of spec §8 is not built, and the gaps are named.
+
+### Home (spec §8.1)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Create a new project from library videos (ticked in order, with search) | Implemented, builds | None |
+| Create a new project from files (system picker, several at once) | Implemented, builds | None |
+| Recent and saved projects; continue one | Implemented, builds | None |
+| Quick tool: trim or convert one video | Implemented, builds (opens the export setup from phase 8) | None |
+| Export history | Implemented, builds ("Exports and projects") | None |
+| Import images, screen recorder, video recorder, text-to-speech | Pending (phase 11 for the recorders and text-to-speech) | — |
+
+### Workspace (spec §8.2)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Preview of the project as it stands | Implemented, builds: the clips played in order by an ordinary player, each cut to its part, muted clips silent, each fitted in the export's picture shape. It is not a render of the export; joins may hitch for a moment in the preview | None |
+| Timeline with a still per clip, widths by length, playhead | Implemented, builds | Layout sums: 3 unit tests |
+| Timeline scrolling and zoom | Implemented, builds: sideways scroll; seven zoom steps by buttons. No pinch | None |
+| Playhead positioning | Tap a clip, or the position slider. As exact as the player's seek; no frame stepping | Position sums: unit tests |
+| Snapping | The position slider settles on joins between clips | 1 unit test |
+| Undo and redo | Implemented, builds (100 steps; the name and export settings are not steps) | 4 unit tests (phase 8) |
+| Automatic saving | Implemented, builds: saved shortly after each change and on leaving | None |
+| Crash recovery | Implemented, builds: atomic saves with a backup (phase 8); the open project is reopened after Android restarts the app | Format handling tested |
+| Usable on a small phone, upright or on its side | Implemented, builds: on its side the controls sit beside the picture | Never seen on a screen |
+| Several tracks; video, image, text and overlay layers; audio waveforms; drag-and-drop arranging; clip handles on the timeline; keyframes; full-screen preview; before/after; preview resolution; proxy files | Pending | — |
+
+### Tools (spec §8.3)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Trim a clip | Implemented, builds: two-thumb slider plus 0.1 s and 1 s steps; the preview shows the edge that moved | Unit tests |
+| Split at the playhead | Implemented, builds | Unit tests |
+| Merge and join videos | Implemented, builds: clips play and export in timeline order | No export run |
+| Duplicate, rearrange (one place earlier or later), remove a clip | Implemented, builds | Unit tests |
+| Cut a middle part out | Split twice, remove the middle clip | Unit tests for the parts |
+| Mute a clip; drop all sound; sound-only export | Implemented, builds | None |
+| Change aspect ratio: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5, 21:9 or the first clip's | Implemented, builds: clips are fitted whole inside the shape with black bars | 9 unit tests |
+| Add clips to an open project (library or files) | Implemented, builds | Unit test for the insert |
+| Replace the file of a clip whose video has gone missing | Implemented, builds | None |
+| Reverse, freeze frame, loop, images and slideshows, frame extraction | Pending | — |
+| Crop, rotate, flip, reposition, zoom and pan, borders, background colour or blur, custom sizes | Pending | — |
+| Speed, slow motion, ramps, pitch-preserving sound | Pending | — |
+| Clip volume, fades, background music, voice-over, extra sound tracks, noise reduction, ducking, normalize | Pending | — |
+
+### Not started (spec §8.4–§8.9)
+
+Logo and object removal, stabilisation, colour correction and visual effects, transitions,
+text, captions and overlays, text-to-speech: all pending.
+
+### Export (spec §8.12)
+
+Joined projects use the phase 8 export screen and queue. New here: several clips are
+written as one file in one picture size (the largest clip's, or a smaller one chosen), in
+the chosen shape; very bright (HDR) clips are brought to the standard range when joined
+(Android 10 and later). No export has been run.
+
+## Phases 11–15
+
+All pending: screen and camera recorders, text-to-speech, theme ambience and customisation,
 visualizers, performance measurement, instrumentation and UI tests, release build
 verification.
 
@@ -372,7 +438,7 @@ verification.
 
 Once an APK exists, these are the first things to try, in order:
 
-1. Launch. Four tabs in order; swipe between them; the last three say "Not built yet".
+1. Launch. Four tabs in order; swipe between them; each shows its own home screen.
 2. Music tab → Allow access → the library fills. Note how long the first scan takes.
 3. Tap a track: sound, mini player, notification, lock-screen controls.
 4. Lock the phone and switch apps: playback continues.
@@ -427,3 +493,18 @@ Once an APK exists, these are the first things to try, in order:
 31. Android Auto, if available: Drifter in the media apps, the six categories, play an
     album. A sideloaded build appears only after "Unknown sources" is switched on in
     Android Auto's developer settings.
+32. Video Editor tab → "New project from your videos": tick three videos, of different
+    shapes if you have them. The editor opens: play, tap clips, drag the position slider.
+    Say whether the picture, the timeline and the tools fit on the screen, upright and on
+    its side.
+33. Split a clip at the playhead; trim one with the slider and the step buttons; mute one;
+    duplicate, move and remove clips; Undo and Redo through all of it. Watch for the preview
+    showing the wrong moment after an edit, and for sound on a muted clip.
+34. Change Shape to 9:16 and 1:1: the black frame in the preview should change and each
+    clip sit inside it whole.
+35. Export the project (720p). Play the result: clips in order, cuts where you made them,
+    muted parts silent, bars where shapes differ, sound in step with the picture across
+    joins. This is the step most likely to fail; note the message if it does.
+36. Close the editor and reopen the project from Recent projects. With the editor open,
+    switch to another app for a while and return. Move one source video in a file manager,
+    reopen the project: the clip should be outlined in red with "Replace file" on offer.

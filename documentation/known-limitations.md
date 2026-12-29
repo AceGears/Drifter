@@ -8,8 +8,9 @@ Updated 2026-12-29 (UTC).
   Android SDK; GitHub Actions compiled it and produced the debug APK. Nothing has run on a
   device or emulator, so every behaviour that depends on Android is unverified. Expect
   runtime bugs on first use.
-- **One of the four modes is not built.** The Video Editor shows a "Not built yet" screen
-  and contains no controls. The Music Editor is a first, single-track version.
+- **All four modes exist, two of them as first versions.** The Music Editor works on one
+  sound at a time and the Video Editor on one track of clips; most of the editing tools in
+  the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
 
@@ -106,19 +107,48 @@ Updated 2026-12-29 (UTC).
 - A recording that fails part-way (another app takes the microphone, storage fills) stops
   and shows as paused, with what was recorded still there to save.
 
+## Video Editor
+
+- Never run on a device. The preview, the timeline and above all the joined export are
+  compiled code that has not been tried.
+- One track. No second video layer, images, text, overlays, extra sound tracks, background
+  music or voice-over; no effects, transitions, speed changes, colour correction,
+  stabilisation, crop, rotate or flip; no keyframes.
+- A join between clips is a straight cut. There are no transitions or fades.
+- The preview is an ordinary player given the clips as a list, not a render of the export.
+  It may pause for a moment at a join (also between two parts of the same video), and its
+  cuts land on the nearest frame the player can show. The exported file is continuous.
+- After a trim the preview is reloaded and shows the edge that moved; there is no live
+  picture while a trim thumb is being dragged.
+- No frame-by-frame stepping, no pinch zoom on the timeline (zoom is by buttons), no
+  dragging of clips (they move one place at a time) and no handles on the clips themselves.
+- Clips smaller than the exported picture are enlarged to fit it; clips of another shape
+  get black bars. A joined export always re-encodes every clip.
+- Joining clips with different frame rates, sound formats or HDR depends on the phone's
+  decoder and encoder. HDR clips are converted to the standard range when joined (Android
+  10 and later; on Android 8–9 a joined HDR clip may fail to export).
+- A clip whose file has no sound gets silence when other clips have sound.
+- Files chosen with the system picker are kept by reference. Android limits how many such
+  references an app may hold (as few as 128 on older versions); beyond that a project may
+  ask for a file again after a restart.
+- A timeline of several hundred clips has not been tried and may scroll poorly: every clip
+  is drawn, not only those in view.
+- The project name in the editor's top bar is shortened on narrow screens; tap it to rename.
+
 ## Exporting and projects
 
 - No export has ever been run: this code was compiled, not tried. Which sizes, codecs and
   bitrates a phone's encoder accepts is decided by the phone; where it refuses, Drifter
   asks for the nearest it supports, and otherwise reports the failure.
-- Only one video per export from the Video tab, and one sound per export from the Music
-  Editor. There is no way yet to join clips.
+- One video per export from the Video tab, one sound per export from the Music Editor;
+  several clips are joined in the Video Editor.
 - Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV.
   No MP3, FLAC, OGG, MKV or WebM output.
 - Trimming re-encodes the video. A video is copied without re-encoding only when its
   length, size and format are all left as they are.
-- The part to keep is chosen with a slider and one-second buttons, without a preview of the
-  picture. Precise, previewed trimming comes with the Video Editor.
+- In the export setup for one video, the part to keep is chosen with a slider and
+  one-second buttons, without a preview of the picture. The Video Editor trims with a
+  preview and tenth-of-a-second steps.
 - The size estimate is rough. The quality levels are bitrate targets worked out for 30
   frames a second; there are no fields for an exact bitrate or frame rate.
 - HDR videos: what happens when the chosen format cannot carry HDR depends on the phone.
@@ -134,7 +164,7 @@ Updated 2026-12-29 (UTC).
   is not shown.
 - A sound file saved to a place you chose can only be played from the exports list if that
   place is part of the music library.
-- Projects have no thumbnails, and a project is one clip with its export settings.
+- Projects have no thumbnails.
 
 ## Widget and Android Auto
 
