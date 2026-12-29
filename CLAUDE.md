@@ -54,8 +54,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
@@ -63,7 +63,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
-| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `TimelineStrip`, `VideoSources` and their view models |
+| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 | `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style) |
 
@@ -102,7 +102,6 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - The APIs the new libraries deprecated are no longer used (0 Kotlin warnings). Sliders
   go through `Slider` and `RangeSlider` in `:core:designsystem` (same parameters as
   Material's old ones, built on its state overloads): **import those, not Material's**.
-- Owed after the upgrade: `CompositionPlayer` (§13).
 - Before adding a dependency: check it is maintained, check its licence, add it to
   `documentation/third-party-licenses.md`.
 
@@ -256,16 +255,20 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - Timeline times are milliseconds from the start of the first clip. `Timeline` converts
   between them and a place in a clip; `TimelineLayout` converts between them and distance
   on screen, block by block, because a short clip is drawn wider than its length.
-- Preview: `ProjectPreview` (`@Singleton`, `:media:playback`), a third ExoPlayer, given the
-  clips as a playlist of clipped `MediaItem`s. It is created when a project is shown and
-  released when the editor closes. An edit that changes a source or a cut reloads the
-  playlist paused; muting does not. Media3's `CompositionPlayer` is **not** used yet: in
-  1.8.0 it was `@RestrictTo(LIBRARY_GROUP)`; in 1.11.2 it is public behind
-  `@ExperimentalApi` (an opt-in that is an error without `@OptIn`), so it can now be used,
-  and is the way to preview effects and transitions (roadmap stage C1).
-- The preview is not a render of the export, so the screen reproduces what the export adds:
-  the black frame is `ExportPlan.canvas(project)` and the `SurfaceView` is laid out inside
-  it at the current clip's shape, as `Presentation` will fit it.
+- Preview: `ProjectPreview` (`@Singleton`, `:media:export`) plays **the same description
+  of the clips as the export**: `ProjectComposition` builds each clip (cut, speed, gain,
+  crop, flips, turn, fit) for both, and the preview hands the sequence to Media3's
+  `CompositionPlayer` (public behind `@ExperimentalApi` in 1.11.2; lint's opt-in check is
+  off in these modules). What is seen and heard in the editor is therefore what the
+  export will make. Differences, all deliberate: the preview ignores the export's file
+  choices (sound only, no sound, size, codec), and draws into `ExportPlan.previewFrame`
+  (the export's shape, long side at most 1280). The player does not report a picture
+  size, so the screen lays the `SurfaceView` out at `PreviewState.frame`; bars are drawn
+  by the player inside it. Positions are timeline times. Every `EditedMediaItem` for the
+  player needs `setDurationUs` (the source's length). Any change to the clips or the
+  frame reloads the composition, paused, at the same time; `clearVideoSurfaceView` must be
+  given the very view that was set (the player throws otherwise). It is created when a
+  project is shown and released when the editor closes.
 - Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
   shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`. One clip is
   handed to Transformer by itself (`start(EditedMediaItem, path)`): its own tracks decide
@@ -284,26 +287,29 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   (two at a time, 12 MB cache). Picked files are kept by persistable read permission.
 - The editor's view model keeps the open project's id in `SavedStateHandle`, so the project
   is reopened after process death.
-- **Clip tools (stage C1): in the rules and in the export, not yet on screen.** A `Clip`
-  carries volume, sound fades, speed, quarter turns, flips and a crop; `ProjectEditor`
-  sets each within its range (`sanitize` repairs a clip on every edit and on load). The
-  picture's order is fixed in `ClipLook`: crop (of the picture as it is in the file), then
-  flips, then the turn; `flipAsSeen` is what a button calls. `ExportEngine` applies them:
-  `Crop` (`ClipLook.cropEdges`), one `ScaleAndRotateTransformation` (scale −1 for a flip,
-  `ClipLook.counterClockwiseDegrees`), then the fit into `ExportPlan.canvas`, which is
-  the shown size and exists also for a single clip whose look is changed;
-  `setSpeed(ConstantSpeed)` (Transformer re-times picture and sound; pitch follows speed);
-  `ClipGainProcessor` for volume and fades. Transformer gives a clip's audio processors
-  sound that is already cut, 16-bit and at the clip's speed, so samples counted there are
-  timeline time from the clip's start. Media3's own `GainProcessor` is not used: above a
-  gain of one it wraps samples round. Measured by `ClipToolsExportTest`.
-  **The preview does not show any of this and no screen sets it: do not add a control
-  before `ProjectPreview` honours it** (roadmap C1.3). `Clip.durationMs` is the length on
-  the timeline (speed applied); `sourceSpanMs` is how much of the file is used;
-  `ProjectPreview` still treats the two as one.
+- **Clip tools (stage C1).** A `Clip` carries volume, sound fades, speed, quarter turns,
+  flips and a crop; `ProjectEditor` sets each within its range (`sanitize` repairs a clip
+  on every edit and on load). The picture's order is fixed in `ClipLook`: crop (of the
+  picture as it is in the file), then flips, then the turn. The screen speaks of the
+  picture **as seen**: `flipAsSeen`, `setCropAsSeen` / `ClipLook.cropAsSeen` translate.
+  `ProjectComposition` applies them: `Crop` (`ClipLook.cropEdges`), one
+  `ScaleAndRotateTransformation` (scale −1 for a flip, `ClipLook.counterClockwiseDegrees`),
+  then the fit into the canvas (`ExportPlan.canvas` is the shown size and exists also for
+  a single clip whose look is changed); `setSpeed(ConstantSpeed)` (picture and sound are
+  re-timed; pitch follows speed); `ClipGainProcessor` for volume and fades. A clip's audio
+  processors get sound that is already cut, 16-bit and at the clip's speed, so samples
+  counted there are timeline time from the clip's start. Media3's own `GainProcessor` is
+  not used: above a gain of one it wraps samples round. Measured by `ClipToolsExportTest`.
+  `Clip.durationMs` is the length on the timeline (speed applied); `sourceSpanMs` is how
+  much of the file is used.
+- The controls (`ClipToolPanels`): one panel at a time below the timeline (`ClipPanel`:
+  trim, speed, sound, picture), closed by Done or Back. A slider there follows the finger
+  and makes its edit when let go, so one drag is one undo step. The selected clip's line
+  under the panel says in words what has been done to it (`ClipLook.summary`). **A new
+  tool goes into the rules, the composition and a measuring test before it gets a control.**
 - Not built: more tracks, images, text, overlays, effects, transitions, colour,
-  stabilisation, keyframes, proxies. Effects need a real preview
-  (`CompositionPlayer`), and more tracks need the `Project` model extended: `clips` is one
+  stabilisation, keyframes, proxies, keeping the pitch at another speed, crop handles on
+  the picture. More tracks need the `Project` model extended: `clips` is one
   sequence.
 
 ## 14. Recording architecture
@@ -543,7 +549,10 @@ design, and a source audit (phase 13).
   pending intents, which name this app's components. There is no `FileProvider` and no URI
   permission is granted to other apps; Drifter only takes read permission it was given.
 - **Nothing is logged.** There is no `Log`, `println` or `printStackTrace` in the code, so
-  no file path, lyric, subtitle or text typed for speech reaches the system log.
+  no file path, lyric, subtitle or text typed for speech reaches the system log. Media3's
+  own logging (which names a file that will not play, and with `CompositionPlayer` much
+  else) is switched off in `DrifterApplication.onCreate` (`Log.setLogLevel(LOG_LEVEL_OFF)`).
+  Other libraries and Android itself still log what they log.
 - SQL parameters always bound; `LIKE` input escaped.
 - Files Drifter parses are size-capped before they are read and parsed leniently: playlists
   and subtitles 4 MB, lyrics 1 MB, project files 8 MB, JSON nesting 64 levels. A file that
@@ -612,8 +621,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 50 tests; on Android 8.0
-  and 9 seven are skipped (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 52 tests; on Android 8.0
+  and 9 nine are skipped (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -684,9 +693,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (278 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 50
-instrumentation tests pass (43 on Android 8.0 and 9, seven skipped) and the minified build
+is verified (288 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 52
+instrumentation tests pass (43 on Android 8.0 and 9, nine skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -705,6 +714,8 @@ See `documentation/known-limitations.md`.
 | Kotlin one release behind the newest; Room 2, not Room 3; targetSdk 36 | Each newest one is a risk of its own that the upgrade did not need: a month-old compiler under two annotation processors, a database library migration, and platform behaviour changes without an emulator of that version |
 | High contrast as a transformation of whichever theme is chosen, not a thirteenth theme | It keeps the user's theme and accent, and one tested function covers every theme and any accent |
 | Android 14's selected-videos access declared and handled | Without the declaration Android gives a temporary, silent version of the same thing; declared, Drifter knows and can say so and offer the chooser again |
+| The editor's preview plays the export's own description of the clips, through Media3's experimental `CompositionPlayer` | One description, so the preview cannot drift from the export, and effects, transitions and text will preview without a second implementation. The price: an API that may change with a Media3 upgrade, and a player that is younger than ExoPlayer |
+| Media3's logging switched off | Its messages name files; Drifter's rule is that nothing of the user's reaches the system log. The price is a harder diagnosis on a phone: `ExportOutcome.Failed.technical` and the preview's own message are what is left |
 | Own gain processor for clip volume and fades | Media3's wraps a sample round when a gain above one overflows it; Drifter's holds it at the limit and takes its loudness from the same tested rule as everything else |
 | A clip's flips are stored for the picture before its turn | One fixed order (crop, flip, turn) is what the renderer does in one step; the button's meaning "as seen" is one tested function on top |
 | Library tests target the app's Android version, not the newest | They are meant to say what the app will do; with the default they said what an app targeting Android 17 does, which is to fail |
@@ -738,7 +749,7 @@ See `documentation/known-limitations.md`.
 | Decode the whole source to working storage before editing | Random access to any sample for preview, reversal and waveform; costs space, bounded by a 30-minute limit |
 | Record to WAV, convert afterwards | A recording written as plain samples survives a crash and can be repaired from its length |
 | Project file format 2 | Adds `audioEdit` and the audio file type; format 1 files still open |
-| Video preview with an ExoPlayer playlist, not `CompositionPlayer` | `CompositionPlayer` is library-restricted in Media3 1.8.0; a playlist of clipped items is well-trodden and enough while a join is a straight cut |
+| (Superseded, see above) Video preview with an ExoPlayer playlist, not `CompositionPlayer` | `CompositionPlayer` is library-restricted in Media3 1.8.0; a playlist of clipped items is well-trodden and enough while a join is a straight cut |
 | One canvas for joined clips, clips fitted with bars | An encoder has one picture size; fitting whole is the only choice that never loses picture |
 | Picture shape added to the project file without a new format number | A new optional field with a default; no existing field changed meaning |
 | Export settings stay on the export setup screen, also for editor projects | One place for sizes, codecs and names; the editor hands the project over and takes the settings back |

@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (278 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (288 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -890,4 +890,6 @@ is skipped.
 | Feature | Implementation | Testing | Verification |
 |---|---|---|---|
 | Clip volume, sound fades, speed, turn, flip, crop: the rules | `Clip`, `ProjectEditor`, `ClipSound`, `ClipLook`, `Timeline`, `ProjectCodec`, `ExportPlan` (all pure) | 25 unit tests: ranges, fades that never overlap and are refitted when a clip shortens, no fade left at a split, timeline times under speed, shown size after crop and turn, a flip as seen on a turned picture, the export canvas, saving and loading, old files, repair of bad values | **Verified** as rules |
-| The same in an export | `ExportEngine` (Media3 `Crop`, `ScaleAndRotateTransformation`, `setSpeed`), `ClipGainProcessor` (own: volume and fades by `ClipSound.gainAtUs`, held at the limit instead of wrapped) | `ClipToolsExportTest`, 8 tests on every emulator: picture size and which way round after crop, turn, flip; length after speed; loudness after volume and in a fade | **Verified on emulators** (Android 8.0 to 17). **Partial** as a feature: nothing on screen sets them, and the preview does not show them yet. Sound follows speed in pitch too |
+| The same in an export | `ExportEngine` (Media3 `Crop`, `ScaleAndRotateTransformation`, `setSpeed`), `ClipGainProcessor` (own: volume and fades by `ClipSound.gainAtUs`, held at the limit instead of wrapped) | `ClipToolsExportTest`, 8 tests on every emulator: picture size and which way round after crop, turn, flip; length after speed; loudness after volume and in a fade | **Verified on emulators** (Android 8.0 to 17). Sound follows speed in pitch too |
+| The same in the preview | `ProjectPreview` on Media3's `CompositionPlayer`, given the composition `ProjectComposition` builds for the export; `ExportPlan.previewFrame` (3 unit tests) | `MoreScreensTest`: the preview plays a project, and plays it again after speed and volume are changed | **Verified on emulators** (Android 10 to 17) that it plays and keeps time. That the picture and sound in the preview match the export rests on both being built by the same code; the preview's picture itself is not looked at by a test. Not run on Android 8.0 and 9 |
+| Controls for them | `ClipToolPanels`: speed (nine steps), sound (volume, fade in, fade out), picture (turn left and right, mirror, flip upside down, crop by four sliders, reset); crop and flips are given as seen (`ClipLook.cropAsSeen`, 5 unit tests; `flipAsSeen`); the clip's line says what was done (`ClipLook.summary`, 2 unit tests) | `MoreScreensTest.theClipToolsChangeTheClipAndWhatIsExported`: through the screen, then exported; the file is three seconds for a six-second clip at double speed | **Verified on emulators** (Android 10 to 17) for speed end to end and for the other controls changing the project; fades have a control but no test through the screen. Looks unseen |
