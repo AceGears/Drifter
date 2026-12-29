@@ -17,12 +17,15 @@ TOOLS="$SDK/cmdline-tools/latest/bin"
 [ -x "$TOOLS/sdkmanager" ] || TOOLS="$(dirname "$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)")"
 ADB="$SDK/platform-tools/adb"
 AVD="drifter-test"
+# avdmanager and the emulator do not agree on where virtual devices live unless told.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 
 # sdkmanager asks to accept licences; `yes` answers. `yes` ends with a broken pipe, which
 # is not a failure, so only the tool's own result is passed on.
 answering_yes() {
     set +o pipefail
-    yes | "$@"
+    yes 2> /dev/null | "$@"
     local status=${PIPESTATUS[1]}
     set -o pipefail
     return "$status"
@@ -42,7 +45,8 @@ for flavour in aosp_atd default google_apis; do
 done
 [ -n "$IMAGE" ] || { echo "no x86_64 system image for API $API could be installed"; exit 2; }
 echo "System image: $IMAGE"
-echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE" > /dev/null
+echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE"
+"$SDK/emulator/emulator" -list-avds
 echo "::endgroup::"
 
 echo "::group::Start the emulator"
