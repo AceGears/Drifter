@@ -249,11 +249,12 @@ internal fun ThemeSwatch(spec: ThemeSpec, selected: Boolean, onSelect: () -> Uni
                 Box(Modifier.width(60.dp).height(4.dp).clip(CircleShape).background(spec.textSecondary))
             }
         }
+        // A theme's name is Drifter's own text: it wraps at large font sizes instead of
+        // being cut (found by LargeTextTest: three names lost their ends at 200 %).
         Text(
             text = spec.id.displayName,
             style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = 3,
         )
     }
 }
