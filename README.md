@@ -7,8 +7,8 @@ Player and Video Editor on one shared engine.
 (library, playback, equalizer, lyrics, home-screen widget, Android Auto browsing) and the
 Video Player (library, player, gestures, subtitles, picture in picture) are written and the
 project builds in GitHub Actions. A video can be trimmed, converted or have its sound
-extracted. The Music Editor is a first single-track version (waveform editing, tempo and pitch, undo, export
-to M4A, FLAC or WAV) with a voice recorder. The Video Editor is a first single-track version
+extracted. The Music Editor is a first single-track version (waveform editing, tempo, pitch and an equalizer, smoothed cuts, undo,
+export to M4A, FLAC or WAV) with a voice recorder. The Video Editor is a first single-track version
 (join, split, trim, mute and reorder clips; per clip volume, fades, speed, turn, flip and
 crop; fades through black or white between clips; text on the picture; a preview and
 undo; exported as one video); more tracks, picture effects and transitions that overlap
@@ -18,7 +18,7 @@ visualizers worked out from the sound being played. Phase 13 was an audit of sec
 accessibility and performance by reading the code, with fixes: every build now also
 compiles the minified release, runs Android Lint and checks the app's final permissions
 and exposed components against a written list. Every build is also started on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where 65 tests use it
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where 68 tests use it
 as a person would: it launches, finds,
 plays and pauses a sound, plays a video, edits and exports a sound and a video, and draws
 its home-screen widget. It has not been run on a phone yet, and nothing about its speed,

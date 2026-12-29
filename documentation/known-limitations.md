@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 65 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 68 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 65 tests are skipped (those that play, edit or export a file from the media library),
+  of the 68 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 65 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 68 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -132,8 +132,13 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Never run on a phone. On the emulator a sound was decoded, edited and exported exactly
   as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
   own encoder and the recorder are all untried.
-- One sound at a time. No multi-track mixing, no joining of several files, no effects,
-  no markers. These are most of the specification's list.
+- One sound at a time. No multi-track mixing, no joining of several files, no effects
+  but the equalizer, no markers. These are still much of the specification's list.
+- The equalizer is for the whole sound, not for a part of it, and is the player's: ten
+  bands, bass, treble and a level. Its effect on loudness is measured on the emulator;
+  **nobody has listened to it**. It is not drawn: the waveform shows the sound before
+  the equalizer, tempo and pitch. A band raised past full loudness is bent (soft
+  limiting), which can be heard as roughness on loud material; Level makes room.
 - Tempo and pitch are set for the whole sound, not for a part of it. The result's length
   and pitch are measured on the emulator; **how it sounds has not been heard by anyone**:
   the method (overlapping short pieces) can leave a slight flutter on held notes and
@@ -141,14 +146,17 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   phone keeps up while previewing is not known; the export does not depend on it.
 - The waveform, the times beside it and the selection stay in the sound's own time when
   a tempo is set; the line under the tools says how long the result is.
-- Normalize measures the sound before tempo and pitch; after a pitch change the loudest
-  moment can be slightly higher and is then held at the limit.
+- Normalize measures the sound before tempo, pitch and the equalizer; after those the
+  loudest moment can be higher and is then held at the limit.
 - Opening a sound decodes it to working storage first: about 10 MB per minute of stereo.
   Sounds longer than 30 minutes are refused for now. Surround sound is opened as its front
   left and right channels only.
 - The sample rate and channel count of the source are kept; they cannot be converted.
-- Edits are exact to the sample, but there is no smoothing at cut points, so a cut in the
-  middle of a loud passage can click. A short fade either side hides it.
+- Cuts are smoothed in a new project (the switch is beside the cutting tools): the last
+  5 ms before a join are crossed over into what the source holds before the next piece,
+  so up to 5 ms of what was cut away is heard, faded. Measured on the emulator as "no
+  step"; not heard by anyone. With the switch off, edits are exact to the sample and a
+  cut in a loud passage can click. Projects made before the switch existed have it off.
 - A fade applied over an earlier fade is drawn as a straight line between its end values,
   which is close to, but not exactly, the two fades multiplied.
 - The playhead shown during preview is corrected for the sound still in the output buffer,

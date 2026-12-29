@@ -4,8 +4,8 @@ Updated 2026-12-29 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 348 unit tests of its
-pure logic; 65 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 371 unit tests of its
+pure logic; 68 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 348, all passing
+## 1. Unit tests: 371, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -34,11 +34,11 @@ tests". In short:
 | Sound analysis and visualizer smoothing | 27 |
 | Performance policy; small rules; fitting a label; media access; high-contrast colours | 28 |
 | Video Editor tools: clip volume, fades, speed, turn, flip, crop; transitions; text | 64 |
-| Music Editor tools: the FLAC opening, length and a block written plainly; tempo and pitch (stretcher, resampler, the edit's length, the file format) | 31 |
+| Music Editor tools: the FLAC opening, length and a block written plainly; tempo and pitch (stretcher, resampler, the edit's length, the file format); smoothing at cuts; the equalizer on an edit and its words | 54 |
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 65, all passing
+## 2. Instrumentation tests on emulators: 68, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -46,16 +46,16 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 52 | 13 | yes |
-| Android 9 (API 28) | default | 53 | 12 | yes |
-| Android 10 (API 29) | default | 65 | 0 | yes |
-| Android 12 (API 31) | ATD | 65 | 0 | yes |
-| Android 13 (API 33) | ATD | 65 | 0 | yes |
-| Android 14 (API 34) | ATD | 65 | 0 | yes |
-| Android 15 (API 35) | ATD | 65 | 0 | yes |
-| Android 16 (API 36) | ATD | 65 | 0 | yes |
-| Android 17 (API 37) | ATD | 65 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 65 | 0 | yes |
+| Android 8.0 (API 26) | default | 54 | 14 | yes |
+| Android 9 (API 28) | default | 55 | 13 | yes |
+| Android 10 (API 29) | default | 68 | 0 | yes |
+| Android 12 (API 31) | ATD | 68 | 0 | yes |
+| Android 13 (API 33) | ATD | 68 | 0 | yes |
+| Android 14 (API 34) | ATD | 68 | 0 | yes |
+| Android 15 (API 35) | ATD | 68 | 0 | yes |
+| Android 16 (API 36) | ATD | 68 | 0 | yes |
+| Android 17 (API 37) | ATD | 68 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 68 | 0 | yes |
 
 No test failed on any of them. The eleven skipped on Android 8.0 and 9 (on 8.0 an eleventh: the fade at a project's end, where that Android gives the test no frame to measure) are the ones that put
 a file into the phone's media library and play, edit or export it: the tests add files the
@@ -74,13 +74,13 @@ encoded with the emulator's H.264 encoder.
 | `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
 | `MusicEndToEndTest` | 1 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback |
 | `VideoEndToEndTest` | 1 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library |
-| `EditAndExportEndToEndTest` | 4 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
+| `EditAndExportEndToEndTest` | 5 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `SettingsTest` | 3 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextTest` | 2 | At 200 % font size none of Drifter's own text is cut off: on the four first screens; and, scrolled through from top to bottom, on Settings and on the exports list |
 | `MoreScreensTest` | 6 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away; and words are typed onto a clip, placed at the top, coloured, changed to other words, played in the preview and removed |
 | `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
-| `SoundExportTest` | 10 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; FLAC export smaller than WAV, saying its own length, and decoded by Android back to exactly the samples; at twice the tempo half the frames, still 440 Hz and as loud; an octave up the same frames at 880 Hz; M4A export reopened as AAC with the right rate, channels and length; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
+| `SoundExportTest` | 12 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; FLAC export smaller than WAV, saying its own length, and decoded by Android back to exactly the samples; at twice the tempo half the frames, still 440 Hz and as loud; an octave up the same frames at 880 Hz; with the 1 kHz band at -12 dB a 1 kHz tone comes out a quarter as loud and still 1 kHz; a cut from a crest to a trough is a step of nearly the whole height without smoothing and no steeper than the tone with it, and nothing but the 5 ms before the cut differs; M4A export reopened as AAC with the right rate, channels and length; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
 | `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |
 | `ClipToolsExportTest` | 8 | The Video Editor's clip tools, measured on the exported file. A picture with four quarters of four brightnesses is exported and a frame read back: as drawn; with the left half cropped (half as wide, only the left quarters left); turned a quarter (upright, the quarters moved clockwise); mirrored; turned and mirrored as seen. Double and half speed give half and double the length, for picture and for sound. Half and double volume give half and double the measured loudness; a fade is quiet at the clip's ends and full in the middle |
 | `TransitionExportTest` | 4 | Frames of an export read back at chosen moments. With a fade through black between two clips the bright quarter is dimmer half way into the fade, nearly black on both sides of the join, and bright again after; with a fade through white the dark quarter is nearly white at the join; a transition after the last clip darkens the project's end; without a transition the join is a straight cut. The second clip starts part way into its file, which is what shows that the fade follows the project's clock |
