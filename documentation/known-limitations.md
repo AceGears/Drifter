@@ -4,17 +4,24 @@ Updated 2026-12-29 (UTC).
 
 ## About this build
 
-- **The app builds but has never been run.** It was written in a workspace with no
-  Android SDK; GitHub Actions compiled it and produced the debug APK. Nothing has run on a
-  device or emulator, so every behaviour that depends on Android is unverified. Expect
-  runtime bugs on first use.
+- **The app has run on an emulator, never on a phone.** It was written in a workspace with
+  no Android SDK; GitHub Actions compiles it and, since phase 14, starts it on an Android 14
+  emulator and runs 37 tests against it: it launches, plays a sound and a video, edits and
+  exports both, draws its widget. What an emulator cannot show is everything about real
+  hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
+  everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
+  a phone, of those kinds.
 - **All four modes exist, two of them as first versions.** The Music Editor works on one
   sound at a time and the Video Editor on one track of clips; most of the editing tools in
   the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
-- The minified release build compiles in CI but has never been run; only debug builds are
-  published.
+- The minified release build compiles in CI but has never been run, not even on the
+  emulator; only debug builds are published and tested.
+- The automatic tests cover Android 14 only, on one screen size, with the emulator's
+  software codecs. Android 8–13, 15 and 16 are untested.
+- No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options
+  or picture in picture, and none can use the recorders or text-to-speech.
 
 ## Music Player
 
@@ -204,8 +211,12 @@ Updated 2026-12-29 (UTC).
 - Heat is only known from Android 10 on; on Android 8 and 9 the modes cannot react to it.
 - A finished export is checked by opening it and looking for its picture or sound. That
   catches empty and broken files, not a picture that is wrong.
-- Accessibility has been checked by reading the code only. Nothing has been tried with
-  TalkBack, at the largest font size, with a keyboard or a game controller.
+- Accessibility has been checked by reading the code, and at the largest font size by a
+  test on the four first screens only. Nothing has been tried with TalkBack, a keyboard or
+  a game controller, and no other screen has been checked at large font sizes.
+- **Tab labels grow with the phone's font size only up to 130 %.** Four tabs share the
+  screen's width; beyond that the labels lost their second word. Everything else scales
+  fully.
 - There is no separate high-contrast mode; the twelve themes meet the AA contrast level.
 - Widget buttons are smaller than the recommended 48 dp in the 2 × 1, 4 × 1, 2 × 2 and
   4 × 2 layouts (36–38 dp) and in the 4 × 4 layout (44 dp).

@@ -30,6 +30,17 @@ the run, and nothing is published:
 A new library that brings a permission or an exported component will fail step 6. That is
 intended: read what it adds, then list it with its reason or remove it.
 
+A second job, **emulator**, runs beside the first: it starts an Android 14 emulator with a
+phone-sized screen (`tools/run-emulator-tests.sh`: the Android SDK's own `sdkmanager`,
+`avdmanager`, `emulator` and `adb`, nothing else) and runs the instrumentation tests of
+`:app` and `:media:export` on it. Its log lists every test under
+`===== INSTRUMENTATION TEST RESULTS =====`, then anything the tests wrote down under
+`===== TEST REPORTS =====`, then, if a test failed, crashes from the emulator's log.
+**This job is allowed to fail without failing the run or holding back the APK**, because an
+emulator that will not start is not a fault in the app. So a green run does not by itself
+mean the tests passed: look at the emulator job. The first job does make sure the tests
+compile.
+
 To get the APK on a phone, open this link and then open the downloaded file:
 `https://github.com/AceGears/Drifter/releases/download/latest-debug/drifter-debug.apk`
 Android asks once for permission to install from that source.
@@ -66,6 +77,23 @@ python3 tools/render-icons.py   # writes tools/out/icons.svg
 
 After a build, `python3 tools/check-manifest.py` (or `… release`) prints every permission
 and component of the merged manifest and fails on anything unlisted.
+
+## Instrumentation tests
+
+On a Linux machine with the Android SDK and KVM, and no emulator already running:
+
+```
+tools/run-emulator-tests.sh                 # Android 14, a Pixel 6's screen
+EMULATOR_API=33 tools/run-emulator-tests.sh
+EMULATOR_DEVICE=none tools/run-emulator-tests.sh   # the emulator's own 320 dp wide screen
+```
+
+With a phone or emulator already connected: `./gradlew :app:connectedDebugAndroidTest
+:media:export:connectedDebugAndroidTest`. The tests make their own media, put a few files
+named "Drifter test …" into Music/DrifterTest, Movies/DrifterTest, Music/Drifter and
+Movies/Drifter, and remove them again by that name; they also allow the app to read media
+and to post notifications, and change the font size for one test and set it back to 100 %.
+On a phone you use, expect those side effects.
 
 `verify-pure.sh` expects a Gradle distribution at `/opt/gradle`; set `GRADLE_LIB` to the
 `lib` folder of any Gradle 8.x install otherwise.

@@ -51,6 +51,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
+| `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
@@ -73,7 +74,8 @@ There are no empty modules.
 Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
 Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session, transformer, effect) ·
 Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · CameraX 1.4.2 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
-coroutines 1.10.2 · JUnit 4.13.2.
+coroutines 1.10.2 · JUnit 4.13.2. Tests only: AndroidX Test (ext-junit 1.2.1, runner 1.6.2,
+core 1.6.1), Espresso 3.6.1, Compose UI test.
 
 ## 6. Dependency management
 
@@ -411,8 +413,9 @@ renderer is the music visualizer:
 
 ## 19. Performance requirements
 
-Targets are in spec §16. **None has been measured**: there has been no device, emulator,
-profiler or benchmark. What exists is design, and a source audit (phase 13).
+Targets are in spec §16. **None has been measured**: there has been no phone, profiler or
+benchmark, and the emulator the tests run on says nothing about speed. What exists is
+design, and a source audit (phase 13).
 
 - **Performance modes** (Settings → Performance): Automatic, Battery saver, Balanced, High
   performance. `PerformancePolicy.plan(mode, DeviceLoad)` (pure, tested) turns the mode,
@@ -494,10 +497,16 @@ Rules learnt in the phase 13 audit:
   size wins and the touch target shrinks with the picture.
 - A destructive action is a full-size button followed by a question, never a small cross
   inside another control (the equalizer's saved presets were the exception; fixed).
+- At the phone's largest font size (200 %) a one-line label loses its end. Found by
+  `LargeTextTest` on the four first screens: fixed labels there now wrap (up to three
+  lines), and tab labels stop growing at 130 % (`TabLabel`), because four tabs share the
+  width. **Do not give Drifter's own words `maxLines = 1`** unless the test still passes;
+  names the user supplied (titles, file names) may be shortened. Other screens have not
+  been checked at large sizes.
 - Not met: widget buttons are 36–44 dp in the smaller layouts (the cells are too small for
   48); there is no high-contrast mode beyond the themes' own contrast; no keyboard or
   controller navigation has been designed or tried. **Nothing has been tried with
-  TalkBack, at 200 % font size or with a keyboard**: that needs a device.
+  TalkBack or with a keyboard**: that needs a device and a person.
 
 ## 22. Testing procedures
 
@@ -516,8 +525,28 @@ Rules learnt in the phase 13 audit:
 - `./gradlew :app:assembleRelease` — the minified build, in CI on every push.
 - `tools/check-contrast.py` — theme contrast (in CI). `tools/render-icons.py` — icon
   contact sheet.
-- New pure logic is written test-first. Android behaviour needs instrumentation tests,
-  which do not exist yet.
+- **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
+  `tools/run-emulator-tests.sh` on an Android 14 emulator in CI's `emulator` job, which is
+  allowed to fail without failing the run: **read its log** ("INSTRUMENTATION TEST
+  RESULTS"), do not trust the run's tick. 37 tests as of phase 14; the table of what each
+  asserts is in `documentation/feature-completion.md`. How they are written:
+  - They start the **real** application (no Hilt test application), so what is tested is
+    what is installed. Objects are built directly (`PcmStore(context)`) or reached through
+    the screen; there is no test-only entry point in the app.
+  - Media is made by `TestMedia` (`:core:testing`), never shipped or downloaded. Files put
+    into the phone's library are named "Drifter test …" and removed by that name only.
+  - End-to-end tests go through the screen with Compose's test rule and check the result
+    where it lands: the player through a `MediaController`, an export as a file in
+    MediaStore. Use `waitFor(what) { … }` (`Ui.kt`): when it times out it says what was on
+    screen, which is the only view of the emulator there is.
+  - The emulator's animations are off, which makes Drifter rest its visualizers: they are
+    not exercised. A test that needs them on must not wait for the screen to be idle.
+  - Traps met: the exports list keeps earlier exports (wait for the file, not for "Saved");
+    a hosted widget draws its smallest layout until its view is laid out at a size
+    (`HostedWidget`); `performClick` presses a node's middle, which on a narrow screen is
+    the mini player's Previous button.
+- New pure logic is written test-first. A change to a screen's fixed text or to the first
+  screens' layout should be followed by reading the emulator job.
 
 ## 23. Build instructions
 
@@ -534,15 +563,20 @@ See `documentation/build-and-release.md`. No signing configuration is committed.
 
 The full table is `documentation/feature-completion.md`. Vocabulary:
 
-- **verified** — exercised by a test whose result is recorded.
-- **implemented, builds** — compiles in CI; never run on a device or emulator.
+- **verified** — exercised by a test whose result is recorded. Where the test ran on the
+  emulator the words are **verified on an emulator**: true of Android 14 with software
+  codecs on a generic device, not yet of any phone.
+- **implemented, builds** — compiles in CI; no test has run it.
 - **partial** — some of the feature exists; the missing part is named.
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–13 are implemented and build in CI, debug and minified
-release; pure logic is verified (221 tests); Android Lint reports no errors. Nothing has
-run on a device, and nothing about performance has been measured. Phases 14–15 are pending.
+As of 2026-12-29 (UTC): phases 1–14 are implemented and build in CI, debug and minified
+release; pure logic is verified (231 tests); Android Lint reports no errors; **the app
+runs on an Android 14 emulator in CI, where 37 instrumentation tests pass** (launch, the
+four modes, playing a sound and a video, editing and exporting both, the widget, settings,
+the database, the absence of network access). Nothing has run on a phone, and nothing
+about performance has been measured. Phase 15 is pending.
 
 ## 26. Known limitations
 
@@ -599,12 +633,18 @@ See `documentation/known-limitations.md`.
 | Merged manifest checked against a written list in CI | Libraries add permissions and components silently; the list makes every addition a decision |
 | A finished export is opened before it is saved | "The encoder ended without an error" is not "the file plays" |
 | Lint fails the build on errors; version-reminder checks are off | Errors are real defects; the toolchain is pinned on purpose (§6) |
+| Emulator started by a script of the SDK's own tools, not a third-party action | Nothing new to trust in CI; the same script runs on any Linux machine |
+| The emulator job may fail without failing the run | An emulator that will not boot is not a fault in the app and must not hold back the APK; the price is that its log has to be read |
+| Instrumentation tests start the real application | A Hilt test application would skip `DrifterApplication.onCreate`, which is part of what has never run |
+| Test media generated in the test | No binary files in the repository, no downloads, and the expected length and samples are known exactly |
+| Tab labels stop growing at 130 % font size | Four tabs share the width; larger, two of them showed the same first word. Everything else scales fully |
 
 ## 28. Remaining development tasks
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
-   Expect runtime bugs: this is the first time any of it runs.
+   Expect runtime bugs of the kinds an emulator cannot show (real codecs, Bluetooth,
+   microphone, camera, launchers, and everything judged by eye and ear).
 3. Upgrade the toolchain to current stable (deferred by the owner in favour of features).
 4. Phase 5 leftovers: crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
@@ -640,6 +680,13 @@ See `documentation/known-limitations.md`.
    high-contrast mode; 48 dp buttons in the small widget layouts; picture-in-picture's
    source rectangle; Android 14's "selected photos" access; voice search (lint's
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
-13. Next: phase 14, testing (spec §23). Then 15, final delivery.
-14. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+13. Phase 14 leftovers: tests for the screens no test opens (Video Editor, equalizer,
+   lyrics, subtitles, picture in picture); the largest-font-size check on every screen, not
+   four; the other Android versions (8–13, 15, 16) and a small screen as regular emulator
+   runs; running the minified release build on the emulator; making the emulator job
+   blocking once it has shown itself steady; everything in spec §21 that needs hardware or
+   a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
+   Auto, TalkBack, and every measurement).
+14. Next: phase 15, final builds, documentation and delivery (spec §22–§24).
+15. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

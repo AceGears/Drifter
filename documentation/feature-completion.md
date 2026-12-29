@@ -1,33 +1,35 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 13. Phases 1–13 are written, each as a first version with its gaps named; phases 14–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 14. Phases 1–14 are written, each as a first version with its gaps named; phase 15 is not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
-**Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
-"builds" means the code compiles, not that it works. The words used are defined in
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908; phase 14: 52477675695). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
+**Since phase 14 the app runs on an Android 14 emulator in CI**, where 37 instrumentation
+tests start it and use it (see "Phase 14"). **Nothing has been run on a phone.** "Builds"
+means the code compiles, not that it works; "verified on an emulator" means a test that ran
+there asserts it, on Android's own software codecs and a generic device, not on a phone's. The words used are defined in
 `CLAUDE.md` §25.
 
 ## Summary
 
 | Area | Implementation | Testing | Verification |
 |---|---|---|---|
-| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
-| Music editing | Partial (one sound at a time: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, export to M4A/WAV; no multi-track, effects, speed or pitch) | Unit tests for every edit, the renderer, waveform peaks, WAV files | That logic verified; nothing verified on a device |
-| Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing | That logic verified; nothing verified on a device |
-| Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; no effects, transitions, text, speed, colour, stabilisation, extra sound tracks, images) | Unit tests for timeline positions, splitting, moving, snapping, the timeline layout and the export picture size | That logic verified; nothing verified on a device |
-| Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
-| Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing verified on a device; all device-dependent |
-| Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
-| Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork, a chosen accent colour and corner roundness, eight music visualizers; no ambience such as embers or stars, no custom backgrounds, fonts or saved custom themes) | Contrast script; unit tests for colour picking, chosen accents on every theme, the sound analyser and the visualizer smoothing | Palettes and chosen accents verified for contrast; the analyser verified on test tones; nothing seen on a screen |
-| Privacy, accessibility, performance | Audited by reading the code, with fixes (phase 13); performance modes that govern decoration only; finished exports are opened before they are saved | In CI on every push: merged-manifest check, Android Lint (0 errors), minified release build, privacy guards; unit tests for the performance policy | Absence of the `INTERNET` permission verified in the built app's manifest; nothing measured; nothing tried with TalkBack or on a device |
+| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers. On an emulator: a sound put on the phone is scanned, listed, found by search, played, its position advances, it pauses; Now Playing and the queue open; the playback service accepts the app and starts silent | Audio maths verified; that journey **verified on an Android 14 emulator**; nothing on a phone. Not tested anywhere: Bluetooth, headphones, audio focus, gapless, equalizer by ear, lyrics on screen, visualizers on screen |
+| Music editing | Partial (one sound at a time: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, export to M4A/WAV; no multi-track, effects, speed or pitch) | Unit tests for every edit, the renderer, waveform peaks, WAV files. On an emulator: decode a WAV sample-exactly, export an edit as WAV (sample-exact) and M4A (reopened and measured); through the screen: open a library song, duplicate it, export, find the new file twice as long with the original untouched | That logic verified; decode, export and that journey **verified on an emulator**; nothing on a phone. Not tested: preview by ear, the waveform gestures, the voice recorder |
+| Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing. On an emulator: a video put on the phone is listed with its length, opens, plays, and Back returns to the library | That logic verified; that journey **verified on an emulator**; nothing on a phone. Not tested: gestures, subtitles on screen, picture in picture, HDR, real cameras' files |
+| Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; no effects, transitions, text, speed, colour, stabilisation, extra sound tracks, images) | Unit tests for timeline positions, splitting, moving, snapping, the timeline layout and the export picture size. On an emulator: a trimmed clip and two joined clips of different shapes exported through Transformer and reopened | That logic verified; trimmed and joined exports **verified on an emulator**; the editor's own screen (timeline, preview) has not been opened by any test |
+| Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state. On an emulator: the widget is registered with its settings screen; placed in a host at three sizes it draws its controls; with a sound queued it shows the title and its Play button starts playback | **Verified on an emulator** in a test host; never placed on a real launcher, so sizes, corners and looks on a home screen are unverified |
+| Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing run anywhere (the emulator has no microphone, camera or speech engine worth testing against); all device-dependent |
+| Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names. On an emulator: project files saved, backed up and recovered from a damaged save; the export queue's database rules; both editors' export journeys end to end through the export service, with the new file found in the phone's library | That logic verified; the pipeline (queue, service, encoders, saving, validation) **verified on an emulator** for WAV, M4A and H.264; nothing on a phone, where the encoders are different |
+| Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork, a chosen accent colour and corner roundness, eight music visualizers; no ambience such as embers or stars, no custom backgrounds, fonts or saved custom themes) | Contrast script; unit tests for colour picking, chosen accents on every theme, the sound analyser and the visualizer smoothing | Palettes and chosen accents verified for contrast; the analyser verified on test tones; a setting changed in Settings takes effect and is remembered (**emulator**); nothing judged by eye |
+| Privacy, accessibility, performance | Audited by reading the code, with fixes (phase 13); performance modes that govern decoration only; finished exports are opened before they are saved | In CI on every push: merged-manifest check, Android Lint (0 errors), minified release build, privacy guards; unit tests for the performance policy. On an emulator: Android's own record of the installed app has no INTERNET permission, Android refuses the app a network socket, only the five intended components are open to other apps; at 200 % font size no label of Drifter's on the four first screens is cut off | Those **verified on an emulator**; nothing measured (speed, memory, battery, heat); nothing tried with TalkBack |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (221 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (231 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -78,6 +80,9 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Sound analyser: tones land in the right band at the right height, silence, bass and treble told apart, stereo, transients, waveform; frames stamped with the time they are heard (bursts, pause, double speed, seek, track change without a gap) | 13 |
 | Visualizer smoothing: quick rise, slow fall, sensitivity, peak marks, settling; grouping bands into bars; saved style names | 8 |
 | Chosen accent colours: readable on every theme's surfaces and able to carry readable text, for every hue; untouched when already readable | 4 |
+| Performance policy: what each mode allows on a calm, saving, warm, hot or busy phone | 9 |
+| Small rules reached only through larger tests before: muting a clip, size labels, times to frames, folder paths, text colour on an accent | 6 |
+| The sound analyser while no visualizer is shown (skipped sound keeps the clock, a half window is dropped, speed); effect settings forced into range | 4 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -597,11 +602,80 @@ Seven screen files over the project's 400-line guideline were split by responsib
 (settings rows, the queue sheet, Now Playing extras, video library screens, playlists,
 player overlays, editor dialogs). No behaviour changed.
 
-## Phases 14–15
+## Phase 14 — testing
 
-Pending: instrumentation and UI tests, the final verification and delivery.
+**The app now runs.** Until this phase no line of Drifter had executed on Android. A job in
+CI now starts an Android 14 emulator (a Pixel 6's screen, Android's own SDK tools, no
+third-party action), installs the debug build and runs instrumentation tests against the
+real application: its database, its settings, its media service, Android's decoders and
+encoders, Media3's Transformer, and the screens themselves through the Compose test
+interface. Media for the tests is generated on the spot (a tone as WAV, a moving-brightness
+picture encoded with the emulator's H.264 encoder); nothing is downloaded.
+
+Last run: 52477675695, emulator job: **37 passed, 0 failed, 0 skipped**.
+
+What this is not: a phone. The emulator has software codecs, no Bluetooth, no real
+speaker, microphone or camera, no speech engine, no launcher worth judging looks on, and
+nobody watching the screen. A test that passes says the thing happened; it does not say it
+looked or sounded right.
+
+### What ran, and what each test asserts
+
+| Test | Asserts | Result |
+|---|---|---|
+| Launch: four modes | The app starts; four tabs in the fixed order, left to right; each opens its first screen; the open mode survives the activity being rebuilt and the phone being turned | Passed (4) |
+| Installed app | Android's record of the installed app has no `INTERNET` permission and none of five broad ones; **Android refuses the app an internet socket**; exactly five components are open to other apps; one widget is registered, with its settings screen and no polling | Passed (4) |
+| Database | A version 1 database is migrated to version 4 by the app's own migrations, passes Room's schema validation, and keeps its data; exports run oldest first; unfinished ones are marked after a restart | Passed (2) |
+| Preferences | Settings written to storage are read back; nothing else changes | Passed (1) |
+| Playback service | The service accepts the app as a controller and plays nothing unasked | Passed (1) |
+| Music, end to end | A WAV put into the phone's library is scanned, shown on the music home, found by search, played; the player reports playing and its position advances; pause holds the position; Now Playing and the queue open and close; **a widget shows the title and its Play button starts playback**, then shows Pause | Passed (1) |
+| Video, end to end | An MP4 put into the library is listed with its length, opens in the player, plays, and Back returns to the library | Passed (1) |
+| Edit and export, end to end | Music Editor: a library song is opened, selected, duplicated and exported as WAV; the new file is in Music/Drifter, twice as long, byte-exact in size; the original is unchanged. Video: a clip is trimmed by a second at each end and exported; the new file is in Movies/Drifter at the cut length; the original is unchanged | Passed (2) |
+| Settings | Turning tab labels off takes effect at once, survives a rebuild, and can be turned back; a performance mode can be chosen and is remembered | Passed (2) |
+| Widget drawing | Placed in a host at the smallest, wide and largest sizes, the widget draws the controls of that layout | Passed (3) |
+| Largest font size | At 200 % font size, no text of Drifter's own on the four first screens is shortened or cut off | Passed (1), after two fixes below |
+| Project files | Save and read back; a damaged save falls back to the one before, and saving again keeps the good backup; a project with no readable file says so; delete removes every file; an id that is not ours is never written | Passed (4) |
+| Sound decode and export | A WAV decodes to exactly its samples with a correct waveform outline; a second open reuses the working copy; an edit exported as WAV is sample-exact; as M4A it reopens as AAC with the right rate, channels and length; a changed source is refused; a file that is not sound is reported, not crashed on; the export check rejects empty and broken files | Passed (7) |
+| Video export | A trimmed clip exports at its cut length and size; two clips of different shapes join into one 16:9 picture of the summed length; a sound-only export of a silent video fails with a reason | Passed (4) |
+
+### What the tests found
+
+- **Tab labels lost their second word at the largest font size**: "Audio edit" and "Video
+  edit" both showed as a bare first word, so two tabs read "Video". Fixed: tab labels now
+  grow with the font size only up to 130 %.
+- **Row titles on both editors' home screens were shortened with an ellipsis at the largest
+  font size.** Fixed: they wrap to as many as three lines.
+- Nothing crashed. Every other failure during the phase was a mistake in a test, and each
+  was a lesson about the app worth keeping: on a 320 dp wide screen the middle of the mini
+  player is its Previous button; the exports list keeps earlier exports; a widget draws its
+  smallest layout until its host gives it a size.
+
+### Written but not able to run here, and not written
+
+| Item (spec §21) | State |
+|---|---|
+| Voice recorder, screen recorder, video recorder, text-to-speech | No test: the emulator has no usable microphone, camera or speech engine, and the screen recorder needs Android's consent dialog. Device-dependent |
+| Bluetooth, headphone unplugging, audio focus, calls interrupting | Cannot be tested without hardware |
+| Gapless playback, crossfade, equalizer by ear, visualizer timing | No test; needs ears or measuring equipment. Visualizers were off during the tests (they rest when system animations are off) |
+| Hardware decoding, HDR, high resolutions, real cameras' files | Emulator codecs are software and small |
+| Video Editor screen (timeline, preview), subtitles on screen, gestures, picture in picture, lyrics screen, equalizer screen | No test opens them yet |
+| Android Auto | Not tested; the browse tree's ids are unit-tested |
+| The widget on a real launcher; its other buttons | Only drawing and Play were tested, in a test host |
+| TalkBack, keyboard, controller | Needs a device and a person |
+| Memory, CPU, GPU, battery, heat, start-up time, large libraries, macrobenchmarks | **Nothing measured** |
+| Process death and restoring the queue after a force-stop | A test cannot kill its own process; rebuilding the activity is tested instead |
+| Other Android versions (8–13, 15, 16), other screen sizes | Only Android 14 at 1080 × 2400; one earlier run happened to use a 320 dp wide screen and the same tests passed there |
+| The minified release build | Compiles; has not been run even on the emulator |
+
+## Phase 15
+
+Pending: final builds, documentation and delivery.
 
 ## Device checklist for the owner
+
+Items 1, 2, 3, 6 (part), 13 (part), and the export journeys are now also run automatically
+on an emulator (phase 14). A phone is still the only place to judge how any of it looks,
+sounds and feels, and the only place for Bluetooth, the microphone, the camera and speech.
 
 Once an APK exists, these are the first things to try, in order:
 
@@ -713,3 +787,7 @@ Once an APK exists, these are the first things to try, in order:
     and notifications it lists "view network connections" and "run at startup". Both come
     from the widget library (see known limitations). Say if you want them removed; that
     needs a check that widgets still work afterwards.
+50. Settings → Display → Font size at its largest: the four tab labels should still be
+    whole (they stop growing at 130 %); the rows on the Music Editor and Video Editor
+    home screens should wrap, not end in "…". Say where else text is cut off: only the
+    four first screens were checked automatically.

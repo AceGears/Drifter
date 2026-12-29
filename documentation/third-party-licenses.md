@@ -23,6 +23,16 @@ to the app (an in-app licences screen does not exist yet).
 Build tools (not shipped in the app): Android Gradle Plugin, Kotlin Gradle plugin, KSP —
 Apache-2.0; Gradle — Apache-2.0.
 
+## Used only by the tests
+
+These are compiled into the test programs that run on the emulator, never into Drifter.
+
+| Dependency | Used for | Licence |
+|---|---|---|
+| AndroidX Test (core, runner, JUnit extension) | Running instrumentation tests | Apache-2.0 |
+| Espresso core | The Back key in tests; required by Compose's test library | Apache-2.0 |
+| Compose UI test (JUnit 4) | Finding and pressing things on screen in tests | Apache-2.0 |
+
 ## Not used
 
 No analytics, advertising, crash-reporting or networking library is included. No FFmpeg
