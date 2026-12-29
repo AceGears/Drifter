@@ -21,7 +21,13 @@ data class VideoExportSettings(
     val includeAudio: Boolean = true,
 )
 
-data class AudioExportSettings(val bitrateKbps: Int = 192)
+/** The file types an edited sound can be saved as. */
+enum class AudioFormat(val label: String, val extension: String, val mimeType: String) {
+    M4A("M4A (AAC, small)", "m4a", "audio/mp4"),
+    WAV("WAV (uncompressed, exact)", "wav", "audio/x-wav"),
+}
+
+data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A)
 
 /**
  * A piece of one source file: which file, and the part of it that is used. A clip only points
@@ -55,10 +61,20 @@ data class Project(
     val output: ExportOutput = if (kind == ProjectKind.AUDIO) ExportOutput.AUDIO_ONLY else ExportOutput.VIDEO,
     val video: VideoExportSettings = VideoExportSettings(),
     val audio: AudioExportSettings = AudioExportSettings(),
+    /**
+     * For a project made in the Music Editor: how the one source sound has been cut up and
+     * re-weighted. Null for every other project.
+     */
+    val audioEdit: AudioEdit? = null,
 ) {
-    val durationMs: Long get() = clips.sumOf { it.durationMs }
+    val durationMs: Long get() = audioEdit?.durationMs ?: clips.sumOf { it.durationMs }
 
-    val isExportable: Boolean get() = clips.isNotEmpty() && clips.all { it.durationMs >= ProjectEditor.MIN_CLIP_MS }
+    val isExportable: Boolean
+        get() = if (audioEdit != null) {
+            clips.isNotEmpty() && audioEdit.frames > 0
+        } else {
+            clips.isNotEmpty() && clips.all { it.durationMs >= ProjectEditor.MIN_CLIP_MS }
+        }
 }
 
 /** A place on the project's timeline, as a clip and a time in that clip's source. */

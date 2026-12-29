@@ -15,7 +15,8 @@ sealed interface ProjectDecodeResult {
  * default, and a file with a higher format number is refused.
  */
 object ProjectCodec {
-    const val FORMAT = 1
+    /** 2 added the Music Editor's `audioEdit` and the audio file type. Format 1 files still open. */
+    const val FORMAT = 2
 
     fun encode(project: Project): String = MiniJson.write(
         linkedMapOf(
@@ -32,7 +33,18 @@ object ProjectCodec {
                 "quality" to project.video.quality.name,
                 "audio" to project.video.includeAudio,
             ),
-            "audio" to linkedMapOf("bitrate" to project.audio.bitrateKbps.toLong()),
+            "audio" to linkedMapOf("bitrate" to project.audio.bitrateKbps.toLong(), "format" to project.audio.format.name),
+            "audioEdit" to project.audioEdit?.let { edit ->
+                linkedMapOf(
+                    "rate" to edit.sampleRate.toLong(),
+                    "channels" to edit.channels.toLong(),
+                    "frames" to edit.sourceFrames,
+                    // One row per piece: source start, source end, silence, level at start, level at end, reversed.
+                    "segments" to edit.segments.map {
+                        listOf(it.sourceStart, it.sourceEnd, it.silence, it.ampStart.toDouble(), it.ampEnd.toDouble(), it.reversed)
+                    },
+                )
+            },
             "clips" to project.clips.map { clip ->
                 linkedMapOf(
                     "id" to clip.id,
@@ -95,9 +107,48 @@ object ProjectCodec {
                     quality = enumOr(video.string("quality"), defaults.quality),
                     includeAudio = video["audio"] as? Boolean ?: defaults.includeAudio,
                 ),
-                audio = AudioExportSettings(bitrateKbps = (audio.long("bitrate")?.toInt() ?: 192).coerceIn(32, 512)),
+                audio = AudioExportSettings(
+                    bitrateKbps = (audio.long("bitrate")?.toInt() ?: 192).coerceIn(32, 512),
+                    format = enumOr(audio.string("format"), AudioFormat.M4A),
+                ),
+                audioEdit = when (val raw = root["audioEdit"]) {
+                    null -> null
+                    else -> audioEdit(raw) ?: return ProjectDecodeResult.Corrupt("The sound edit is unreadable")
+                },
             ),
         )
+    }
+
+    private fun audioEdit(raw: Any?): AudioEdit? {
+        val map = raw as? Map<*, *> ?: return null
+        val rate = map.long("rate")?.toInt()?.takeIf { it in 1..768_000 } ?: return null
+        val channels = map.long("channels")?.toInt()?.takeIf { it in 1..2 } ?: return null
+        val frames = map.long("frames")?.takeIf { it >= 0 } ?: return null
+        val rows = map["segments"] as? List<*> ?: return null
+        val segments = rows.map { row ->
+            val cells = row as? List<*> ?: return null
+            if (cells.size < 6) return null
+            val start = cells[0] as? Long ?: return null
+            val end = cells[1] as? Long ?: return null
+            val silence = cells[2] as? Boolean ?: return null
+            // A piece must lie inside the source it points at; silence only needs a length.
+            if (start < 0 || end <= start || (!silence && end > frames)) return null
+            AudioSegment(
+                sourceStart = start,
+                sourceEnd = end,
+                silence = silence,
+                ampStart = number(cells[3])?.coerceIn(0f, AudioEditor.MAX_AMPLITUDE) ?: return null,
+                ampEnd = number(cells[4])?.coerceIn(0f, AudioEditor.MAX_AMPLITUDE) ?: return null,
+                reversed = cells[5] as? Boolean ?: return null,
+            )
+        }
+        return AudioEdit(rate, channels, frames, segments)
+    }
+
+    private fun number(value: Any?): Float? = when (value) {
+        is Double -> value.toFloat()
+        is Long -> value.toFloat()
+        else -> null
     }
 
     private fun Map<*, *>.string(key: String): String? = this[key] as? String

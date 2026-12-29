@@ -181,8 +181,9 @@ class ProjectCodecTest {
     }
 
     @Test fun aNewerFormatIsReportedNotGuessedAt() {
-        val newer = ProjectCodec.encode(full).replaceFirst("\"format\":1", "\"format\":2")
-        assertEquals(ProjectDecodeResult.NewerFormat(2), ProjectCodec.decode(newer))
+        val next = ProjectCodec.FORMAT + 1
+        val newer = ProjectCodec.encode(full).replaceFirst("\"format\":${ProjectCodec.FORMAT}", "\"format\":$next")
+        assertEquals(ProjectDecodeResult.NewerFormat(next), ProjectCodec.decode(newer))
     }
 
     @Test fun damagedFilesAreReportedAsDamaged() {
