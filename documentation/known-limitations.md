@@ -61,8 +61,8 @@ Updated 2026-12-29 (UTC).
 
 ## Video Player
 
-- Never run on a device: the layout of the controls, every gesture and picture-in-picture
-  are untried.
+- Never run on a phone. On the emulator a video was listed, opened and played; the layout
+  of the controls, every gesture, subtitles on screen and picture-in-picture are untried.
 - A video does not keep playing with the screen off or the app in the background; it pauses.
   Picture-in-picture is the way to keep it going while using another app.
 - When Android offers "Select photos and videos" and you choose only some, Drifter treats
@@ -90,8 +90,9 @@ Updated 2026-12-29 (UTC).
 
 ## Music Editor and voice recorder
 
-- Never run on a device. The waveform, the gestures, preview playback, the encoder and the
-  recorder are all untried.
+- Never run on a phone. On the emulator a sound was decoded, edited and exported exactly
+  as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
+  own encoder and the recorder are all untried.
 - One sound at a time. No multi-track mixing, no joining of several files, no effects, no
   speed or pitch change, no markers. These are most of the specification's list.
 - Opening a sound decodes it to working storage first: about 10 MB per minute of stereo.
@@ -119,8 +120,9 @@ Updated 2026-12-29 (UTC).
 
 ## Video Editor
 
-- Never run on a device. The preview, the timeline and above all the joined export are
-  compiled code that has not been tried.
+- Never run on a phone. On the emulator a trimmed clip and two joined clips were exported
+  and reopened, but not through the editor's own screen: its preview and timeline have
+  not been opened by any test, and a phone's encoder is a different program.
 - One track. No second video layer, images, text, overlays, extra sound tracks, background
   music or voice-over; no effects, transitions, speed changes, colour correction,
   stabilisation, crop, rotate or flip; no keyframes.

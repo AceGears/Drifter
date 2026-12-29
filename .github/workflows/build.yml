@@ -51,8 +51,8 @@ jobs:
 
       - name: Assemble release APK (unsigned)
         # Proves that the minified build still links: R8 with the keep rules of Hilt, Room,
-        # Media3, CameraX and Glance. The result is unsigned, is not published, and has
-        # never been run.
+        # Media3, CameraX and Glance. The result is unsigned and is not published. The
+        # emulator job starts it; nothing more of it is tested.
         run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Android Lint
@@ -154,9 +154,10 @@ jobs:
           cat > notes.md <<NOTES
           Automated debug build of \`main\` at ${GITHUB_SHA::7} (build ${GITHUB_RUN_NUMBER}).
 
-          This is a development build, not a finished app, and it has not been tested on a
-          device. See \`documentation/feature-completion.md\` for what exists and what has been
-          tested, and \`documentation/known-limitations.md\` for what is missing.
+          This is a preview build, not a finished app. It is tested automatically on an
+          Android emulator; it has not been run on a phone. See \`documentation/installation.md\`
+          for installing it, \`documentation/final-delivery.md\` for what exists and what does
+          not, and \`documentation/known-limitations.md\`.
 
           Each build is signed with a different debug key, so Android will not install it
           over an earlier build: uninstall the previous Drifter first.
