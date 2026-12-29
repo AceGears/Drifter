@@ -5,7 +5,7 @@ Updated 2026-12-29. Each row is one of three things:
 - **Tested on the emulator**: an automatic test did it on an Android 14 emulator (software
   codecs, a generic device) and checked the result. Listed in the next section. This is not
   a phone: a phone's hardware decoders and encoders are different programs.
-- **Expected**: what this build should do, from what Media3 ExoPlayer 1.8.0 reads without
+- **Expected**: what this build should do, from what Media3 ExoPlayer 1.11.2 reads without
   optional extensions and which decoders Android itself provides. **Not tested anywhere.**
 - **Does not play / not available**: there is no code path for it.
 

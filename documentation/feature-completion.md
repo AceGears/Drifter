@@ -834,3 +834,26 @@ cheaper than one a user finds.
 Checks after this round: 244 unit tests pass (locally and in CI), 0 Kotlin warnings, Lint 0
 errors and 5 warnings, both merged manifests pass with the two permissions forbidden, the
 minified build starts on all nine emulators.
+
+## After the phases: toolchain upgrade (2026-12-29)
+
+Roadmap stage A2. The versions are in `CLAUDE.md` §5; what was deliberately not taken
+(Kotlin 2.5.0, Room 3, targetSdk 37) and why is in §6.
+
+| Step | Result |
+|---|---|
+| Build system: AGP 8.13.2 → 9.5.3, Gradle 8.14.3 → 9.6.0, Kotlin 2.2.20 → 2.4.21, KSP → 2.3.16, Hilt → 2.60.1 | Built and passed everything at the first attempt (run 52542014226): 244 unit tests, lint, both manifests, 37 tests on nine emulators |
+| Libraries: Compose 1.13 / Material 3 1.5, Media3 1.11.2, Room 2.8.5, DataStore 1.3.0, Glance 1.2.0, CameraX 1.7.0, Lifecycle 2.11.1, Coil 3.5.0, coroutines 1.11.0; compileSdk 37.1 | Compiled at once. Four things to settle (below); after them run 52548333008: build job green, all tests pass on Android 8.0 to 16 and the small screen |
+| An Android 17 emulator added | 35 of 37 pass; two export-engine tests fail, cause not found. **Not verified on Android 17** |
+
+Settled in the library step: Media3's new system-only Bluetooth activity listed in the
+manifest check; message panels made to scroll (text was cut on the small screen with the
+new Compose); one test steadied; the emulator script taught the new system-image names.
+
+Left by the upgrade, all recorded in `known-limitations.md` and `roadmap.md`: about fifty
+deprecation warnings from the new libraries (there were none before); the Android 17
+failures; `CompositionPlayer` is now usable but not yet used.
+
+Not re-verified by this upgrade, because no test covers them: everything marked
+"implemented, builds" in the tables above. The new libraries compile with that code; that
+is all that is known.

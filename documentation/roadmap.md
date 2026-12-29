@@ -25,7 +25,9 @@ Every limitation falls into one of three kinds:
 | A1 | Pitch is remembered between sessions | done (builds) |
 | A1 | A video reached with next/previous continues where it was left | done (builds) |
 | A1 | Picture-in-picture grows out of the video's place on screen | done (logic verified; builds) |
-| A2 | Toolchain to current stable (AGP, Kotlin, Compose, Media3 and the rest), which also opens `CompositionPlayer` | next |
+| A2 | Toolchain to current stable: AGP 9.5.3, Gradle 9.6.0, Kotlin 2.4.21, Compose 1.13, Media3 1.11.2 and the rest (`CLAUDE.md` §5, §6). `CompositionPlayer` is now usable | done |
+| A3 | Android 17: find why two export-engine tests fail on its emulator; then targetSdk 37 | pending |
+| A3 | Move off the APIs the new libraries deprecate (sliders, tab rows, sheet state, test rule, Transformer's sequence builder): about fifty warnings | pending |
 | A3 | Database version 5 in one step: saved subtitle delay, video playlists' tables, anything stage C needs | with A2/C3 |
 | A3 | Android 14 "selected photos and videos" access handled; voice search ("Play … on Drifter") | pending |
 | A3 | Largest-font check on every screen; tests that open the Video Editor, equalizer, lyrics, subtitle options | pending |

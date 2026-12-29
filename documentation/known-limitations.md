@@ -6,15 +6,21 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15 and 16 (and once more on a small 320 dp screen), running 37 tests on
-  each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 37 tests
+  on each (on Android 17 two of them fail, see below): it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
   a phone, of those kinds.
 - **All four modes exist, two of them as first versions.** The Music Editor works on one
   sound at a time and the Video Editor on one track of clips; most of the editing tools in
   the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
-- **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
+- The toolchain is the stable one of December 2026 (see `CLAUDE.md` §5), with two
+  deliberate exceptions: Kotlin 2.4.21, not 2.5.0 (four weeks old when this was done), and
+  Room 2.8.5, not the new Room 3. The app still targets Android 16 (API 36); it is built
+  against Android 17's SDK but has not been tested on Android 17.
+- The new libraries mark some of what Drifter uses as deprecated (the plain slider, the
+  scrolling tab row, a bottom-sheet state, the Compose test rule, the export engine's
+  sequence builder): about fifty compiler warnings. They work; moving off them is owed.
 - No performance, battery, memory or thermal figure has been measured.
 - The minified release build is only known to compile, install, start and show its first
   screen on the emulator. Only debug builds are published, and only they are tested
@@ -24,6 +30,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   of the 37 tests are skipped (playing and exporting a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
+- **Android 17 is not supported yet.** The app targets Android 16. On an Android 17
+  emulator it starts, plays, edits and exports through its screens, but two tests of the
+  export engine fail there with "cannot decode a source file", for a reason not yet found.
 - No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options
   or picture in picture, and none can use the recorders or text-to-speech.
 

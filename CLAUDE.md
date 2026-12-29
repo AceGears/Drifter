@@ -71,21 +71,30 @@ There are no empty modules.
 
 ## 5. Technology stack
 
-Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
-Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session, transformer, effect) ·
-Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · CameraX 1.4.2 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
-coroutines 1.10.2 · JUnit 4.13.2. Tests only: AndroidX Test (ext-junit 1.2.1, runner 1.6.2,
-core 1.6.1), Espresso 3.6.1, Compose UI test.
+Kotlin 2.4.21 · AGP 9.5.3 (Kotlin built in) · Gradle 9.6.0 · compileSdk 37.1 · targetSdk 36 ·
+minSdk 26 · Jetpack Compose (BOM 2026.11.01: Compose 1.13, Material 3 1.5) · Media3 1.11.2
+(ExoPlayer, session, transformer, effect) · Room 2.8.5 · DataStore 1.3.0 · Glance appwidget
+1.2.0 (WorkManager 2.7.1) · CameraX 1.7.0 · Lifecycle 2.11.1 · Hilt 2.60.1 with KSP 2.3.16 ·
+Coil 3.5.0 · coroutines 1.11.0 · JUnit 4.13.2. Tests only: AndroidX Test (ext-junit 1.3.0,
+runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 
 ## 6. Dependency management
 
 - Every version is in `gradle/libs.versions.toml`. Nothing is versioned in a module.
-- This toolchain is deliberately one generation behind (the current AGP is 9.x). It was
-  chosen because the first version of the project was written where it could not be
-  compiled, and every version here is known to exist and to work with the others.
-  The upgrade to the current stable toolchain was to follow the first green build; the
-  owner put features first (§28, item 3). **It is still owed**, and is best done before
-  more is built on Media3 1.8.0 (`CompositionPlayer`, §13, depends on it).
+- The toolchain was brought to the stable versions of December 2026 in one upgrade, in
+  two CI steps so that a failure could be placed: first the build system (AGP, Gradle,
+  Kotlin, KSP, and Hilt, whose Gradle plugin needs AGP 9), then the libraries with
+  compileSdk 37.1 (which Compose 1.13 requires). Versions were taken from the libraries'
+  own release pages, not from memory.
+- Deliberately not the newest: **Kotlin 2.4.21, not 2.5.0** (2.5.0 was four weeks old and
+  whether KSP 2.3.16 and Hilt 2.60.1 read it had not been established); **Room 2.8.5, not
+  Room 3** (`androidx.room3`, a new artifact and a migration of its own); **targetSdk 36**
+  (raising it changes behaviour and wants an Android 17 emulator run first).
+- With AGP 9 the Android modules apply no Kotlin plugin: Kotlin is built in, and its
+  version is that of the newest Kotlin Gradle plugin on the build's classpath, which the
+  `kotlin-jvm` and `kotlin-compose` plugins in the root build file bring.
+- Owed after the upgrade: the APIs the new libraries deprecate (see
+  `known-limitations.md`); `CompositionPlayer` (§13).
 - Before adding a dependency: check it is maintained, check its licence, add it to
   `documentation/third-party-licenses.md`.
 
@@ -242,9 +251,10 @@ core 1.6.1), Espresso 3.6.1, Compose UI test.
 - Preview: `ProjectPreview` (`@Singleton`, `:media:playback`), a third ExoPlayer, given the
   clips as a playlist of clipped `MediaItem`s. It is created when a project is shown and
   released when the editor closes. An edit that changes a source or a cut reloads the
-  playlist paused; muting does not. Media3's `CompositionPlayer` is **not** used: in 1.8.0
-  it is `@RestrictTo(LIBRARY_GROUP)`. Revisit after the toolchain upgrade; it is the way to
-  preview effects and transitions.
+  playlist paused; muting does not. Media3's `CompositionPlayer` is **not** used yet: in
+  1.8.0 it was `@RestrictTo(LIBRARY_GROUP)`; in 1.11.2 it is public behind
+  `@ExperimentalApi` (an opt-in that is an error without `@OptIn`), so it can now be used,
+  and is the way to preview effects and transitions (roadmap stage C1).
 - The preview is not a render of the export, so the screen reproduces what the export adds:
   the black frame is `ExportPlan.canvas(project)` and the `SurfaceView` is laid out inside
   it at the current clip's shape, as `Presentation` will fit it.
@@ -475,7 +485,10 @@ design, and a source audit (phase 13).
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
   widget provider and the widget settings activity. Libraries add three that only the
-  system can call (they require `BIND_JOB_SERVICE`, `BIND_REMOTEVIEWS` or `DUMP`). The
+  system can call (they require `BIND_JOB_SERVICE`, `BIND_REMOTEVIEWS` or `DUMP`), and
+  Media3 1.11 adds `BluetoothValidationActivity`, which Android 16 and 17's Bluetooth looks
+  for before offering an app's media to a car; it requires `BLUETOOTH_PRIVILEGED`, which
+  only apps built into the system hold, and ends at once. The
   export, recorder and screen recorder services are not exported. Compose's preview
   activity (exported, debug builds only) was removed with its unused dependency.
 - Permissions beyond reading media: foreground service (playback; data sync / media
@@ -555,7 +568,8 @@ Rules learnt in the phase 13 audit:
   contact sheet.
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
-  10, 12, 13, 14, 15, 16; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
+  10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
+  On Android 17 two tests fail and are not understood yet (below).
   Each is allowed to fail without failing the run: **read each job's log**
   ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 37 tests; on Android 8.0
   and 9 four are skipped (`canAddToLibrary`: the tests put files into the media library
@@ -574,6 +588,11 @@ Rules learnt in the phase 13 audit:
     not exercised. A test that needs them on must not wait for the screen to be idle.
   - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
     permission an Android version does not have instead of throwing.
+  - Open: on the Android 17 emulator the two `VideoExportTest`s that export a clip fail at
+    once with "cannot decode … a source file", while the same export through the app's
+    screens passes there. The app targets Android 16; find the cause before raising that.
+  - The pager can have the neighbouring tab's screen composed; a node that exists on two
+    tabs (a Settings button) must be picked with `onAllNodes(…).onFirst()`.
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
@@ -613,7 +632,7 @@ As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixe
 is verified (244 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 12, 13, 14, 15 and 16 and on a small screen, where the 37
 instrumentation tests pass (33 on Android 8.0 and 9, four skipped) and the minified build
-starts.
+starts. On an Android 17 emulator 35 of the 37 pass. The toolchain is current (§5).
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
 of this against the specification's list of deliverables, line by line: 23 of 40
@@ -627,7 +646,9 @@ See `documentation/known-limitations.md`.
 
 | Decision | Reason |
 |---|---|
-| Conservative toolchain (AGP 8.13.2 / Kotlin 2.2.20) | First build had to succeed without a compile loop (it did) |
+| Conservative toolchain at first (AGP 8.13.2 / Kotlin 2.2.20), upgraded once the app was tested on emulators | First build had to succeed without a compile loop (it did); the upgrade then had 37 tests on nine emulators to say whether anything broke |
+| Kotlin one release behind the newest; Room 2, not Room 3; targetSdk 36 | Each newest one is a risk of its own that the upgrade did not need: a month-old compiler under two annotation processors, a database library migration, and platform behaviour changes without an emulator of that version |
+| Media3's exported Bluetooth activity kept | It is what lets Android 16 and 17 offer Drifter's music over Bluetooth, and only the system can start it |
 | Package `com.acegears.drifter` | From the owner's GitHub organisation; change before first release if wanted |
 | minSdk 26 | Adaptive icons, notification channels, stable MediaStore columns |
 | Own `BackStack` instead of Navigation-Compose | Four independent histories inside a pager; back-gesture ownership |
@@ -692,13 +713,15 @@ order of work and says what is done**; the list below is the full inventory, ord
 when each thing was found. Done so far (stage A1): WorkManager's permissions removed,
 emulator runs on Android 8.0 to 16 and a small screen, play next under shuffle, saved
 pitch, resume on next/previous video, picture-in-picture's source rectangle. Next: the
-toolchain upgrade (item 3).
+toolchain upgrade (item 3) is done too; next is stage A3 of the roadmap.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
    Expect runtime bugs of the kinds an emulator cannot show (real codecs, Bluetooth,
    microphone, camera, launchers, and everything judged by eye and ear).
-3. Upgrade the toolchain to current stable (deferred by the owner in favour of features).
+3. Done 2026-12-29: toolchain at current stable (§5, §6). Left from it: move off the APIs
+   the new libraries deprecate; Kotlin 2.5; Room 3; targetSdk 37 with an Android 17
+   emulator run.
 4. Phase 5 leftovers (play next under shuffle and saved pitch are done): crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget

@@ -4,7 +4,7 @@
 
 - JDK 17 or 21.
 - Android SDK with platform 36 and build-tools 35 or newer (Android Studio installs both).
-- Internet access for the first build: Gradle downloads itself (8.14.3) and the libraries
+- Internet access for the first build: Gradle downloads itself (9.6.0) and the libraries
   from `dl.google.com`, `repo.maven.apache.org` and `plugins.gradle.org`.
 
 ## Build on GitHub (no computer needed)

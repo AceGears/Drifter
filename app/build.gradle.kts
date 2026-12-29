@@ -44,8 +44,9 @@ android {
         // Media3's APIs are marked unstable throughout; using them is a deliberate,
         // version-pinned choice (see the media modules).
         disable += "UnsafeOptInUsageError"
-        // The toolchain is pinned one generation back on purpose (CLAUDE.md §6); the upgrade
-        // is a task of its own, not something to be reminded of on every build.
+        // Versions are chosen in gradle/libs.versions.toml and upgraded as a task of its own
+        // (CLAUDE.md §6), not by a reminder on every build. targetSdk stays at 36 until the
+        // tests also run on an Android 17 emulator.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
         // Lint reads the app's own manifest, not the merged one. The media browser service
         // and its intent filter are in :media:playback; tools/check-manifest.py checks that
