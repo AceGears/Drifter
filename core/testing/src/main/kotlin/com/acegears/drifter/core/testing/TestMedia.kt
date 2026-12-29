@@ -229,16 +229,16 @@ object TestMedia {
     val QUADRANTS = intArrayOf(40, 100, 160, 220)
 
     /**
-     * The brightness (0 to 255) at the middle of each quarter of a frame from the middle of
-     * [file], in the same order as [QUADRANTS], as a player would show it (a turn recorded
+     * The brightness (0 to 255) at the middle of each quarter of the frame nearest [atMs]
+     * (the middle of [file] when not given), in the same order as [QUADRANTS], as a player would show it (a turn recorded
      * in the file is applied). Null when the device cannot give a frame.
      */
-    fun quarterBrightness(file: File): IntArray? {
+    fun quarterBrightness(file: File, atMs: Long? = null): IntArray? {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.path)
             val lengthMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
-            val frame = retriever.getFrameAtTime(lengthMs * 500, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+            val frame = retriever.getFrameAtTime((atMs ?: lengthMs / 2) * 1000, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
             val result = IntArray(4)
             for (quarter in 0 until 4) {
                 val x = frame.width * (if (quarter % 2 == 0) 1 else 3) / 4

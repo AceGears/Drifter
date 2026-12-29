@@ -94,6 +94,8 @@ data class Clip(
     val flipHorizontal: Boolean = false,
     val flipVertical: Boolean = false,
     val crop: CropRect = CropRect.FULL,
+    /** How the picture gets from this clip to the next; after the last clip, how the project ends. */
+    val transitionAfter: Transition = Transition.CUT,
 ) {
     /** How much of the source is used. */
     val sourceSpanMs: Long get() = endMs - startMs
@@ -191,6 +193,11 @@ object ClipLook {
         if (clip.quarterTurns != 0) parts += "turned"
         if (clip.flipHorizontal || clip.flipVertical) parts += "mirrored"
         if (clip.crop != CropRect.FULL) parts += "cropped"
+        when (clip.transitionAfter.kind) {
+            TransitionKind.CUT -> Unit
+            TransitionKind.FADE_BLACK -> parts += "then fades through black"
+            TransitionKind.FADE_WHITE -> parts += "then fades through white"
+        }
         return parts.joinToString(" · ")
     }
 
@@ -332,6 +339,13 @@ object ProjectEditor {
     fun setCropAsSeen(project: Project, clipId: String, seen: CropRect): Project =
         update(project, clipId) { sanitize(it.copy(crop = ClipLook.cropInFile(sanitize(seen), it))) }
 
+    /**
+     * Sets how the picture gets from a clip to the one after it (or, after the last clip, how
+     * the project ends). The transition belongs to the clip and moves with it.
+     */
+    fun setTransitionAfter(project: Project, clipId: String, kind: TransitionKind, durationMs: Long): Project =
+        update(project, clipId) { it.copy(transitionAfter = sanitize(Transition(kind, durationMs))) }
+
     /** Puts a clip's picture back as it is in the file: no crop, turn or flip. Sound and speed are kept. */
     fun resetLook(project: Project, clipId: String): Project =
         update(project, clipId) { it.copy(quarterTurns = 0, flipHorizontal = false, flipVertical = false, crop = CropRect.FULL) }
@@ -344,7 +358,8 @@ object ProjectEditor {
         if (atSourceMs < clip.startMs + MIN_CLIP_MS || atSourceMs > clip.endMs - MIN_CLIP_MS) return project
         val clips = project.clips.toMutableList()
         // A fade belongs to an end of the clip, so none is left at the cut.
-        clips[index] = sanitize(clip.copy(endMs = atSourceMs, fadeOutMs = 0))
+        // The new join is a straight cut; the clip's transition stays at its end, with the second piece.
+        clips[index] = sanitize(clip.copy(endMs = atSourceMs, fadeOutMs = 0, transitionAfter = Transition.CUT))
         clips.add(index + 1, sanitize(clip.copy(id = newId, startMs = atSourceMs, fadeInMs = 0)))
         return project.copy(clips = clips)
     }
@@ -382,8 +397,16 @@ object ProjectEditor {
             fadeOutMs = clip.fadeOutMs.coerceIn(0, length - fadeIn),
             quarterTurns = ((clip.quarterTurns % 4) + 4) % 4,
             crop = sanitize(clip.crop),
+            transitionAfter = sanitize(clip.transitionAfter),
         )
         return if (repaired == clip) clip else repaired
+    }
+
+    /** A cut has no length; any other transition lasts between [Transition.MIN_MS] and [Transition.MAX_MS]. */
+    fun sanitize(transition: Transition): Transition = when {
+        transition.kind == TransitionKind.CUT -> Transition.CUT
+        transition.durationMs in Transition.MIN_MS..Transition.MAX_MS -> transition
+        else -> transition.copy(durationMs = transition.durationMs.coerceIn(Transition.MIN_MS, Transition.MAX_MS))
     }
 
     /** Holds a crop inside the picture; one that is too small is widened, moving in from an edge if it must. */

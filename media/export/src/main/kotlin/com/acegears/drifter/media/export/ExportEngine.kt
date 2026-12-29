@@ -17,6 +17,8 @@ import androidx.media3.transformer.VideoEncoderSettings
 import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.Project
+import com.acegears.drifter.core.common.Timeline
+import com.acegears.drifter.core.common.Transitions
 import com.acegears.drifter.core.common.VideoCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -123,9 +125,11 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
         val silenceAll = !audioOnly && !project.video.includeAudio
         // Several clips, or a chosen shape: every clip is fitted into one picture size.
         val canvas = if (audioOnly) null else ExportPlan.canvas(project)
+        val fades = Transitions.pictureFades(project)
+        val starts = Timeline.starts(project)
         val single = project.clips.singleOrNull()
         if (single != null) {
-            transformer.start(ProjectComposition.edited(single, project, audioOnly, silenceAll, canvas), path)
+            transformer.start(ProjectComposition.edited(single, project, audioOnly, silenceAll, canvas, fade = fades[0]), path)
             return
         }
         val carriesSound = !silenceAll && project.clips.any { !it.muted }
@@ -135,12 +139,12 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             else -> setOf(C.TRACK_TYPE_VIDEO)
         }
         val sequence = EditedMediaItemSequence.Builder(tracks)
-        project.clips.forEach { clip ->
+        project.clips.forEachIndexed { index, clip ->
             if (audioOnly && clip.muted) {
                 // A muted clip in a sound-only export is that much silence.
                 sequence.addGap(clip.durationMs * 1000)
             } else {
-                sequence.addItem(ProjectComposition.edited(clip, project, audioOnly, silenceAll, canvas))
+                sequence.addItem(ProjectComposition.edited(clip, project, audioOnly, silenceAll, canvas, fade = fades[index], startMs = starts[index]))
             }
         }
         val composition = Composition.Builder(sequence.build())

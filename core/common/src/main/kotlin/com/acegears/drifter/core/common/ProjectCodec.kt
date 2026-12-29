@@ -65,6 +65,7 @@ object ProjectCodec {
                     "flipH" to clip.flipHorizontal,
                     "flipV" to clip.flipVertical,
                     "crop" to listOf(clip.crop.left, clip.crop.top, clip.crop.right, clip.crop.bottom),
+                    "transition" to listOf(clip.transitionAfter.kind.name, clip.transitionAfter.durationMs),
                 )
             },
         ),
@@ -103,6 +104,7 @@ object ProjectCodec {
                     flipHorizontal = clip["flipH"] as? Boolean ?: false,
                     flipVertical = clip["flipV"] as? Boolean ?: false,
                     crop = crop(clip["crop"]),
+                    transitionAfter = transition(clip["transition"]),
                 ),
             )
         }
@@ -162,6 +164,18 @@ object ProjectCodec {
             )
         }
         return AudioEdit(rate, channels, frames, segments)
+    }
+
+    /** A transition is its kind and its length; a kind this build does not know is a cut. */
+    private fun transition(raw: Any?): Transition {
+        val cells = raw as? List<*> ?: return Transition.CUT
+        val kind = enumOr(cells.getOrNull(0) as? String, TransitionKind.CUT)
+        val length = when (val value = cells.getOrNull(1)) {
+            is Long -> value
+            is Double -> value.toLong()
+            else -> 0L
+        }
+        return Transition(kind, length)
     }
 
     /** A crop is four numbers; anything else is no crop. */
