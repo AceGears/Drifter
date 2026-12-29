@@ -6,7 +6,9 @@ plugins {
 // dependency: nothing here is in the app.
 android {
     namespace = "com.acegears.drifter.core.testing"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 26

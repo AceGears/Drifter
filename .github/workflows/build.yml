@@ -98,7 +98,7 @@ jobs:
   # database, codecs and media service. One job per Android version Drifter supports that
   # behaves differently (8.0 is the oldest; 9 is the last without scoped storage; 10, 12,
   # 13 and 15 each changed storage, widgets, permissions or background work; 16 is the one
-  # Drifter is built for), and one on the emulator's small 320 dp screen. Each is allowed
+  # Drifter targets; 17 is the newest), and one on the emulator's small 320 dp screen. Each is allowed
   # to fail without failing the run: an emulator that will not start must not hold back
   # the APK. Read each result in the job's log ("INSTRUMENTATION TEST RESULTS"), not in
   # the run's tick.
@@ -119,6 +119,7 @@ jobs:
           - { name: "Android 13", api: 33, device: pixel_6 }
           - { name: "Android 15", api: 35, device: pixel_6 }
           - { name: "Android 16", api: 36, device: pixel_6 }
+          - { name: "Android 17", api: 37, device: pixel_6 }
           - { name: "Android 14, small screen", api: 34, device: none }
     steps:
       - uses: actions/checkout@v5

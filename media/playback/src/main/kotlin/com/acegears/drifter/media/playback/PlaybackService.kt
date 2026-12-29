@@ -357,7 +357,7 @@ class PlaybackService : MediaLibraryService() {
             val fromBrowser = single != null && single.localConfiguration == null && single.requestMetadata.mediaUri == null
             if (fromBrowser && parent != null) {
                 val siblings = browser.tracksOf(parent)
-                val index = siblings?.indexOfFirst { it.id.toString() == single?.mediaId } ?: -1
+                val index = siblings?.indexOfFirst { it.id.toString() == single.mediaId } ?: -1
                 if (siblings != null && index >= 0) {
                     return@future MediaSession.MediaItemsWithStartPosition(siblings.map { it.toMediaItem() }, index, C.TIME_UNSET)
                 }

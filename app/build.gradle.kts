@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "com.acegears.drifter.app"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.acegears.drifter"
@@ -35,10 +37,9 @@ android {
         buildConfig = true
     }
     lint {
-        // One report for the whole app, every module included, written as text so that it
-        // can be read in the CI log.
+        // One report for the whole app, every module included. Its text form is what CI
+        // prints (AGP always writes it).
         checkDependencies = true
-        textReport = true
         explainIssues = false
         // Media3's APIs are marked unstable throughout; using them is a deliberate,
         // version-pinned choice (see the media modules).

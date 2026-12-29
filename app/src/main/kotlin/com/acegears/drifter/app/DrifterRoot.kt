@@ -130,7 +130,6 @@ fun DrifterRoot(
     val showMessage: (String) -> Unit = remember(scope, snackbar) {
         { message: String ->
             scope.launch { snackbar.showSnackbar(message) }
-            Unit
         }
     }
     val openSettings = { open(Overlay.SETTINGS) }
