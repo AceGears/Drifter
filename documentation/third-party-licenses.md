@@ -11,7 +11,8 @@ to the app (an in-app licences screen does not exist yet).
 | Jetpack Compose (UI, Foundation, Animation, Material 3) | All UI | Apache-2.0 |
 | AndroidX Media3 (ExoPlayer, Session, Common) | Playback and media session | Apache-2.0 |
 | AndroidX Room | Library database | Apache-2.0 |
-| AndroidX DataStore | Settings | Apache-2.0 |
+| AndroidX DataStore | Settings, per-widget settings | Apache-2.0 |
+| AndroidX Glance (appwidget) | Home-screen widget | Apache-2.0 |
 | Dagger / Hilt | Dependency injection | Apache-2.0 |
 | Coil 3 | Artwork loading | Apache-2.0 |
 | Guava (transitive, via Media3) | `ListenableFuture` | Apache-2.0 |

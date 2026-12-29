@@ -48,6 +48,27 @@ Updated 2026-12-29 (UTC).
 - Settings are not searchable yet.
 - The system is told not to back up or transfer Drifter's data (see `CLAUDE.md` §18).
 
+## Widget and Android Auto
+
+- The widget has never been placed on a home screen. Which of the five layouts a launcher
+  gets at each size is decided from the width and height it reports; the thresholds
+  (200 dp wide, 100 dp and 220 dp tall) are estimates and may be wrong on One UI Home.
+- On Android 8–11 the widget and its play button have square corners, whatever the corner
+  setting says. Rounded widget corners need Android 12.
+- The progress bar moves when playback changes and every 10 seconds while playing, not
+  smoothly. Standard widgets cannot animate continuously.
+- When Drifter is not running, a widget button first has to start the player and wait for
+  the saved queue (up to 4 seconds; after that the press is dropped). Starting playback
+  this way depends on Android allowing it after a widget tap, which is documented but has
+  not been tried on a device.
+- The preview in widget settings is drawn by the settings screen, at one size. It follows
+  every setting but is not the launcher's rendering.
+- Shuffle, repeat and favorite appear only at 4 × 2 and 4 × 4.
+- A new widget shows "Tap to choose music" until something has been played once.
+- Android Auto: browsing only, no voice search. Categories, artists and playlists have no artwork; albums and tracks do.
+  A sideloaded build is hidden by Android Auto until "Unknown sources" is enabled in its
+  developer settings.
+
 ## Platform limits that will remain
 
 - Reading the library needs the audio permission; without it the Music tab can only

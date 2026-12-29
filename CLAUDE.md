@@ -46,24 +46,25 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
+| `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 
-Modules for the editors, video, widgets, recording, export and visualizers are added in the
+Modules for the editors, video, recording, export and visualizers are added in the
 phase that fills them. There are no empty modules.
 
 ## 5. Technology stack
 
 Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
 Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session) ·
-Room 2.8.0 · DataStore 1.1.7 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
+Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
 coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 6. Dependency management
@@ -162,8 +163,29 @@ the user picks.
 
 ## 17. Widget architecture
 
-Not started (phase 6). Planned: Glance or RemoteViews widgets driven by the media session,
-event-driven updates, per-instance settings in DataStore.
+- One widget, `DrifterWidget` (Glance, `SizeMode.Responsive`), with five layouts chosen
+  from `LocalSize`: 2 × 1, 4 × 1, 2 × 2, 4 × 2, 4 × 4. Adding a size means adding a layout
+  here, not a second provider.
+- **What it shows** comes from `NowPlayingStore`: `PlaybackService` publishes a
+  `NowPlayingSnapshot` on every player event and every 10 s while playing; the store keeps
+  it in memory and saves it to DataStore, so a widget drawn in a fresh process (after a
+  restart, or with the app closed) shows the last track, paused.
+- **What its buttons do** goes through `PlayerConnection`, the same media controller the
+  screens use, from Glance `ActionCallback`s. `withPlayer` waits for the connection and for
+  the service's saved queue before acting. Media3's `MediaButtonReceiver` is declared only
+  for headset/car "play" resumption: on Android 8+ it drops every key except play, so it
+  must not be used for widget buttons.
+- `WidgetUpdater` (started in `DrifterApplication.onCreate`) redraws all widgets when the
+  snapshot, the app theme or the favourites change. No polling, no alarms,
+  `updatePeriodMillis` is 0.
+- Settings are per widget instance, in that instance's Glance preferences state
+  (`WidgetSettings.from` / `writeTo`). `WidgetConfigActivity` edits them; nothing is applied
+  until Save.
+- Widgets are created by the system, not Hilt: dependencies come from `WidgetEntryPoint`.
+- Artwork is decoded on IO at no more than 360 px and shaped in software; it is fitted,
+  never cropped, except that the circle shape shows the centred square.
+- Android Auto: `LibraryBrowser` serves the browse tree (ids in `BrowseIds`); when Auto asks
+  to play one track, `onSetMediaItems` queues the list that track was browsed from.
 
 ## 18. Storage management
 
@@ -228,8 +250,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–5 are implemented and build in CI; pure logic is verified
-(59 tests). Nothing has run on a device. Phases 6–15 are pending.
+As of 2026-12-29 (UTC): phases 1–6 are implemented and build in CI; pure logic is verified
+(66 tests). Nothing has run on a device. Phases 7–15 are pending.
 
 ## 26. Known limitations
 
@@ -252,6 +274,9 @@ See `documentation/known-limitations.md`.
 | Equalizer as horizontal sliders plus a response curve | Standard sliders work with touch, keyboard and screen readers; vertical custom bands would need all of that rebuilt |
 | Lyrics kept in the app database, never written into files | Original media is not modified |
 | Database version 2 with a hand-written migration | Adds the lyrics table without touching existing rows |
+| One resizable widget with five layouts, not five widgets | One entry in the launcher's list; resizing switches layout; one settings model |
+| Widget buttons use the media controller, not media-button broadcasts | Media3's receiver ignores next/previous on Android 8+; one playback path for screens and widgets |
+| Widget state from a saved snapshot, not a live controller | A widget must draw instantly in a cold process without starting the player |
 
 ## 28. Remaining development tasks
 
@@ -261,7 +286,9 @@ See `documentation/known-limitations.md`.
 3. Upgrade the toolchain to current stable (deferred by the owner in favour of features).
 4. Phase 5 leftovers: crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
-5. Phase 6: widgets, Android Auto browse tree.
-6. Phases 7–15 as in the spec.
+5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
+   corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real
+   launchers.
+6. Next: phase 7, the Video Player. Then phases 8–15 as in the spec.
 7. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

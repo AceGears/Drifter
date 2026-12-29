@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 5. Phases 1–5 are written; phases 6–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 6. Phases 1–6 are written; phases 7–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -15,18 +15,18 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493).
 
 | Area | Implementation | Testing | Verification |
 |---|---|---|---|
-| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel; no crossfade, ReplayGain, widgets) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
+| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
 | Music editing | Pending | — | — |
 | Video playback | Pending | — | — |
 | Video editing | Pending | — | — |
-| Home-screen widgets | Pending | — | — |
+| Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
 | Recording systems | Pending | — | — |
 | Export systems | Pending | — | — |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (59 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (66 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -45,6 +45,8 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Effect settings and preset encoding, clamping | 3 |
 | Embedded lyrics (ID3 USLT) decoding in four text encodings | 5 |
 | Artwork accent colour: picking, contrast, readability adjustment | 7 |
+| Now-playing snapshot (what widgets show): encode/decode, bad input, progress, paused copy | 4 |
+| Android Auto browse ids: build, parse, reject unknown | 3 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -104,7 +106,7 @@ and looked at (`tools/render-icons.py`).
 | Background playback, media notification, lock screen | Implemented, builds (Media3 defaults) | None | Device-dependent |
 | Audio focus, pause on headphone unplug | Implemented, builds | None | Device-dependent |
 | Bluetooth / wired headset buttons | Media3 session defaults | None | Device-dependent |
-| Android Auto | Partial: session is browsable (flat track list); full tree in phase 6 | None | Device-dependent |
+| Android Auto | Implemented, builds: see phase 6 | Browse ids: 3 tests | Device-dependent |
 | Play history (recently played, most played) | Implemented, builds | None | Unverified |
 | Sleep timer (fades out, then pauses) | Implemented, builds | None | Unverified |
 | A–B repeat | Implemented, builds | None | Unverified |
@@ -149,9 +151,33 @@ and looked at (`tools/render-icons.py`).
 | Lyrics: automatic pickup of .lrc files beside the audio file | Blocked by Android storage rules without broader file access; import is the supported path | — | — |
 | Lyrics: font choice | Pending | — | — |
 
-## Phases 6–15
+## Phase 6 — widgets and background playback
 
-All pending: widgets and the full Android Auto tree, the whole Video Player, shared
+One widget, "Drifter player", resizable from 2 × 1 to 4 × 4. It picks one of five layouts
+from the space the launcher gives it.
+
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Layouts for 2 × 1, 4 × 1, 2 × 2, 4 × 2, 4 × 4; resizable both ways | Implemented, builds | None | Device-dependent: launchers report sizes differently, One UI Home included |
+| Artwork, title, artist, play/pause, previous, next, tap to open Drifter | Implemented, builds | None | Unverified |
+| Favorite, shuffle, repeat (4 × 2 and 4 × 4 only) | Implemented, builds | None | Unverified |
+| Playback progress (4 × 2 and 4 × 4) | Partial: moves when playback changes and every 10 s while playing, not continuously | None | Unverified |
+| Buttons work when the app is closed: they start the player and resume the saved queue | Implemented, builds | None | Device-dependent (Android's rules for starting playback from the background) |
+| Shows the last track after the app is killed or the phone restarts | Implemented, builds | Snapshot logic: 4 tests | Logic verified; end to end unverified |
+| Updates on track, play state, theme and favorite changes; no polling | Implemented, builds | None | Unverified |
+| Several widgets, each with its own settings | Implemented, builds | None | Unverified |
+| Settings per widget: theme (same as app, dark, light), background opacity, artwork on/off, artwork shape, accent (theme, from artwork, five colours), corners, larger text, compact, which of shuffle/repeat/favorite to show | Implemented, builds | None | Unverified |
+| Settings screen with a preview that follows every setting | Implemented, builds. The preview is drawn by the settings screen at the 4 × 2 size; it is not the launcher's rendering | None | Unverified |
+| Missing artwork shows a note icon | Implemented, builds | None | Unverified |
+| Rounded widget corners and round play button on Android 8–11 | Not available: the platform supports this for widgets from Android 12 | — | — |
+| Android Auto: browse Tracks, Albums, Artists, Playlists, Favorites, Recently played; choosing a track queues the list it is in | Implemented, builds | Browse ids: 3 tests | Device-dependent: needs Android Auto or the Desktop Head Unit |
+| Android Auto voice search | Pending | — | — |
+| Background playback, notification, lock screen | From phase 4, unchanged | None | Device-dependent |
+| Testing on One UI Home and stock launchers (spec §21.5) | Not done: needs a device | — | — |
+
+## Phases 7–15
+
+All pending: the whole Video Player, shared
 editing/project/export infrastructure, the whole Music Editor and voice recorder, the whole
 Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
 visualizers, performance measurement, instrumentation and UI tests, release build
@@ -176,3 +202,13 @@ Once an APK exists, these are the first things to try, in order:
     should be immediate. Try balance and mono with headphones.
 12. Lyrics: play a file with embedded lyrics; import an .lrc; tap a line; adjust timing.
 13. Sleep timer (5 minutes), pitch, A–B repeat, and the Adaptive Artwork theme.
+14. Widget: add "Drifter player" from the home screen's widget list. Save its settings,
+    then resize it through 2 × 1, 4 × 1, 2 × 2, 4 × 2 and 4 × 4. Say which sizes look wrong.
+15. Widget controls with Drifter open, in the background, and swiped away from recents:
+    play/pause, next, previous, favorite, shuffle, repeat. After swiping the app away, the
+    first press of play is the one most likely to fail.
+16. Add a second widget with different settings; restart the phone; both should still
+    show the last track.
+17. Android Auto, if available: Drifter in the media apps, the six categories, play an
+    album. A sideloaded build appears only after "Unknown sources" is switched on in
+    Android Auto's developer settings.
