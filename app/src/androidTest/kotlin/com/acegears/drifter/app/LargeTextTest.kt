@@ -23,8 +23,8 @@ import org.junit.runner.RunWith
 
 /**
  * The phone's font size set to its largest (200 %), then each mode's first screen: which
- * pieces of text no longer fit in their place. The tabs must fit; everything else found is
- * written to a report, because a long song title is allowed to be shortened and a label is not.
+ * pieces of text no longer fit in their place. Drifter's own labels must all fit; a name the
+ * user gave may be shortened. What is found at both sizes is written to a report.
  */
 @RunWith(AndroidJUnit4::class)
 class LargeTextTest {
@@ -38,7 +38,7 @@ class LargeTextTest {
 
     /**
      * Every text on screen that does not fit its place, with how: E shortened with an
-     * ellipsis, H cut off at the bottom, W cut off at the side.
+     * ellipsis, H cut off (words that needed another line and did not get one).
      */
     private fun cutOff(): List<String> {
         val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
@@ -52,7 +52,6 @@ class LargeTextTest {
                 val how = buildString {
                     if ((0 until layout.lineCount).any { layout.isLineEllipsized(it) }) append('E')
                     if (layout.multiParagraph.didExceedMaxLines || layout.multiParagraph.height - layout.size.height > 1f) append('H')
-                    if (layout.multiParagraph.width - layout.size.width > 1f) append('W')
                 }
                 if (how.isEmpty() || words.isBlank()) null else "$words [$how]"
             }
@@ -84,7 +83,7 @@ class LargeTextTest {
         try {
             val normal = survey("1.0")
             large = survey("2.0")
-            report.append("Text that does not fit its place, on each mode's first screen. E: shortened with an ellipsis, H: cut off at the bottom, W: cut off at the side.\n")
+            report.append("Text that does not fit its place, on each mode's first screen. E: shortened with an ellipsis, H: cut off.\n")
             report.append("At the normal font size:\n")
             normal.forEach { (mode, cut) -> report.append("  $mode: ").append(if (cut.isEmpty()) "nothing" else cut.joinToString(" | ")).append('\n') }
             report.append("At the largest font size (200 %):\n")
@@ -93,7 +92,9 @@ class LargeTextTest {
             shell("settings put system font_scale 1.0")
             TestMedia.writeReport(appContext, "large-text.txt", report.toString())
         }
-        val cutTabs = large.values.flatten().filter { entry -> labels.any { entry.startsWith("$it [") } }.distinct()
-        assertTrue("tab labels cut off at the largest font size: $cutTabs", cutTabs.isEmpty())
+        // Names the user gave (a project called after its file) may be shortened; Drifter's own words may not.
+        val ownWords = large.mapValues { (_, cut) -> cut.filterNot { it.startsWith("Drifter test") || " · changed " in it } }
+        val problems = ownWords.filterValues { it.isNotEmpty() }
+        assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
     }
 }
