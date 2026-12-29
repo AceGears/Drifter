@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 8. Phases 1–8 are written; phases 9–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 9. Phases 1–9 are written; phases 10–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -16,17 +16,17 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Area | Implementation | Testing | Verification |
 |---|---|---|---|
 | Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
-| Music editing | Pending | — | — |
+| Music editing | Partial (one sound at a time: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, export to M4A/WAV; no multi-track, effects, speed or pitch) | Unit tests for every edit, the renderer, waveform peaks, WAV files | That logic verified; nothing verified on a device |
 | Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing | That logic verified; nothing verified on a device |
 | Video editing | Pending | — | — |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
-| Recording systems | Pending | — | — |
+| Recording systems | Partial (voice recorder; no screen or camera recording) | WAV header tests only | Unverified; device-dependent |
 | Export systems | Partial (one video at a time: trim, resize, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC/WAV output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (127 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (149 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -61,6 +61,11 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Project file format: round trip, unknown fields, newer format refused, damaged files, repair of bad clip times | 5 |
 | Export sums: sizes on offer, output dimensions, bitrates, size estimates | 5 |
 | Export file names: unsafe characters, suggestions, never reusing a taken name | 3 |
+| Sound edits: delete, keep, silence, insert silence, duplicate, copy/paste, reverse, amplify, fades, clamping, joining pieces, stereo | 11 |
+| Sound renderer and loudness peak | 2 |
+| Waveform peaks and their mapping through an edit | 2 |
+| WAV header: write, read, reject others, length cap | 3 |
+| Music Editor projects: file format round trip, format 1 still opens, exact WAV size | 3 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -296,9 +301,69 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | Frame rate, exact bitrate fields, HDR choice, estimated time, batch setup, 8K presets | Pending | — |
 | Joining several clips, transitions, effects, text | Pending (phases 9–10); the model and exporter accept several clips but no screen builds them | — |
 
-## Phases 9–15
+## Phase 9 — Music Editor and voice recorder
 
-All pending: the whole Music Editor and voice recorder, the whole
+The Music Editor tab opens a song from the library, any sound file, or a new recording in a
+waveform editor. Everything is **implemented, builds** and unverified on a device unless it
+says otherwise. This is a first, single-track editor; the spec's list is far longer and the
+gaps are named below.
+
+### Home and workspace (spec §6.1, §6.2)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Open from the music library (with search), open any audio file, voice recorder, recent projects, link to exports | Implemented, builds | None |
+| Waveform of the edited sound | Implemented, builds: drawn from min/max peaks of 256-frame buckets | Peaks and mapping: unit tests |
+| Selection by dragging, with movable edges; playhead by tapping | Implemented, builds | None |
+| Pinch to zoom, two-finger scroll; zoom buttons and a scroll slider | Implemented, builds | None |
+| Sliders for the playhead and the selection (no gesture needed) | Implemented, builds | None |
+| Timecode to a tenth of a second | Implemented, builds | None |
+| Preview playback of the edit as it stands; loop the selection or the whole | Implemented, builds: rendered live from the edit, the same code path as export | Renderer: unit tests |
+| Undo and redo; automatic saving; reopening a project | Implemented, builds | History and file format: unit tests |
+| Original file never changed | The source is opened for reading only; edits live in the project | By construction |
+| Multi-track timeline, level meters, track controls, markers, snapping, original/edited comparison | Pending | — |
+
+### Tools (spec §6.3)
+
+| Tool | Implementation | Testing |
+|---|---|---|
+| Trim to selection, cut out, delete, split by cutting, duplicate, copy and paste, insert silence, silence a range | Implemented, builds | Unit tests |
+| Reverse | Implemented, builds | Unit tests |
+| Volume up/down (±24 dB), amplify, reduce | Implemented, builds; output is clipped at full scale, not wrapped | Unit tests |
+| Normalize (loudest moment to 1 dB under full scale) | Implemented, builds | Peak measurement: unit test |
+| Fade in, fade out (straight-line) | Implemented, builds. A fade over an earlier fade is approximated | Unit tests |
+| Merge or join several files, crossfade, remove silence, rearrange by dragging, loop audio | Pending | — |
+| Compression, limiting, noise gate, volume envelopes, custom fade curves | Pending | — |
+| Speed, tempo and pitch | Pending | — |
+| Equalizer, echo, reverb, chorus, distortion, flanger, delay, noise reduction, voice effects, filters, effect presets | Pending | — |
+| Multi-track mixing, pan, mute/solo, ducking, master effects | Pending | — |
+
+### Export and conversion (spec §6.5)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests |
+| Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | None |
+| Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — |
+| MP3, FLAC, OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending | — |
+
+### Voice recorder (spec §6.4)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Record from the microphone as 16-bit WAV at 16, 44.1 or 48 kHz, mono or stereo | Implemented, builds. Falls back to mono, and says so, where stereo is refused | Device-dependent |
+| Save as WAV or M4A (encoded after recording; WAV is kept if encoding fails) | Implemented, builds | Device-dependent |
+| Pause and resume, timer, level meter, moving outline of recent loudness | Implemented, builds | None |
+| Automatic file name (date and time); saved to Music/Drifter | Implemented, builds. Android 8–9: saved in Drifter's own folder on shared storage | None |
+| Optional noise suppression | Implemented, builds: the phone's own, offered only where the phone has it | Device-dependent |
+| Recording continues in the background, with a notification | Implemented, builds (microphone foreground service) | Device-dependent |
+| Recovery after an interruption | Implemented, builds: the file is written as it goes; one cut short is finished and saved at the next start | Header repair logic: unit tests |
+| Open the recording in the editor | Implemented, builds | None |
+| Bitrate choice for M4A (fixed at 128 kbit/s), choosing the save location | Pending | — |
+
+## Phases 10–15
+
+All pending: the whole
 Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
 visualizers, performance measurement, instrumentation and UI tests, release build
 verification.
@@ -350,6 +415,15 @@ Once an APK exists, these are the first things to try, in order:
     "Interrupted" and offer "Export again".
 26. In Exports and projects: continue a project, rename, duplicate and delete one. Move the
     source video in a file manager, continue its project: it should ask for the file.
-27. Android Auto, if available: Drifter in the media apps, the six categories, play an
+27. Music Editor: open a song from the library. Check the waveform, drag a selection, play
+    it, loop it. Try each tool and Undo/Redo. Listen for clicks at cuts and for clipping
+    after Louder. Close, reopen the project from Recent projects: the edits should be there.
+28. Export the edit as M4A and as WAV; play both from Exports and projects.
+29. Voice recorder: record, pause, resume, stop. Find the file in Music/Drifter. Record
+    with the screen off and with Drifter in the background. Start a recording, force-stop
+    Drifter, reopen: a "Recovered recording" should appear.
+30. Open a long file (20 minutes or more) in the editor and say how long it takes and
+    whether scrolling and zooming stay smooth.
+31. Android Auto, if available: Drifter in the media apps, the six categories, play an
     album. A sideloaded build appears only after "Unknown sources" is switched on in
     Android Auto's developer settings.

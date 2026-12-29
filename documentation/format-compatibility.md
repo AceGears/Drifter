@@ -85,12 +85,21 @@ sound is not, the video plays silently and the player says why.
 |---|---|---|---|---|
 | Video | MP4 | H.264 video, AAC sound | Works on every device with an H.264 encoder (all Android phones) | Size and bitrate limits are the encoder's |
 | Video | MP4 | H.265 video, AAC sound | Offered only when the phone has an H.265 encoder | |
-| Sound only | M4A (MP4 container) | AAC, 96–320 kbit/s | Works on every device | From a video's sound track |
-| MP3, FLAC, WAV, OGG, Opus | — | — | Not available | Planned with the Music Editor |
+| Sound only | M4A (MP4 container) | AAC, 96–320 kbit/s | Works on every device | From a video's sound track, or an edit in the Music Editor |
+| Sound only | WAV | 16-bit PCM, the source's sample rate and channels | Works on every device | From the Music Editor and the voice recorder; exact, large |
+| MP3, FLAC, OGG, Opus | — | — | Not available | Android has no MP3 encoder; the others are not built |
 | MKV, WebM, AV1, VP9 | — | — | Not available | |
 
 Sources an export can read are the same as playback: if the player cannot decode a file's
 picture or sound, the exporter cannot either, and says so.
+
+## Music Editor input
+
+The editor opens whatever the phone can decode to plain samples: the audio table above
+applies (MP3, AAC/M4A, FLAC, WAV, OGG Vorbis, Opus, AMR; ALAC, AC-3 and DTS only where the
+phone has a decoder). The sound track of a video file can be opened too. More than two
+channels are reduced to the front left and right. High-resolution sources are edited at 16
+bits.
 
 ## How unsupported files behave
 

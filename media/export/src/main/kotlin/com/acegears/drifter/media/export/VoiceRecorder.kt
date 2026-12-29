@@ -131,6 +131,8 @@ class VoiceRecorder @Inject constructor(
     }
 
     fun resume() {
+        // After a failure the recording thread is gone: what exists can be saved or discarded, not continued.
+        if (worker?.isAlive != true) return
         if (_state.value.status == RecorderStatus.PAUSED) {
             paused = false
             _state.update { it.copy(status = RecorderStatus.RECORDING) }
@@ -272,6 +274,8 @@ class VoiceRecorder @Inject constructor(
         } catch (_: InterruptedException) {
             // Asked to end while paused.
         } finally {
+            // Ended by a failure, not by Stop: show it as paused, with what was recorded still there to save.
+            if (!stopRequested) _state.update { it.copy(status = RecorderStatus.PAUSED, level = 0f) }
             try {
                 suppressor?.release()
                 record?.release()

@@ -124,8 +124,9 @@ fun ExportsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            "Projects hold only your edits, not copies of your media. Working files are partial exports " +
-                                "left behind by an export that was interrupted. Exported files are yours and are not counted.",
+                            "Projects hold only your edits, not copies of your media. Working files are sounds decoded for " +
+                                "editing and partial exports; removing them is safe, and a sound is decoded again when next " +
+                                "opened. Exported files are yours and are not counted.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

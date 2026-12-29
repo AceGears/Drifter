@@ -8,8 +8,8 @@ Updated 2026-12-29 (UTC).
   Android SDK; GitHub Actions compiled it and produced the debug APK. Nothing has run on a
   device or emulator, so every behaviour that depends on Android is unverified. Expect
   runtime bugs on first use.
-- **Two of the four modes are not built.** Music Editor and Video Editor show a "Not built
-  yet" screen and contain no controls.
+- **One of the four modes is not built.** The Video Editor shows a "Not built yet" screen
+  and contains no controls. The Music Editor is a first, single-track version.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
 
@@ -77,15 +77,44 @@ Updated 2026-12-29 (UTC).
   frame-by-frame stepping, sleep timer, video playlists or audio delay yet.
 - Formats: see `documentation/format-compatibility.md`. WMV and OGV (Theora) do not play.
 
+## Music Editor and voice recorder
+
+- Never run on a device. The waveform, the gestures, preview playback, the encoder and the
+  recorder are all untried.
+- One sound at a time. No multi-track mixing, no joining of several files, no effects, no
+  speed or pitch change, no markers. These are most of the specification's list.
+- Opening a sound decodes it to working storage first: about 10 MB per minute of stereo.
+  Sounds longer than 30 minutes are refused for now. Surround sound is opened as its front
+  left and right channels only.
+- The sample rate and channel count of the source are kept; they cannot be converted.
+- Edits are exact to the sample, but there is no smoothing at cut points, so a cut in the
+  middle of a loud passage can click. A short fade either side hides it.
+- A fade applied over an earlier fade is drawn as a straight line between its end values,
+  which is close to, but not exactly, the two fades multiplied.
+- The playhead shown during preview is corrected for the sound still in the output buffer,
+  but can be off by a few hundredths of a second. Dragging the playhead slider while
+  playing restarts playback at each step.
+- A project is tied to the exact file it was made from. If the file changes or cannot be
+  read, the project says so and cannot be opened; there is no relinking for sound projects
+  yet.
+- Export is M4A (AAC) or 16-bit WAV. No MP3, FLAC or OGG; no tags or artwork are written.
+  If the phone's AAC encoder refuses a sample rate, the export fails and suggests WAV.
+- Voice recorder: on Android 8–9 recordings are saved in Drifter's own folder on shared
+  storage, not in Music, and are not listed in the music library. M4A recordings are
+  encoded after Stop, which takes a moment. Whether stereo recording, 48 kHz and noise
+  suppression work depends on the phone.
+- A recording that fails part-way (another app takes the microphone, storage fills) stops
+  and shows as paused, with what was recorded still there to save.
+
 ## Exporting and projects
 
 - No export has ever been run: this code was compiled, not tried. Which sizes, codecs and
   bitrates a phone's encoder accepts is decided by the phone; where it refuses, Drifter
   asks for the nearest it supports, and otherwise reports the failure.
-- Only one video per export, from the Video tab. There is no way yet to join clips, or to
-  convert an audio file.
-- Output is MP4 (H.264 or H.265 with AAC sound) or M4A (AAC). No MP3, FLAC, WAV, OGG, MKV
-  or WebM output.
+- Only one video per export from the Video tab, and one sound per export from the Music
+  Editor. There is no way yet to join clips.
+- Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV.
+  No MP3, FLAC, OGG, MKV or WebM output.
 - Trimming re-encodes the video. A video is copied without re-encoding only when its
   length, size and format are all left as they are.
 - The part to keep is chosen with a slider and one-second buttons, without a preview of the

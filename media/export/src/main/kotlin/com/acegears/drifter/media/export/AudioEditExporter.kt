@@ -40,7 +40,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
             return ExportOutcome.Failed("The source file has changed since this project was made, so its edits no longer fit it.")
         }
         return withContext(Dispatchers.Default) {
-            decoded.openSource().use { source ->
+            val opened = try {
+                decoded.openSource()
+            } catch (_: IOException) {
+                // The decoded copy was cleared from working storage a moment ago.
+                return@withContext ExportOutcome.Failed("The sound's working copy is gone. Open the project again and export once more.")
+            }
+            opened.use { source ->
                 val renderer = AudioRenderer(edit, source)
                 try {
                     when (project.audio.format) {

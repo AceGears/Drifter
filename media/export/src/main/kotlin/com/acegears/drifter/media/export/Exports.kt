@@ -71,6 +71,7 @@ class ExportRepository @Inject constructor(
     private val dao: ExportDao,
     private val coordinator: ExportCoordinator,
     private val output: MediaOutput,
+    private val pcm: PcmStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -134,9 +135,11 @@ class ExportRepository @Inject constructor(
         }
     }
 
-    suspend fun temporaryBytes(): Long = coordinator.temporaryBytes()
+    /** Space used by working files: sounds decoded for editing, and partial exports. */
+    suspend fun temporaryBytes(): Long = coordinator.temporaryBytes() + pcm.bytes()
 
-    suspend fun clearTemporaryFiles(): Long = coordinator.clearTemporaryFiles()
+    /** Removes working files. Nothing of the user's is touched; a sound is decoded again when next opened. */
+    suspend fun clearTemporaryFiles(): Long = coordinator.clearTemporaryFiles() + pcm.clear()
 
     private fun startService() {
         ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.ACTION_RUN))

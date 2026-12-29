@@ -46,21 +46,22 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
+| `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
 
-Modules for the editors, recording and visualizers are added in the
+Modules for the video editor, screen and camera recording and visualizers are added in the
 phase that fills them. There are no empty modules.
 
 ## 5. Technology stack
@@ -105,8 +106,8 @@ coroutines 1.10.2 · JUnit 4.13.2.
   `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
-- Now Playing, Settings, Equalizer, Lyrics, Exports, export setup and the video player are
-  overlays above the pager, kept as a stack so one can open over another. They are drawn
+- Now Playing, Settings, Equalizer, Lyrics, Exports, export setup, the voice recorder, the
+  sound editor and the video player are overlays above the pager, kept as a stack so one can open over another. They are drawn
   in the order written in `DrifterRoot`, so an overlay that opens from another must be
   declared after it. While any is open, swiping between
   modes is disabled and the system back gesture closes the top one. The video player takes
@@ -171,10 +172,29 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 12. Audio editing architecture
 
-Not started (phase 9). It builds on §16: an audio `Project`, `ProjectEditor`, `EditHistory`
-and `ProjectStore` already exist. Still to design: waveform peaks cached per file, a
-preview player for a project, audio effects, and an audio exporter for formats
-Transformer cannot write.
+- A Music Editor project is a `Project` of kind AUDIO whose `audioEdit` is set: an
+  `AudioEdit` is an ordered list of `AudioSegment`s, each a range of the one decoded source
+  (or silence) with a straight-line loudness ramp and a reversed flag. `AudioEditor` (pure,
+  tested) holds every operation; each returns a new edit, and neighbouring pieces that play
+  as one are joined again so edits do not pile up fragments. Positions are in frames.
+- The source is decoded once by `PcmStore` (MediaExtractor + MediaCodec) to 16-bit samples
+  in `cacheDir/pcm`, with min/max peaks per 256 frames beside it. The key is the URI plus
+  the file's length. Android may clear this cache; the sound is then decoded again.
+  `DecodedAudio.openSource()` gives each user its own memory-mapped reader.
+- `AudioRenderer` (pure, tested) turns any stretch of an edit into samples. Preview
+  (`EditPlayer`, an `AudioTrack` fed from a thread), export (`AudioEditExporter`: WAV
+  written directly, M4A through MediaCodec AAC and MediaMuxer) and normalize all use it,
+  so what is heard is what is exported.
+- `EditedWaveform.columns` maps the source's peaks through the edit for drawing, so the
+  waveform follows edits without touching the samples.
+- An edit only fits the exact samples it was made from: opening and exporting check the
+  sample rate, channel count and frame count and refuse a file that has changed.
+- Export of an audio edit goes through the same queue as video (§16); `ExportCoordinator`
+  picks `AudioEditExporter` when `project.audioEdit` is set.
+- Not built: multi-track, effects, speed/pitch, crossfades, relinking. An effect that
+  changes length (speed) will need the segment model extended, not bolted on.
+- `CancellationException` is an `IllegalStateException`. Any `catch (IllegalStateException)`
+  around suspending MediaCodec work must rethrow cancellation first (see `PcmStore`).
 
 ## 13. Video editing architecture
 
@@ -184,7 +204,15 @@ into a Transformer `Composition`. Still to design: the timeline, preview with
 
 ## 14. Recording architecture
 
-Not started (phases 9 and 11): `AudioRecord`, CameraX, `MediaProjection`.
+- Voice: `VoiceRecorder` (`@Singleton`) reads `AudioRecord` on its own thread and appends
+  16-bit samples to a WAV file in `filesDir/recordings`, whose header already states the
+  format. Stop rewrites the header with the true length, optionally encodes to M4A, saves
+  to Music/Drifter through `MediaOutput`, then deletes the private copy. A file left behind
+  by a kill is repaired from its length and saved at the next start (`recoverAfterRestart`).
+- `RecorderService` (foreground, type microphone, not exported) exists only to keep the
+  microphone while Drifter is in the background; it stops when the recorder is idle.
+- The microphone permission is asked for when Record is pressed.
+- Screen and camera recording: not started (phase 11): CameraX, `MediaProjection`.
 
 ## 15. Rendering architecture
 
@@ -258,8 +286,10 @@ Not started. Compose draws all current UI; no custom GPU rendering yet.
 - Writing: only new files, only from an export. Either a new MediaStore entry in
   `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
   the user created with the system picker. No write-storage permission is requested.
-- Private storage: `filesDir/projects` (project files) and `cacheDir/export-tmp` (the
-  export being written; cleared on start and from the Exports screen).
+- Private storage: `filesDir/projects` (project files), `filesDir/recordings` (a recording
+  in progress), `cacheDir/export-tmp` (the export being written) and `cacheDir/pcm` (sounds
+  decoded for editing). The two cache folders are "working files" on the Exports screen and
+  can be removed there.
 - Files are never copied; a `Track` carries the content URI of the original.
 - Playlist import/export uses the Storage Access Framework, so no extra permission.
 - System backup and device transfer are switched off: rows are keyed by this device's
@@ -278,9 +308,10 @@ conflated.
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
   widget provider and the widget settings activity. The export service is not exported.
-- Permissions beyond reading media: foreground service (playback, and data sync / media
-  processing for exports), wake lock, and notifications (asked when the first export
-  starts; an export runs without it).
+- Permissions beyond reading media: foreground service (playback; data sync / media
+  processing for exports; microphone for recording), wake lock, notifications (asked when
+  the first export starts; an export runs without it) and the microphone (asked when
+  Record is first pressed).
 - Every `PendingIntent` Drifter creates is immutable. The picture-in-picture button's
   broadcast is limited to this package and received by a receiver that is not exported.
   Widget buttons use Glance's own pending intents, which name this app's components.
@@ -329,8 +360,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–8 are implemented and build in CI; pure logic is verified
-(127 tests). Nothing has run on a device. Phases 9–15 are pending.
+As of 2026-12-29 (UTC): phases 1–9 are implemented and build in CI; pure logic is verified
+(149 tests). Nothing has run on a device. Phases 10–15 are pending.
 
 ## 26. Known limitations
 
@@ -365,6 +396,10 @@ See `documentation/known-limitations.md`.
 | Export to a working file, then copy to its destination | Transformer writes to a path; MediaStore and picked documents are streams. Costs twice the space for a moment |
 | Export in a foreground service, queue in the database | An export must outlive the screen, and an interrupted one must be visible and repeatable after a restart |
 | Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
+| Own sample-level audio engine instead of Transformer for sound edits | Fades, reversal, silence and sample-exact cuts, all testable off-device, and one renderer for preview and export |
+| Decode the whole source to working storage before editing | Random access to any sample for preview, reversal and waveform; costs space, bounded by a 30-minute limit |
+| Record to WAV, convert afterwards | A recording written as plain samples survives a crash and can be repaired from its length |
+| Project file format 2 | Adds `audioEdit` and the audio file type; format 1 files still open |
 
 ## 28. Remaining development tasks
 
@@ -384,6 +419,9 @@ See `documentation/known-limitations.md`.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
    estimated time; resuming an interrupted export.
-8. Next: phase 9, the Music Editor and voice recorder. Then 10–15 as in the spec.
-9. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+8. Phase 9 leftovers (most of spec §6.3): multi-track mixing, joining files, crossfades,
+   effects, equalizer, speed and pitch, compression, markers, level meters; MP3/FLAC/OGG
+   output, tags and artwork; relinking sound projects; M4A bitrate for recordings.
+9. Next: phase 10, the Video Editor. Then 11–15 as in the spec.
+10. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.
