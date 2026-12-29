@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 61 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 65 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 61 tests are skipped (those that play, edit or export a file from the media library),
+  of the 65 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 61 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 65 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -132,8 +132,17 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Never run on a phone. On the emulator a sound was decoded, edited and exported exactly
   as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
   own encoder and the recorder are all untried.
-- One sound at a time. No multi-track mixing, no joining of several files, no effects, no
-  speed or pitch change, no markers. These are most of the specification's list.
+- One sound at a time. No multi-track mixing, no joining of several files, no effects,
+  no markers. These are most of the specification's list.
+- Tempo and pitch are set for the whole sound, not for a part of it. The result's length
+  and pitch are measured on the emulator; **how it sounds has not been heard by anyone**:
+  the method (overlapping short pieces) can leave a slight flutter on held notes and
+  soften sharp attacks, more so the further from the recorded speed. Whether a slow
+  phone keeps up while previewing is not known; the export does not depend on it.
+- The waveform, the times beside it and the selection stay in the sound's own time when
+  a tempo is set; the line under the tools says how long the result is.
+- Normalize measures the sound before tempo and pitch; after a pitch change the loudest
+  moment can be slightly higher and is then held at the limit.
 - Opening a sound decodes it to working storage first: about 10 MB per minute of stereo.
   Sounds longer than 30 minutes are refused for now. Surround sound is opened as its front
   left and right channels only.
@@ -148,8 +157,12 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - A project is tied to the exact file it was made from. If the file changes or cannot be
   read, the project says so and cannot be opened; there is no relinking for sound projects
   yet.
-- Export is M4A (AAC) or 16-bit WAV. No MP3, FLAC or OGG; no tags or artwork are written.
-  If the phone's AAC encoder refuses a sample rate, the export fails and suggests WAV.
+- Export is M4A (AAC), FLAC (exact, about half the size of WAV) or 16-bit WAV. No tags or
+  artwork are written. If the phone's encoder refuses a sound, the export fails and
+  suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
+- **No MP3 output, and none is possible as things are**: Android has no MP3 encoder, and
+  adding one means a third-party library built for the phone, which has not been decided.
+  No OGG output yet.
 - Voice recorder: on Android 8–9 recordings are saved in Drifter's own folder on shared
   storage, not in Music, and are not listed in the music library. M4A recordings are
   encoded after Stop, which takes a moment. Whether stereo recording, 48 kHz and noise
@@ -286,7 +299,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   does (Drifter has to ask for it to be read).
 - One video per export from the Video tab, one sound per export from the Music Editor;
   several clips are joined in the Video Editor.
-- Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV.
+- Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV or FLAC.
   No MP3, FLAC, OGG, MKV or WebM output.
 - Trimming re-encodes the video. A video is copied without re-encoding only when its
   length, size and format are all left as they are.

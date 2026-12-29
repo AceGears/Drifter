@@ -58,9 +58,9 @@ measured on the exported samples, then the control with a test through the scree
 
 | Step | What | State |
 |---|---|---|
-| C2.1 | FLAC output: lossless, by the phone's encoder, with the sound's length written into the file afterwards | see below |
-| C2.2 | Speed and pitch of the whole edited sound: tempo without changing pitch, pitch without changing tempo, both pure (a resampler and an overlap-add time stretcher beside `AudioRenderer`), as a last stage so the cuts and their positions stay as they are | next |
-| C2.3 | Effects that keep the length: the player's equalizer chain applied to an edit; smoothing (a short crossfade) at cuts | pending |
+| C2.1 | FLAC output: lossless, by the phone's encoder, with the sound's length written into the file afterwards | done: 12 unit tests; an emulator test exports an edit as FLAC, reads the length from the file, decodes it with Android and compares every sample; measured on every emulator from Android 8.0 to 17 |
+| C2.2 | Tempo and pitch of the whole edited sound: tempo without changing pitch, pitch without changing tempo, as a last stage so the cuts and their positions stay as they are | done: 19 unit tests (a stretcher and a resampler, pure); 2 emulator tests measure the exported samples (twice the tempo: half as long at the same pitch; an octave up: as long, twice as high); a test through the screen sets the tempo, undoes and redoes it and exports. Not built: a speed for one part only. Not known: how it sounds to an ear, and whether a slow phone keeps up in the preview |
+| C2.3 | Effects that keep the length: the player's equalizer chain applied to an edit; smoothing (a short crossfade) at cuts | next |
 | C2.4 | Joining files: an edit made of several sources, which the model (one source) must be extended for | pending |
 | C2.5 | A second track mixed under the first (music under a voice) | pending |
 | — | MP3 output | **not possible as things are**: Android has no MP3 encoder, and adding one means a third-party library built for the phone. Not done without the owner's say; M4A and FLAC cover small and exact |
