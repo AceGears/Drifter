@@ -83,3 +83,44 @@ enum class CarouselStyle(val key: String, val label: String) {
 enum class CollectionKind { ALBUM, ARTIST, GENRE, FOLDER, PLAYLIST }
 
 data class CollectionRef(val kind: CollectionKind, val key: String, val title: String)
+
+/** One video file listed by MediaStore. [width] and [height] are 0 when the system does not know them. */
+data class Video(
+    val id: Long,
+    val uri: String,
+    val title: String,
+    val fileName: String,
+    val folderPath: String,
+    val durationMs: Long,
+    val width: Int,
+    val height: Int,
+    val sizeBytes: Long,
+    val mimeType: String,
+    val dateAddedSec: Long,
+    val dateModifiedSec: Long,
+)
+
+/** What Drifter remembers about a video. It lives apart from the file and never changes it. */
+data class VideoState(
+    val videoId: Long,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val lastPlayedAtMs: Long = 0,
+    val completed: Boolean = false,
+    val favorite: Boolean = false,
+    val hidden: Boolean = false,
+    /** A subtitle file the user chose for this video, as a document URI; empty when none. */
+    val subtitleUri: String = "",
+)
+
+data class VideoFolder(val path: String, val videoCount: Int) {
+    val name: String get() = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
+}
+
+enum class VideoSort(val label: String) {
+    NAME("Name"),
+    DATE_ADDED("Date added"),
+    DURATION("Duration"),
+    RESOLUTION("Resolution"),
+    SIZE("Size"),
+}

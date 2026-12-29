@@ -14,6 +14,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.core.model.TrackSort
+import com.acegears.drifter.core.model.VideoSort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
@@ -60,6 +61,32 @@ data class UserPreferences(
     val lyricsTextScale: Float = 1f,
     /** What was last playing, encoded by `NowPlayingSnapshot.encode()`; drawn by widgets. */
     val nowPlayingSnapshot: String = "",
+    // Video library
+    val videoSort: VideoSort = VideoSort.DATE_ADDED,
+    val videoSortDescending: Boolean = true,
+    val videoGrid: Boolean = true,
+    val videoExcludedFolders: Set<String> = emptySet(),
+    // Video player
+    val videoResume: Boolean = true,
+    val videoSkipSeconds: Int = 10,
+    val videoControlsHideSeconds: Int = 3,
+    /** Saved as `AspectMode.key`. */
+    val videoAspect: String = "fit",
+    val videoAutoPip: Boolean = true,
+    val videoGestureDoubleTap: Boolean = true,
+    val videoGestureSeek: Boolean = true,
+    val videoGestureBrightness: Boolean = true,
+    val videoGestureVolume: Boolean = true,
+    val videoGestureZoom: Boolean = true,
+    val videoGestureHoldSpeed: Boolean = true,
+    // Subtitles
+    val subtitleTextScale: Float = 1f,
+    /** One of "white", "yellow", "cyan", "green". */
+    val subtitleColor: String = "white",
+    val subtitleOutline: Boolean = true,
+    val subtitleBackgroundPercent: Int = 0,
+    /** Distance from the bottom of the picture area, as a percentage of its height. */
+    val subtitleBottomPercent: Int = 6,
 ) {
     /** The mode to show at launch. */
     val startMode: AppMode get() = if (openLastMode) lastMode else defaultMode
@@ -104,6 +131,35 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setLyricsTextScale(scale: Float) = store.edit { it[Keys.LYRICS_SCALE] = scale.coerceIn(0.8f, 1.6f) }.unit()
 
     suspend fun setNowPlayingSnapshot(encoded: String) = store.edit { it[Keys.NOW_PLAYING] = encoded }.unit()
+
+    suspend fun setVideoSort(sort: VideoSort, descending: Boolean) = store.edit {
+        it[Keys.VIDEO_SORT] = sort.name
+        it[Keys.VIDEO_SORT_DESC] = descending
+    }.unit()
+    suspend fun setVideoGrid(on: Boolean) = store.edit { it[Keys.VIDEO_GRID] = on }.unit()
+    suspend fun setVideoFolderExcluded(path: String, excluded: Boolean) {
+        if (path.isBlank()) return
+        store.edit {
+            val current = it[Keys.VIDEO_EXCLUDED].orEmpty()
+            it[Keys.VIDEO_EXCLUDED] = if (excluded) current + path else current - path
+        }
+    }
+    suspend fun setVideoResume(on: Boolean) = store.edit { it[Keys.VIDEO_RESUME] = on }.unit()
+    suspend fun setVideoSkipSeconds(seconds: Int) = store.edit { it[Keys.VIDEO_SKIP] = seconds.coerceIn(5, 60) }.unit()
+    suspend fun setVideoControlsHideSeconds(seconds: Int) = store.edit { it[Keys.VIDEO_HIDE] = seconds.coerceIn(2, 10) }.unit()
+    suspend fun setVideoAspect(key: String) = store.edit { it[Keys.VIDEO_ASPECT] = key }.unit()
+    suspend fun setVideoAutoPip(on: Boolean) = store.edit { it[Keys.VIDEO_AUTO_PIP] = on }.unit()
+    suspend fun setVideoGestureDoubleTap(on: Boolean) = store.edit { it[Keys.VIDEO_G_DOUBLE_TAP] = on }.unit()
+    suspend fun setVideoGestureSeek(on: Boolean) = store.edit { it[Keys.VIDEO_G_SEEK] = on }.unit()
+    suspend fun setVideoGestureBrightness(on: Boolean) = store.edit { it[Keys.VIDEO_G_BRIGHTNESS] = on }.unit()
+    suspend fun setVideoGestureVolume(on: Boolean) = store.edit { it[Keys.VIDEO_G_VOLUME] = on }.unit()
+    suspend fun setVideoGestureZoom(on: Boolean) = store.edit { it[Keys.VIDEO_G_ZOOM] = on }.unit()
+    suspend fun setVideoGestureHoldSpeed(on: Boolean) = store.edit { it[Keys.VIDEO_G_HOLD_SPEED] = on }.unit()
+    suspend fun setSubtitleTextScale(scale: Float) = store.edit { it[Keys.SUB_SCALE] = scale.coerceIn(0.6f, 2.5f) }.unit()
+    suspend fun setSubtitleColor(key: String) = store.edit { it[Keys.SUB_COLOR] = key }.unit()
+    suspend fun setSubtitleOutline(on: Boolean) = store.edit { it[Keys.SUB_OUTLINE] = on }.unit()
+    suspend fun setSubtitleBackgroundPercent(percent: Int) = store.edit { it[Keys.SUB_BACKGROUND] = percent.coerceIn(0, 100) }.unit()
+    suspend fun setSubtitleBottomPercent(percent: Int) = store.edit { it[Keys.SUB_BOTTOM] = percent.coerceIn(0, 80) }.unit()
 
     suspend fun addCustomEqPreset(encoded: String) {
         store.edit { it[Keys.EQ_PRESETS] = it[Keys.EQ_PRESETS].orEmpty() + encoded }
@@ -150,6 +206,26 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             carouselSingleStep = prefs[Keys.CAROUSEL_SINGLE_STEP] ?: defaults.carouselSingleStep,
             lyricsTextScale = prefs[Keys.LYRICS_SCALE] ?: defaults.lyricsTextScale,
             nowPlayingSnapshot = prefs[Keys.NOW_PLAYING] ?: defaults.nowPlayingSnapshot,
+            videoSort = enumOr(prefs[Keys.VIDEO_SORT], defaults.videoSort),
+            videoSortDescending = prefs[Keys.VIDEO_SORT_DESC] ?: defaults.videoSortDescending,
+            videoGrid = prefs[Keys.VIDEO_GRID] ?: defaults.videoGrid,
+            videoExcludedFolders = prefs[Keys.VIDEO_EXCLUDED] ?: defaults.videoExcludedFolders,
+            videoResume = prefs[Keys.VIDEO_RESUME] ?: defaults.videoResume,
+            videoSkipSeconds = prefs[Keys.VIDEO_SKIP] ?: defaults.videoSkipSeconds,
+            videoControlsHideSeconds = prefs[Keys.VIDEO_HIDE] ?: defaults.videoControlsHideSeconds,
+            videoAspect = prefs[Keys.VIDEO_ASPECT] ?: defaults.videoAspect,
+            videoAutoPip = prefs[Keys.VIDEO_AUTO_PIP] ?: defaults.videoAutoPip,
+            videoGestureDoubleTap = prefs[Keys.VIDEO_G_DOUBLE_TAP] ?: defaults.videoGestureDoubleTap,
+            videoGestureSeek = prefs[Keys.VIDEO_G_SEEK] ?: defaults.videoGestureSeek,
+            videoGestureBrightness = prefs[Keys.VIDEO_G_BRIGHTNESS] ?: defaults.videoGestureBrightness,
+            videoGestureVolume = prefs[Keys.VIDEO_G_VOLUME] ?: defaults.videoGestureVolume,
+            videoGestureZoom = prefs[Keys.VIDEO_G_ZOOM] ?: defaults.videoGestureZoom,
+            videoGestureHoldSpeed = prefs[Keys.VIDEO_G_HOLD_SPEED] ?: defaults.videoGestureHoldSpeed,
+            subtitleTextScale = prefs[Keys.SUB_SCALE] ?: defaults.subtitleTextScale,
+            subtitleColor = prefs[Keys.SUB_COLOR] ?: defaults.subtitleColor,
+            subtitleOutline = prefs[Keys.SUB_OUTLINE] ?: defaults.subtitleOutline,
+            subtitleBackgroundPercent = prefs[Keys.SUB_BACKGROUND] ?: defaults.subtitleBackgroundPercent,
+            subtitleBottomPercent = prefs[Keys.SUB_BOTTOM] ?: defaults.subtitleBottomPercent,
         )
     }
 
@@ -184,5 +260,25 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val CAROUSEL_SINGLE_STEP = booleanPreferencesKey("carousel_single_step")
         val LYRICS_SCALE = floatPreferencesKey("lyrics_text_scale")
         val NOW_PLAYING = stringPreferencesKey("now_playing_snapshot")
+        val VIDEO_SORT = stringPreferencesKey("video_sort")
+        val VIDEO_SORT_DESC = booleanPreferencesKey("video_sort_descending")
+        val VIDEO_GRID = booleanPreferencesKey("video_grid")
+        val VIDEO_EXCLUDED = stringSetPreferencesKey("video_excluded_folders")
+        val VIDEO_RESUME = booleanPreferencesKey("video_resume")
+        val VIDEO_SKIP = intPreferencesKey("video_skip_seconds")
+        val VIDEO_HIDE = intPreferencesKey("video_controls_hide_seconds")
+        val VIDEO_ASPECT = stringPreferencesKey("video_aspect")
+        val VIDEO_AUTO_PIP = booleanPreferencesKey("video_auto_pip")
+        val VIDEO_G_DOUBLE_TAP = booleanPreferencesKey("video_gesture_double_tap")
+        val VIDEO_G_SEEK = booleanPreferencesKey("video_gesture_seek")
+        val VIDEO_G_BRIGHTNESS = booleanPreferencesKey("video_gesture_brightness")
+        val VIDEO_G_VOLUME = booleanPreferencesKey("video_gesture_volume")
+        val VIDEO_G_ZOOM = booleanPreferencesKey("video_gesture_zoom")
+        val VIDEO_G_HOLD_SPEED = booleanPreferencesKey("video_gesture_hold_speed")
+        val SUB_SCALE = floatPreferencesKey("subtitle_text_scale")
+        val SUB_COLOR = stringPreferencesKey("subtitle_color")
+        val SUB_OUTLINE = booleanPreferencesKey("subtitle_outline")
+        val SUB_BACKGROUND = intPreferencesKey("subtitle_background_percent")
+        val SUB_BOTTOM = intPreferencesKey("subtitle_bottom_percent")
     }
 }

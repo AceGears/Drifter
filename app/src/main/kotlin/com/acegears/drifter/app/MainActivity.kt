@@ -1,7 +1,9 @@
 package com.acegears.drifter.app
 
 import android.app.Application
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -14,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -31,7 +34,10 @@ import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
+import com.acegears.drifter.feature.videoplayer.PictureInPictureState
+import com.acegears.drifter.feature.videoplayer.VideoPip
 import com.acegears.drifter.feature.widgets.WidgetUpdater
+import com.acegears.drifter.media.playback.VideoPlayerController
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,8 +79,30 @@ class AppViewModel @Inject constructor(
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var pictureInPicture: PictureInPictureState
+    @Inject lateinit var videoPlayer: VideoPlayerController
+
+    /** The "picture in picture when leaving" setting, kept here for [onUserLeaveHint]. */
+    private var autoPictureInPicture = true
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pictureInPicture.active.value = isInPictureInPictureMode
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        // From Android 12 the system shrinks a playing video into its floating window by
+        // itself (the player asks for that). Older versions have to be asked at this moment.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && autoPictureInPicture) {
+            val video = videoPlayer.state.value
+            if (video.isPlaying) VideoPip.enter(this, video.displayWidth, video.displayHeight, isPlaying = true)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pictureInPicture.active.value = isInPictureInPictureMode
         enableEdgeToEdge()
         // The system-wide "remove animations" accessibility setting sets this scale to zero.
         val systemAnimationsOff =
@@ -84,6 +112,7 @@ class MainActivity : ComponentActivity() {
             val appViewModel: AppViewModel = viewModel()
             val prefs by appViewModel.preferencesState.collectAsStateWithLifecycle()
             val loaded = prefs
+            SideEffect { autoPictureInPicture = loaded?.videoAutoPip ?: true }
             val systemDark = isSystemInDarkTheme()
             val baseSpec = remember(loaded?.themeKey, loaded?.lightThemeInLightMode, systemDark) {
                 when {

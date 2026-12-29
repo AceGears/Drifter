@@ -73,6 +73,24 @@ class SettingsViewModel @Inject constructor(
     fun clearSearchHistory() = save { repository.clearSearchHistory() }
     fun clearPlayHistory() = save { repository.clearPlayHistory() }
 
+    // Video player
+    fun setVideoResume(on: Boolean) = save { preferences.setVideoResume(on) }
+    fun setVideoSkipSeconds(seconds: Int) = save { preferences.setVideoSkipSeconds(seconds) }
+    fun setVideoControlsHideSeconds(seconds: Int) = save { preferences.setVideoControlsHideSeconds(seconds) }
+    fun setVideoAutoPip(on: Boolean) = save { preferences.setVideoAutoPip(on) }
+    fun setVideoGestureDoubleTap(on: Boolean) = save { preferences.setVideoGestureDoubleTap(on) }
+    fun setVideoGestureSeek(on: Boolean) = save { preferences.setVideoGestureSeek(on) }
+    fun setVideoGestureBrightness(on: Boolean) = save { preferences.setVideoGestureBrightness(on) }
+    fun setVideoGestureVolume(on: Boolean) = save { preferences.setVideoGestureVolume(on) }
+    fun setVideoGestureZoom(on: Boolean) = save { preferences.setVideoGestureZoom(on) }
+    fun setVideoGestureHoldSpeed(on: Boolean) = save { preferences.setVideoGestureHoldSpeed(on) }
+    fun setSubtitleTextScale(scale: Float) = save { preferences.setSubtitleTextScale(scale) }
+    fun setSubtitleColor(key: String) = save { preferences.setSubtitleColor(key) }
+    fun setSubtitleOutline(on: Boolean) = save { preferences.setSubtitleOutline(on) }
+    fun setSubtitleBackgroundPercent(percent: Int) = save { preferences.setSubtitleBackgroundPercent(percent) }
+    fun setSubtitleBottomPercent(percent: Int) = save { preferences.setSubtitleBottomPercent(percent) }
+    fun includeVideoFolder(path: String) = save { preferences.setVideoFolderExcluded(path, false) }
+
     private fun save(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
     }

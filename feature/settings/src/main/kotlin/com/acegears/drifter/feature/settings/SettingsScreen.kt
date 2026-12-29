@@ -118,6 +118,7 @@ fun SettingsScreen(
                         onPickFolder = { pickingFolder = true },
                         onClearPlays = { confirmClearPlays = true },
                     )
+                    video(loaded, viewModel)
                     item(key = "widgets-header") { SectionHeader("Home-screen widget") }
                     item(key = "widgets") {
                         InfoRow(
@@ -376,7 +377,7 @@ private fun LazyListScope.library(
 // Rows
 
 @Composable
-private fun SectionHeader(title: String) {
+internal fun SectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelLarge,
@@ -407,7 +408,7 @@ private fun RowText(title: String, subtitle: String, enabled: Boolean, modifier:
 }
 
 @Composable
-private fun InfoRow(title: String, subtitle: String) {
+internal fun InfoRow(title: String, subtitle: String) {
     RowText(
         title = title,
         subtitle = subtitle,
@@ -419,7 +420,7 @@ private fun InfoRow(title: String, subtitle: String) {
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -442,7 +443,7 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+internal fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -458,7 +459,7 @@ private fun RadioRow(label: String, selected: Boolean, enabled: Boolean, onSelec
 }
 
 @Composable
-private fun ActionRow(
+internal fun ActionRow(
     title: String,
     subtitle: String,
     actionLabel: String,
@@ -503,7 +504,7 @@ private fun MinDurationRow(seconds: Int, onChange: (Int) -> Unit) {
 
 /** A whole-number slider. The value is saved when the thumb is released. */
 @Composable
-private fun StepSliderRow(
+internal fun StepSliderRow(
     title: String,
     value: Int,
     range: IntRange,

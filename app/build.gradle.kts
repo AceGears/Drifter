@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":feature:musicplayer"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:widgets"))
+    implementation(project(":feature:videoplayer"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

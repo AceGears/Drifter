@@ -72,6 +72,20 @@ object DrifterIcons {
     /** The Drifter mark: a play wedge with three trailing motion lines. */
     val Mark: ImageVector by lazy { icon("Mark", f("M10 7.2v9.6a.8.8 0 0 0 1.21.69l8-4.8a.8.8 0 0 0 0-1.38l-8-4.8A.8.8 0 0 0 10 7.2z"), s("M4.5 9h2.7", 1.8f), s("M3 12h4.2", 1.8f), s("M4.5 15h2.7", 1.8f)) }
 
+    // Video
+    val Subtitles: ImageVector by lazy { icon("Subtitles", s("M4.5 5.5h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"), s("M6 14.5h3.5"), s("M12 14.5h6"), s("M6 11h8")) }
+    val Aspect: ImageVector by lazy { icon("Aspect", s("M4.5 5.5h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"), s("M6.5 12V9.5H10"), s("M17.5 12v2.5H14")) }
+    val Lock: ImageVector by lazy { icon("Lock", s("M7 11h10a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 7 11z"), s("M8.5 11V8a3.5 3.5 0 0 1 7 0v3")) }
+    val Unlock: ImageVector by lazy { icon("Unlock", s("M7 11h10a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 17 20H7a1.5 1.5 0 0 1-1.5-1.5v-6A1.5 1.5 0 0 1 7 11z"), s("M8.5 11V8a3.5 3.5 0 0 1 6.7-1.4")) }
+    val Rotate: ImageVector by lazy { icon("Rotate", s("M19 12a7 7 0 1 1-2.05-4.95"), s("M19.5 3.5V8H15")) }
+    val Pip: ImageVector by lazy { icon("Pip", s("M4.5 5.5h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z"), f("M12.5 12h6v4h-6z")) }
+    val Volume: ImageVector by lazy { icon("Volume", s("M4 10v4h3l4.5 3.5v-11L7 10z"), s("M15 9.5a3.6 3.6 0 0 1 0 5"), s("M17.6 7a7.2 7.2 0 0 1 0 10")) }
+    val Brightness: ImageVector by lazy { icon("Brightness", s("M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"), s("M12 2.8v1.9"), s("M12 19.3v1.9"), s("M2.8 12h1.9"), s("M19.3 12h1.9"), s("M5.5 5.5l1.35 1.35"), s("M17.15 17.15l1.35 1.35"), s("M5.5 18.5l1.35-1.35"), s("M17.15 6.85l1.35-1.35")) }
+    val Forward: ImageVector by lazy { icon("Forward", f("M4 6.6v10.8a.6.6 0 0 0 .95.49l7.3-5.4a.6.6 0 0 0 0-.98l-7.3-5.4A.6.6 0 0 0 4 6.6z"), f("M12.5 6.6v10.8a.6.6 0 0 0 .95.49l7.3-5.4a.6.6 0 0 0 0-.98l-7.3-5.4a.6.6 0 0 0-.95.49z")) }
+    val Rewind: ImageVector by lazy { icon("Rewind", f("M20 6.6v10.8a.6.6 0 0 1-.95.49l-7.3-5.4a.6.6 0 0 1 0-.98l7.3-5.4a.6.6 0 0 1 .95.49z"), f("M11.5 6.6v10.8a.6.6 0 0 1-.95.49l-7.3-5.4a.6.6 0 0 1 0-.98l7.3-5.4a.6.6 0 0 1 .95.49z")) }
+    val Grid: ImageVector by lazy { icon("Grid", s("M4.5 4.5h6v6h-6z"), s("M13.5 4.5h6v6h-6z"), s("M4.5 13.5h6v6h-6z"), s("M13.5 13.5h6v6h-6z")) }
+    val Rows: ImageVector by lazy { icon("Rows", s("M4 6.5h16"), s("M4 12h16"), s("M4 17.5h16")) }
+
     private class Part(val data: String, val filled: Boolean, val width: Float)
 
     private fun s(data: String, width: Float = 2f) = Part(data, filled = false, width = width)

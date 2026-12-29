@@ -111,3 +111,20 @@ data class ArtistRow(val name: String, val albumCount: Int, val trackCount: Int)
 data class NameCountRow(val name: String, val trackCount: Int)
 
 data class PlaylistRow(val id: Long, val name: String, val createdAt: Long, val updatedAt: Long, val trackCount: Int)
+
+/**
+ * What the user did with a video: where they stopped, whether they finished it, favourite and
+ * hidden flags, and a subtitle file they chose for it. Keyed by MediaStore video id; the
+ * video list itself is read from MediaStore and not stored.
+ */
+@Entity(tableName = "video_state")
+data class VideoStateEntity(
+    @PrimaryKey @ColumnInfo(name = "video_id") val videoId: Long,
+    @ColumnInfo(name = "position_ms") val positionMs: Long = 0,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long = 0,
+    @ColumnInfo(name = "last_played_at") val lastPlayedAtMs: Long = 0,
+    val completed: Boolean = false,
+    val favorite: Boolean = false,
+    val hidden: Boolean = false,
+    @ColumnInfo(name = "subtitle_uri") val subtitleUri: String = "",
+)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -35,8 +36,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.designsystem.DrifterIconButton
@@ -55,14 +58,18 @@ import com.acegears.drifter.feature.musicplayer.MusicMode
 import com.acegears.drifter.feature.musicplayer.NowPlayingScreen
 import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import com.acegears.drifter.feature.settings.SettingsScreen
+import com.acegears.drifter.feature.videoplayer.VideoMode
+import com.acegears.drifter.feature.videoplayer.VideoPlayerScreen
+import com.acegears.drifter.feature.videoplayer.VideoPlayerViewModel
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, VIDEO }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
- * mini player above it, and the overlays (Now Playing, Settings) on top of everything.
+ * mini player above it, and the overlays (Now Playing, Settings, the video player…) on top
+ * of everything.
  */
 @Composable
 fun DrifterRoot(
@@ -82,6 +89,7 @@ fun DrifterRoot(
     val open: (Overlay) -> Unit = { overlay -> if (overlay !in overlays) overlays = overlays + overlay }
     val close: (Overlay) -> Unit = { overlay -> overlays = overlays - overlay }
     val playback: PlaybackViewModel = viewModel()
+    val videoPlayer: VideoPlayerViewModel = viewModel()
     val currentOnModeShown by rememberUpdatedState(onModeShown)
 
     LaunchedEffect(pagerState) {
@@ -89,6 +97,9 @@ fun DrifterRoot(
     }
     LaunchedEffect(playback) {
         playback.errors.collect { snackbar.showSnackbar(it) }
+    }
+    LaunchedEffect(videoPlayer) {
+        videoPlayer.messages.collect { snackbar.showSnackbar(it) }
     }
     val showMessage: (String) -> Unit = remember(scope, snackbar) {
         { message: String ->
@@ -102,7 +113,6 @@ fun DrifterRoot(
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
                     MiniPlayer(onExpand = { open(Overlay.NOW_PLAYING) })
@@ -154,6 +164,11 @@ fun DrifterRoot(
                         onOpenSettings = openSettings,
                         onMessage = showMessage,
                     )
+                    AppMode.VIDEO_PLAYER -> VideoMode(
+                        isActive = pagerState.currentPage == page && overlays.isEmpty(),
+                        onOpenSettings = openSettings,
+                        onOpenPlayer = { open(Overlay.VIDEO) },
+                    )
                     else -> ModeStatusScreen(mode = mode, onOpenSettings = openSettings)
                 }
             }
@@ -195,10 +210,29 @@ fun DrifterRoot(
             LyricsScreen(onBack = { close(Overlay.LYRICS) }, onMessage = showMessage)
         }
 
-        // Declared last so it takes the back gesture before anything inside the modes.
-        BackHandler(enabled = overlays.isNotEmpty()) { overlays = overlays.dropLast(1) }
+        AnimatedVisibility(visible = Overlay.VIDEO in overlays, enter = overlayEnter, exit = overlayExit) {
+            VideoPlayerScreen(onClose = { close(Overlay.VIDEO) })
+        }
+
+        // Above the overlays as well as the modes: a message raised while one is open (a
+        // subtitle file that could not be read, a failed lyrics import) must still be seen.
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                // With no overlay, clear the bottom bar and the mini player above it.
+                .padding(bottom = if (overlays.isEmpty()) BOTTOM_CHROME_HEIGHT else 0.dp),
+        )
+
+        // Declared last so it takes the back gesture before anything inside the modes. The
+        // video player handles back itself: it has a lock, and must save and release on leaving.
+        BackHandler(enabled = overlays.isNotEmpty() && overlays.last() != Overlay.VIDEO) { overlays = overlays.dropLast(1) }
     }
 }
+
+/** Roughly the navigation bar plus the mini player; messages are lifted above both. */
+private val BOTTOM_CHROME_HEIGHT = 144.dp
 
 /**
  * Shown for a mode that has not been built yet. It says so plainly and offers no controls
@@ -208,7 +242,7 @@ fun DrifterRoot(
 private fun ModeStatusScreen(mode: AppMode, onOpenSettings: () -> Unit) {
     val plan = when (mode) {
         AppMode.MUSIC_EDITOR -> "It is planned for phase 9 of the build: waveform editing, multi-track mixing, effects and the voice recorder."
-        AppMode.VIDEO_PLAYER -> "It is planned for phase 7 of the build: the video library, playback, subtitles and gesture controls."
+        AppMode.VIDEO_PLAYER -> ""
         AppMode.VIDEO_EDITOR -> "It is planned for phases 10 and 11 of the build: the timeline editor, effects, recorders and text-to-speech."
         AppMode.MUSIC_PLAYER -> ""
     }
