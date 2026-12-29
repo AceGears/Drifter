@@ -6,7 +6,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.acegears.drifter.core.model.RepeatMode
@@ -63,10 +62,9 @@ data class PlaybackUiState(
  * [PlaybackService]. Commands issued before the connection is ready are run once it is.
  * All methods must be called on the main thread.
  */
-@OptIn(UnstableApi::class)
 @Singleton
 class PlayerConnection @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var controllerFuture: ListenableFuture<MediaController>? = null

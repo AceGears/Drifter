@@ -3,9 +3,10 @@
 An original, offline, ad-free Android multimedia app: Music Player, Music Editor, Video
 Player and Video Editor on one shared engine.
 
-**Status (2026-12-28): milestone 1 of the build, not a finished app.** The Music Player's
-library and playback are written; the other three modes are not built. The Android code has
-not been compiled or run yet. Read these before anything else:
+**Status (2026-12-29): milestone 1 of the build, not a finished app.** The Music Player's
+library and playback are written and the project builds in GitHub Actions; the other three
+modes are not built. The app has not been run on a device yet. Read these before anything
+else:
 
 - `documentation/feature-completion.md` — what exists, what was tested, what is verified.
 - `documentation/known-limitations.md`

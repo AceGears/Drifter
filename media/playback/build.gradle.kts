@@ -16,6 +16,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    lint {
+        // Media3's session and ExoPlayer APIs used here are marked unstable. That is a
+        // deliberate dependency of this module, pinned by version in the catalog.
+        disable += "UnsafeOptInUsageError"
+    }
 }
 
 dependencies {

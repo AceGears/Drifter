@@ -62,7 +62,7 @@ data class PlaylistImportResult(val playlistId: Long, val name: String, val matc
 /** The single entry point the rest of the app uses for the music library. */
 @Singleton
 class MusicRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val source: MediaStoreAudioSource,
     private val syncer: LibrarySyncer,
     private val trackDao: TrackDao,

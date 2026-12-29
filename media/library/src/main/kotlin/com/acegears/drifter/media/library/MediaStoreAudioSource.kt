@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  */
 @Singleton
 class MediaStoreAudioSource @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) {
     val collectionUri: Uri
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

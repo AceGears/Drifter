@@ -1,11 +1,15 @@
 # Feature completion report
 
-Updated 2026-12-28, end of milestone 1 (spec phases 1–4).
+Updated 2026-12-29 (UTC), end of milestone 1 (spec phases 1–4), after the first CI build.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
-run. "Verification" says whether there is a recorded result proving it works. Nothing below
-has been compiled as an Android app or run on a device or emulator, so no Android feature is
-verified. The words used are defined in `CLAUDE.md` §25.
+run. "Verification" says whether there is a recorded result proving it works.
+
+**The project builds.** GitHub Actions run 52416923919 (2026-12-29 UTC) compiled every
+module, ran the unit tests and produced a 15.5 MB debug APK, on the first attempt.
+**Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
+"builds" means the code compiles, not that it works. The words used are defined in
+`CLAUDE.md` §25.
 
 ## Summary
 
@@ -22,7 +26,8 @@ verified. The words used are defined in `CLAUDE.md` §25.
 
 ## Verified by tests run on 2026-12-28
 
-`tools/verify-pure.sh` → `OK (32 tests)`.
+`tools/verify-pure.sh` → `OK (32 tests)` (Kotlin 2.0.21). The same tests passed again under
+Gradle with Kotlin 2.2.20 in CI run 52416923919 (2026-12-29 UTC).
 
 | Logic | Tests |
 |---|---|
@@ -44,11 +49,11 @@ and looked at (`tools/render-icons.py`).
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| Multi-module Gradle project, version catalog, wrapper | Implemented, uncompiled | Static check of catalog aliases and module graph | Unverified (never built) |
-| CI workflow that builds the debug APK | Implemented | None | Unverified (never run) |
+| Multi-module Gradle project, version catalog, wrapper | Implemented | CI build | Verified: builds in CI |
+| CI workflow that builds the debug APK | Implemented | Ran | Verified: run 52416923919 produced the APK |
 | `CLAUDE.md` | Done | — | — |
 | Research on reference apps (Samsung Music, Poweramp, VLC, CapCut, …) | Pending: only toolchain versions were looked up | — | — |
-| Toolchain versions | Confirmed to exist by web lookup (AGP 8.13.2, KSP 2.2.20-2.0.4, Hilt 2.57.2); others from memory | — | Unverified until first build |
+| Toolchain versions | All resolve and compile together | CI build | Verified |
 
 ## Phase 2 — branding, design system, navigation
 
@@ -56,13 +61,13 @@ and looked at (`tools/render-icons.py`).
 |---|---|---|---|
 | App mark, adaptive + monochrome launcher icon, notification icon | Implemented | Rendered and inspected | Appearance checked off-device; launcher behaviour device-dependent |
 | Original icon set (38 icons) | Implemented | Rendered and inspected | Paths verified to draw; in-app rendering unverified |
-| 12 theme palettes, per-theme corner radius and motion profile | Implemented, uncompiled | Contrast script | Contrast verified |
+| 12 theme palettes, per-theme corner radius and motion profile | Implemented, builds | Contrast script | Contrast verified |
 | Theme ambience (embers, stars, …) | Pending (phase 12); themes declare it but nothing draws it | — | — |
 | Adaptive Artwork theme | Partial: neutral palette only, does not yet follow artwork (phase 5) | — | — |
-| Four-destination bottom bar in the specified order | Implemented, uncompiled | None | Unverified |
-| Swipe between modes | Implemented, uncompiled | None | Unverified |
-| Independent history and scroll restoration per mode | Implemented, uncompiled | None | Unverified |
-| Optional navigation labels, haptics, animated transitions, reduced motion, animations off | Implemented, uncompiled | None | Unverified |
+| Four-destination bottom bar in the specified order | Implemented, builds | None | Unverified |
+| Swipe between modes | Implemented, builds | None | Unverified |
+| Independent history and scroll restoration per mode | Implemented, builds | None | Unverified |
+| Optional navigation labels, haptics, animated transitions, reduced motion, animations off | Implemented, builds | None | Unverified |
 | Customisable navigation indicators / appearance | Pending | — | — |
 | Splash screen | Partial: system splash with brand background and icon; no custom animation | — | Device-dependent |
 
@@ -70,47 +75,47 @@ and looked at (`tools/render-icons.py`).
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| MediaStore audio scan, no file copying | Implemented, uncompiled | None | Device-dependent |
-| Incremental, asynchronous sync into Room | Implemented, uncompiled | Diff logic: 3 tests | Diff verified; database writes unverified |
-| Automatic rescan when files change | Implemented, uncompiled | None | Device-dependent |
-| Manual rescan | Implemented, uncompiled | None | Unverified |
-| Excluded folders, minimum track length | Implemented, uncompiled | Folder matching: 3 tests | Matching verified; end to end unverified |
+| MediaStore audio scan, no file copying | Implemented, builds | None | Device-dependent |
+| Incremental, asynchronous sync into Room | Implemented, builds | Diff logic: 3 tests | Diff verified; database writes unverified |
+| Automatic rescan when files change | Implemented, builds | None | Device-dependent |
+| Manual rescan | Implemented, builds | None | Unverified |
+| Excluded folders, minimum track length | Implemented, builds | Folder matching: 3 tests | Matching verified; end to end unverified |
 | Multiple user-selected music directories | Pending (library is everything MediaStore lists, minus exclusions) | — | — |
 | Embedded artwork | Partial: uses the system's album art; per-file extraction pending | — | Device-dependent |
-| Settings persistence | Implemented, uncompiled | None | Unverified |
+| Settings persistence | Implemented, builds | None | Unverified |
 
 ## Phase 4 — music playback engine and library management
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| Play, pause, previous, next, seek | Implemented, uncompiled | None | Unverified |
-| Shuffle, repeat off/all/one | Implemented, uncompiled | None | Unverified |
-| Playback speed (0.5×–2×) | Implemented, uncompiled | None | Unverified |
+| Play, pause, previous, next, seek | Implemented, builds | None | Unverified |
+| Shuffle, repeat off/all/one | Implemented, builds | None | Unverified |
+| Playback speed (0.5×–2×) | Implemented, builds | None | Unverified |
 | Independent pitch | Pending | — | — |
 | Gapless playback | ExoPlayer default behaviour, nothing added | None | Device-dependent |
-| Queue: play next, add, reorder (buttons), remove, clear | Implemented, uncompiled | None | Unverified |
+| Queue: play next, add, reorder (buttons), remove, clear | Implemented, builds | None | Unverified |
 | Queue drag-and-drop reorder | Pending | — | — |
-| Queue and position restored after process death | Implemented, uncompiled | Snapshot logic: 4 tests | Logic verified; end to end unverified |
-| Background playback, media notification, lock screen | Implemented, uncompiled (Media3 defaults) | None | Device-dependent |
-| Audio focus, pause on headphone unplug | Implemented, uncompiled | None | Device-dependent |
+| Queue and position restored after process death | Implemented, builds | Snapshot logic: 4 tests | Logic verified; end to end unverified |
+| Background playback, media notification, lock screen | Implemented, builds (Media3 defaults) | None | Device-dependent |
+| Audio focus, pause on headphone unplug | Implemented, builds | None | Device-dependent |
 | Bluetooth / wired headset buttons | Media3 session defaults | None | Device-dependent |
 | Android Auto | Partial: session is browsable (flat track list); full tree in phase 6 | None | Device-dependent |
-| Play history (recently played, most played) | Implemented, uncompiled | None | Unverified |
+| Play history (recently played, most played) | Implemented, builds | None | Unverified |
 | Crossfade, sleep timer, fades, normalization, A–B repeat, bookmarks, auto-resume | Pending (phase 5) | — | — |
-| Library: tracks, albums, artists, genres, folders | Implemented, uncompiled | None | Unverified |
+| Library: tracks, albums, artists, genres, folders | Implemented, builds | None | Unverified |
 | Album artists, composers as browse categories | Pending (data is stored) | — | — |
-| Favorites, recently added | Implemented, uncompiled | None | Unverified |
-| Track sorting (5 orders) | Implemented, uncompiled | Sort keys: 4 tests | Keys verified |
+| Favorites, recently added | Implemented, builds | None | Unverified |
+| Track sorting (5 orders) | Implemented, builds | Sort keys: 4 tests | Keys verified |
 | Custom grouping, advanced filtering | Pending | — | — |
-| Search with history | Implemented, uncompiled | None | Unverified |
-| Playlists: create, rename, delete, add, remove | Implemented, uncompiled | None | Unverified |
-| Playlist import/export (M3U, M3U8) | Implemented, uncompiled | Parse/write/match: 9 tests | Text handling verified; file I/O unverified |
-| Duplicate detection | Implemented, uncompiled | 3 tests | Detection verified; dialog unverified |
-| Hidden tracks (hide, show again) | Implemented, uncompiled | None | Unverified |
-| Track details | Implemented, uncompiled | None | Unverified |
-| Mini player (art, title, artist, controls, progress, swipe, expand) | Implemented, uncompiled | None | Unverified |
+| Search with history | Implemented, builds | None | Unverified |
+| Playlists: create, rename, delete, add, remove | Implemented, builds | None | Unverified |
+| Playlist import/export (M3U, M3U8) | Implemented, builds | Parse/write/match: 9 tests | Text handling verified; file I/O unverified |
+| Duplicate detection | Implemented, builds | 3 tests | Detection verified; dialog unverified |
+| Hidden tracks (hide, show again) | Implemented, builds | None | Unverified |
+| Track details | Implemented, builds | None | Unverified |
+| Mini player (art, title, artist, controls, progress, swipe, expand) | Implemented, builds | None | Unverified |
 | Mini player dismiss control | Pending | — | — |
-| Now Playing (basic) | Implemented, uncompiled | None | Unverified |
+| Now Playing (basic) | Implemented, builds | None | Unverified |
 | Multi-select and batch operations | Pending | — | — |
 | Tag editing, custom artwork, rename/move/share/delete files | Pending (needs write access flows) | — | — |
 | Recently edited | Pending (needs the editor) | — | — |

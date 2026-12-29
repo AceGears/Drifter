@@ -210,13 +210,14 @@ See `documentation/build-and-release.md`. No signing configuration is committed.
 The full table is `documentation/feature-completion.md`. Vocabulary:
 
 - **verified** — exercised by a test whose result is recorded.
-- **implemented, uncompiled** — written and reviewed but never compiled or run.
+- **implemented, builds** — compiles in CI; never run on a device or emulator.
 - **partial** — some of the feature exists; the missing part is named.
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-28: pure logic is verified (32 tests). Every Android module is
-implemented, uncompiled. Phases 5–15 are pending.
+As of 2026-12-29 (UTC): pure logic is verified (32 tests). Every Android module is
+implemented and builds (CI run 52416923919 produced the debug APK on the first attempt).
+Nothing has run on a device. Phases 5–15 are pending.
 
 ## 26. Known limitations
 
@@ -226,7 +227,7 @@ See `documentation/known-limitations.md`.
 
 | Decision | Reason |
 |---|---|
-| Conservative toolchain (AGP 8.13.2 / Kotlin 2.2.20) | First build had to succeed without a compile loop |
+| Conservative toolchain (AGP 8.13.2 / Kotlin 2.2.20) | First build had to succeed without a compile loop (it did) |
 | Package `com.acegears.drifter` | From the owner's GitHub organisation; change before first release if wanted |
 | minSdk 26 | Adaptive icons, notification channels, stable MediaStore columns |
 | Own `BackStack` instead of Navigation-Compose | Four independent histories inside a pager; back-gesture ownership |
@@ -238,9 +239,9 @@ See `documentation/known-limitations.md`.
 
 ## 28. Remaining development tasks
 
-1. Get a real build: push to a repository with Actions enabled (or open in Android Studio),
-   fix whatever the first compile reports, record the result here.
+1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
+   Expect runtime bugs: this is the first time any of it runs.
 3. Upgrade the toolchain to current stable.
 4. Phase 5: carousel home, full Now Playing, lyrics UI (parser exists), equalizer.
 5. Phase 6: widgets, Android Auto browse tree.

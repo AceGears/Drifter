@@ -1,14 +1,13 @@
 # Known limitations
 
-Updated 2026-12-28.
+Updated 2026-12-29 (UTC).
 
 ## About this build
 
-- **The Android code has never been compiled.** It was written in a workspace with no
-  Android SDK and no access to Maven repositories. Expect the first build to report errors
-  that need fixing. Only `:core:model` and `:core:common` were compiled and tested.
-- **Nothing has run on a device or emulator.** Every behaviour that depends on Android is
-  unverified.
+- **The app builds but has never been run.** It was written in a workspace with no
+  Android SDK; GitHub Actions compiled it and produced the debug APK. Nothing has run on a
+  device or emulator, so every behaviour that depends on Android is unverified. Expect
+  runtime bugs on first use.
 - **Three of the four modes are not built.** Music Editor, Video Player and Video Editor
   show a "Not built yet" screen and contain no controls.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).

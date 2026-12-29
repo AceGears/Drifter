@@ -15,14 +15,33 @@ subprojects {
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
-            freeCompilerArgs.addAll(
-                "-opt-in=kotlin.RequiresOptIn",
-                "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
-                "-opt-in=kotlinx.coroutines.FlowPreview",
-                "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
-                "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
-                "-opt-in=androidx.media3.common.util.UnstableApi",
+        }
+    }
+
+    // Opt-ins are added only where the marker is on the classpath, so the compiler has
+    // nothing unresolved to warn about.
+    pluginManager.withPlugin("org.jetbrains.kotlin.plugin.compose") {
+        tasks.withType<KotlinCompile>().configureEach {
+            compilerOptions.optIn.addAll(
+                "androidx.compose.material3.ExperimentalMaterial3Api",
+                "androidx.compose.foundation.ExperimentalFoundationApi",
             )
+        }
+    }
+    // Every module that uses coroutines also uses Hilt.
+    pluginManager.withPlugin("com.google.dagger.hilt.android") {
+        tasks.withType<KotlinCompile>().configureEach {
+            compilerOptions.optIn.addAll(
+                "kotlinx.coroutines.ExperimentalCoroutinesApi",
+                "kotlinx.coroutines.FlowPreview",
+            )
+        }
+    }
+
+    // Print each test's outcome so a CI log shows how many ran.
+    tasks.withType<Test>().configureEach {
+        testLogging {
+            events("passed", "failed", "skipped")
         }
     }
 }
