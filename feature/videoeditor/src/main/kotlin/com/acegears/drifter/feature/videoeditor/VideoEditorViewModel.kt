@@ -13,6 +13,7 @@ import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectEditor
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.Timeline
+import com.acegears.drifter.core.common.TransitionKind
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.media.export.ProjectStore
 import com.acegears.drifter.media.export.PreviewState
@@ -171,6 +172,11 @@ class VideoEditorViewModel @Inject constructor(
     /** Keeps [seen] of a clip's picture, measured on the picture as it is shown. */
     fun setCrop(clipId: String, seen: CropRect) {
         edit { ProjectEditor.setCropAsSeen(it, clipId, seen) }
+    }
+
+    /** Sets how the picture gets from a clip to the next one, or how the project ends after the last. */
+    fun setTransition(clipId: String, kind: TransitionKind, durationMs: Long) {
+        edit { ProjectEditor.setTransitionAfter(it, clipId, kind, durationMs) }
     }
 
     fun resetLook(clipId: String) {

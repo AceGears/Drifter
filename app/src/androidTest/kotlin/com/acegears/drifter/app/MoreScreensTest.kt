@@ -233,6 +233,37 @@ class MoreScreensTest {
     }
 
     @Test
+    fun aTransitionIsChosenForAClipAndThePreviewStillPlays() {
+        openTheEditorWithOneClip()
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Transition") }
+        press("Transition")
+        compose.waitFor("the kinds of transition") { shows("Cut") && shows("Fade through black") && shows("Fade through white") }
+        press("Fade through black")
+        compose.waitFor("the clip to say how it ends") { shows("then fades through black", substring = true) && shows("Transition length 1 s") }
+        compose.onNode(hasContentDescription("Transition length")).performSemanticsAction(SemanticsActions.SetProgress) { it(2_000f) }
+        compose.waitFor("the new length") { shows("Transition length 2 s") }
+        press("Fade through white")
+        compose.waitFor("the other colour, at the length already set") {
+            shows("then fades through white", substring = true) && shows("Transition length 2 s")
+        }
+        press("Done")
+
+        // The preview plays the project with its fade, through to a later second.
+        compose.onNode(hasContentDescription("Preview")).performClick()
+        compose.waitFor("the preview to be playing", timeoutMs = 90_000) { !shows("0:00 / 0:06") && !shows("cannot be", substring = true) }
+        compose.onNode(hasContentDescription("Preview")).performClick()
+
+        // And a cut takes it away again.
+        press("Transition")
+        compose.waitFor("the kinds of transition again") { shows("Cut") }
+        press("Cut")
+        compose.waitFor("the clip without a transition") { !shows("then fades", substring = true) }
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+        compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+    }
+
+    @Test
     fun aVideoEditorProjectIsMadeSplitAndUndone() {
         openTheEditorWithOneClip()
         compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()

@@ -51,7 +51,7 @@ private val ZOOM_STEPS = listOf(2, 4, 8, 16, 32, 64, 128)
 private const val DEFAULT_ZOOM = 2
 
 /** Which of the selected clip's tools is open below the timeline; one at a time. */
-enum class ClipPanel { NONE, TRIM, SOUND, SPEED, PICTURE }
+enum class ClipPanel { NONE, TRIM, SOUND, SPEED, PICTURE, TRANSITION }
 
 /** Everything below the picture: transport, the timeline and the tools for the selected clip. */
 @Composable
@@ -128,6 +128,12 @@ internal fun EditorControls(
                 onFlip = { viewModel.flip(selected.id, it) },
                 onCrop = { viewModel.setCrop(selected.id, it) },
                 onReset = { viewModel.resetLook(selected.id) },
+                onDone = close,
+            )
+            ClipPanel.TRANSITION -> TransitionPanel(
+                clip = selected!!,
+                isLast = project.clips.lastOrNull()?.id == selected.id,
+                onTransition = { kind, lengthMs -> viewModel.setTransition(selected.id, kind, lengthMs) },
                 onDone = close,
             )
             ClipPanel.NONE -> ClipTools(
@@ -262,6 +268,7 @@ private fun ClipTools(
             TextButton(onClick = { onPanel(ClipPanel.SPEED) }) { Text("Speed") }
             TextButton(onClick = { onPanel(ClipPanel.SOUND) }) { Text("Sound") }
             TextButton(onClick = { onPanel(ClipPanel.PICTURE) }) { Text("Picture") }
+            TextButton(onClick = { onPanel(ClipPanel.TRANSITION) }) { Text("Transition") }
             TextButton(onClick = { viewModel.toggleMute(selected.id) }) { Text(if (selected.muted) "Unmute" else "Mute") }
             TextButton(onClick = { viewModel.duplicate(selected.id) }) { Text("Duplicate") }
             TextButton(onClick = { viewModel.move(selected.id, -1) }) { Text("Move earlier") }

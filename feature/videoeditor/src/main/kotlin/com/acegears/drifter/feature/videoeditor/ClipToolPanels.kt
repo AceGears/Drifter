@@ -27,6 +27,8 @@ import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.ClipLook
 import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.ProjectEditor
+import com.acegears.drifter.core.common.Transition
+import com.acegears.drifter.core.common.TransitionKind
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
 import kotlin.math.roundToInt
@@ -34,6 +36,7 @@ import kotlin.math.roundToInt
 private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 private const val LONGEST_FADE_MS = 5_000L
 private const val MOST_CUT_FROM_A_SIDE = 0.9f
+private const val FIRST_TRANSITION_MS = 1_000L
 
 /** A slider that follows the finger and makes its edit once, when it is let go: one step to undo. */
 @Composable
@@ -228,6 +231,46 @@ private fun CropSliders(clip: Clip, onCrop: (CropRect) -> Unit) {
             words = ::percent,
             onCommit = { onCrop(seen.copy(bottom = 1f - it)) },
             modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** How the picture gets from this clip to the next, or, after the last clip, how the project ends. */
+@Composable
+internal fun TransitionPanel(clip: Clip, isLast: Boolean, onTransition: (TransitionKind, Long) -> Unit, onDone: () -> Unit) {
+    val transition = clip.transitionAfter
+    val isCut = transition.kind == TransitionKind.CUT
+    Column(modifier = Modifier.padding(horizontal = Spacing.lg)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            TransitionKind.entries.forEach { kind ->
+                FilterChip(
+                    selected = transition.kind == kind,
+                    // A transition chosen for the first time gets an ordinary length; one already set keeps its own.
+                    onClick = { onTransition(kind, if (isCut) FIRST_TRANSITION_MS else transition.durationMs) },
+                    label = { Text(kind.label) },
+                )
+            }
+        }
+        CommitSlider(
+            name = "Transition length",
+            value = if (isCut) FIRST_TRANSITION_MS.toFloat() else transition.durationMs.toFloat(),
+            range = Transition.MIN_MS.toFloat()..Transition.MAX_MS.toFloat(),
+            snap = { (it / 100).roundToInt() * 100f },
+            words = ::seconds,
+            onCommit = { onTransition(transition.kind, it.toLong()) },
+            enabled = !isCut,
+        )
+        PanelEnd(
+            text = when {
+                isCut && isLast -> "The project ends with this clip's last frame."
+                isCut -> "The next clip follows at once."
+                isLast -> "The project's picture ends by fading out over this length. The sound is not faded; Sound does that."
+                else -> "Half of this length is the end of this clip and half the start of the next. The sound is not faded; Sound does that."
+            },
+            onDone = onDone,
         )
     }
 }
