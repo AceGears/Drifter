@@ -60,6 +60,25 @@ enum class TrackSort { TITLE, ARTIST, ALBUM, DATE_ADDED, DURATION }
 /** The four primary modes, in bottom-bar order. */
 enum class AppMode { MUSIC_PLAYER, MUSIC_EDITOR, VIDEO_PLAYER, VIDEO_EDITOR }
 
+/** The looks the music home carousel can take. [key] is what gets saved; never rename one. */
+enum class CarouselStyle(val key: String, val label: String) {
+    CENTERED_CLASSIC("centered_classic", "Centered Classic"),
+    FLOATING("floating", "Floating Artwork"),
+    PERSPECTIVE_3D("perspective_3d", "3D Perspective"),
+    COVER_FLOW("cover_flow", "Cover Flow"),
+    VERTICAL("vertical", "Vertical Carousel"),
+    DIAGONAL("diagonal", "Diagonal Carousel"),
+    ROTATING_VINYL("rotating_vinyl", "Rotating Vinyl"),
+    HALF_VINYL("half_vinyl", "Half-Exposed Vinyl"),
+    CYBERNETIC("cybernetic", "Cybernetic Display"),
+    MINIMALIST("minimalist", "Minimalist Artwork"),
+    ;
+
+    companion object {
+        fun fromKey(key: String?): CarouselStyle = entries.firstOrNull { it.key == key } ?: CENTERED_CLASSIC
+    }
+}
+
 /** Identifies a group of tracks that can be opened as a list. */
 enum class CollectionKind { ALBUM, ARTIST, GENRE, FOLDER, PLAYLIST }
 

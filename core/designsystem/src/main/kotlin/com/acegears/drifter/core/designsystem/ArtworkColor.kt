@@ -1,0 +1,55 @@
+package com.acegears.drifter.core.designsystem
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import com.acegears.drifter.core.common.DominantColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The accent colour suggested by a piece of artwork, already adjusted to be readable on
+ * [background]. Null while loading, when there is no artwork, or when it cannot be read.
+ */
+@Composable
+fun rememberArtworkAccent(uri: String, background: Color): Color? {
+    val context = LocalContext.current.applicationContext
+    val accent by produceState<Color?>(initialValue = null, uri, background) {
+        value = if (uri.isEmpty()) null else loadAccent(context, uri, background)
+    }
+    return accent
+}
+
+private suspend fun loadAccent(context: Context, uri: String, background: Color): Color? = withContext(Dispatchers.Default) {
+    // A thumbnail is plenty for choosing a colour, and it must be a software bitmap to read pixels.
+    val request = ImageRequest.Builder(context)
+        .data(uri)
+        .size(SAMPLE_SIZE)
+        .allowHardware(false)
+        .build()
+    val bitmap = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
+        ?: return@withContext null
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    val picked = DominantColor.pick(pixels) ?: return@withContext null
+    val readable = DominantColor.readableOn(picked, background.toArgb() and 0xFFFFFF)
+    Color(0xFF000000.toInt() or readable)
+}
+
+/** A text colour that reads well on top of [accent]. */
+fun contentColorOn(accent: Color): Color = if (accent.luminance() > 0.35f) Color(0xFF14161A) else Color(0xFFFFFFFF)
+
+/** This theme with its accent replaced, used by the Adaptive Artwork theme. */
+fun ThemeSpec.withAccent(accent: Color): ThemeSpec = copy(accent = accent, onAccent = contentColorOn(accent))
+
+private const val SAMPLE_SIZE = 48

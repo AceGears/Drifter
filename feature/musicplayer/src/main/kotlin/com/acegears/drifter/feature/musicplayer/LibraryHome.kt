@@ -84,11 +84,13 @@ internal fun LibraryHome(
     viewModel: LibraryViewModel,
     currentTrackId: Long,
     actions: TrackActions,
+    initialTab: LibraryTab,
+    onBack: () -> Unit,
     onOpen: (CollectionRef) -> Unit,
     onSearch: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(initialTab.ordinal) }
     val tab = LibraryTab.entries[tabIndex.coerceIn(0, LibraryTab.entries.lastIndex)]
     val scanState by viewModel.scanState.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
@@ -98,7 +100,8 @@ internal fun LibraryHome(
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Music") },
+            title = { Text("Library") },
+            navigationIcon = { DrifterIconButton(DrifterIcons.Back, "Back", onClick = onBack) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             actions = {
                 DrifterIconButton(DrifterIcons.Search, "Search music", onClick = onSearch)

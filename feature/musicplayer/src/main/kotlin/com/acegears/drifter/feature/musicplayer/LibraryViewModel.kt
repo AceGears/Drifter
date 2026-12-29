@@ -2,10 +2,12 @@ package com.acegears.drifter.feature.musicplayer
 
 import android.net.Uri
 import androidx.lifecycle.ViewModel
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Album
 import com.acegears.drifter.core.model.Artist
+import com.acegears.drifter.core.model.CarouselStyle
 import com.acegears.drifter.core.model.CollectionRef
 import com.acegears.drifter.core.model.Folder
 import com.acegears.drifter.core.model.Genre
@@ -67,6 +69,19 @@ class LibraryViewModel @Inject constructor(
         .map { it.trackSort }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrackSort.TITLE)
+
+    internal val carousel: StateFlow<CarouselPrefs> = preferences.preferences
+        .map { prefs ->
+            CarouselPrefs(
+                style = CarouselStyle.fromKey(prefs.carouselStyle),
+                sizeFraction = prefs.carouselSizePercent / 100f,
+                spacing = prefs.carouselSpacingDp.dp,
+                reflection = prefs.carouselReflection,
+                singleStep = prefs.carouselSingleStep,
+            )
+        }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CarouselPrefs())
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 

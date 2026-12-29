@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -64,6 +65,7 @@ import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.ThemeSpec
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.model.CarouselStyle
 import com.acegears.drifter.core.model.Folder
 import com.acegears.drifter.media.library.ScanState
 import kotlin.math.roundToInt
@@ -97,6 +99,7 @@ fun SettingsScreen(
                 LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
                     appearance(loaded, viewModel)
                     general(loaded, viewModel)
+                    carousel(loaded, viewModel)
                     item(key = "player-header") { SectionHeader("Music player") }
                     item(key = "equalizer") {
                         ActionRow(
@@ -207,6 +210,61 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
             subtitle = "A light tick when you switch modes or tabs and use the player controls",
             checked = prefs.hapticsEnabled,
             onChange = viewModel::setHapticsEnabled,
+        )
+    }
+}
+
+private fun LazyListScope.carousel(prefs: UserPreferences, viewModel: SettingsViewModel) {
+    item(key = "carousel-header") { SectionHeader("Music home carousel") }
+    item(key = "carousel-styles") {
+        val selected = CarouselStyle.fromKey(prefs.carouselStyle)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            items(CarouselStyle.entries, key = { it.key }) { style ->
+                FilterChip(
+                    selected = style == selected,
+                    onClick = { viewModel.setCarouselStyle(style) },
+                    label = { Text(style.label) },
+                )
+            }
+        }
+    }
+    item(key = "carousel-size") {
+        StepSliderRow(
+            title = "Artwork size",
+            value = prefs.carouselSizePercent,
+            range = 50..90,
+            step = 2,
+            valueText = { "$it% of the space" },
+            onChange = viewModel::setCarouselSizePercent,
+        )
+    }
+    item(key = "carousel-spacing") {
+        StepSliderRow(
+            title = "Spacing",
+            value = prefs.carouselSpacingDp,
+            range = 0..40,
+            step = 2,
+            valueText = { if (it == 0) "None" else "$it dp between covers" },
+            onChange = viewModel::setCarouselSpacingDp,
+        )
+    }
+    item(key = "carousel-single-step") {
+        SwitchRow(
+            title = "One track per swipe",
+            subtitle = "Off lets a fast swipe travel past several tracks",
+            checked = prefs.carouselSingleStep,
+            onChange = viewModel::setCarouselSingleStep,
+        )
+    }
+    item(key = "carousel-reflection") {
+        SwitchRow(
+            title = "Reflection",
+            subtitle = "A faded mirror image under the centred artwork",
+            checked = prefs.carouselReflection,
+            onChange = viewModel::setCarouselReflection,
         )
     }
 }
@@ -430,6 +488,34 @@ private fun MinDurationRow(seconds: Int, onChange: (Int) -> Unit) {
             modifier = Modifier.semantics {
                 contentDescription = "Minimum track length"
                 stateDescription = summary
+            },
+        )
+    }
+}
+
+/** A whole-number slider. The value is saved when the thumb is released. */
+@Composable
+private fun StepSliderRow(
+    title: String,
+    value: Int,
+    range: IntRange,
+    step: Int,
+    valueText: (Int) -> String,
+    onChange: (Int) -> Unit,
+) {
+    var dragging by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    val shown = (dragging / step).roundToInt() * step
+    Column(modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+        RowText(title, valueText(shown), true)
+        Slider(
+            value = dragging,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = { onChange(shown) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = (range.last - range.first) / step - 1,
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = valueText(shown)
             },
         )
     }

@@ -1,5 +1,7 @@
 package com.acegears.drifter.feature.musicplayer
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,6 +56,9 @@ import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.Artwork
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
+import com.acegears.drifter.core.designsystem.LocalMotion
+import com.acegears.drifter.core.designsystem.contentColorOn
+import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.model.RepeatMode
@@ -82,6 +87,19 @@ fun NowPlayingScreen(
         if (state.connected && !state.hasMedia) onCollapse()
     }
 
+    // The screen takes its accent from the artwork, so the controls belong to the music.
+    val scheme = MaterialTheme.colorScheme
+    val artworkAccent = rememberArtworkAccent(state.artworkUri, scheme.background)
+    val accent by animateColorAsState(
+        targetValue = artworkAccent ?: scheme.primary,
+        animationSpec = tween(LocalMotion.current.duration(450)),
+        label = "now-playing-accent",
+    )
+    val adapted = remember(scheme, accent, artworkAccent) {
+        if (artworkAccent == null) scheme else scheme.copy(primary = accent, onPrimary = contentColorOn(accent))
+    }
+
+    MaterialTheme(colorScheme = adapted) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -150,6 +168,7 @@ fun NowPlayingScreen(
             TransportRow(state = state, playback = playback)
             ExtrasRow(state = state, playback = playback, onOpenEqualizer = onOpenEqualizer, onOpenLyrics = onOpenLyrics)
         }
+    }
     }
 
     if (queueOpen) {

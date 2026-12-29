@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.model.CarouselStyle
 import com.acegears.drifter.core.model.Folder
 import com.acegears.drifter.core.model.Track
 import com.acegears.drifter.media.library.MusicRepository
@@ -50,6 +51,13 @@ class SettingsViewModel @Inject constructor(
     fun setAnimationsEnabled(on: Boolean) = save { preferences.setAnimationsEnabled(on) }
     fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
     fun setHapticsEnabled(on: Boolean) = save { preferences.setHapticsEnabled(on) }
+
+    // Music home
+    fun setCarouselStyle(style: CarouselStyle) = save { preferences.setCarouselStyle(style.key) }
+    fun setCarouselSizePercent(percent: Int) = save { preferences.setCarouselSizePercent(percent) }
+    fun setCarouselSpacingDp(dp: Int) = save { preferences.setCarouselSpacingDp(dp) }
+    fun setCarouselReflection(on: Boolean) = save { preferences.setCarouselReflection(on) }
+    fun setCarouselSingleStep(on: Boolean) = save { preferences.setCarouselSingleStep(on) }
 
     // General
     fun setOpenLastMode(on: Boolean) = save { preferences.setOpenLastMode(on) }

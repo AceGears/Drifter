@@ -27,7 +27,10 @@ import com.acegears.drifter.core.designsystem.DrifterTheme
 import com.acegears.drifter.core.designsystem.LocalHapticsEnabled
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
+import com.acegears.drifter.core.designsystem.rememberArtworkAccent
+import com.acegears.drifter.core.designsystem.withAccent
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,12 +75,23 @@ class MainActivity : ComponentActivity() {
             val prefs by appViewModel.preferencesState.collectAsStateWithLifecycle()
             val loaded = prefs
             val systemDark = isSystemInDarkTheme()
-            val spec = remember(loaded?.themeKey, loaded?.lightThemeInLightMode, systemDark) {
+            val baseSpec = remember(loaded?.themeKey, loaded?.lightThemeInLightMode, systemDark) {
                 when {
                     loaded == null -> ThemeCatalog.spec(ThemeId.SIGNATURE)
                     loaded.lightThemeInLightMode && !systemDark -> ThemeCatalog.spec(ThemeId.PURE_LIGHT)
                     else -> ThemeCatalog.spec(ThemeId.fromKey(loaded.themeKey))
                 }
+            }
+
+            // The Adaptive Artwork theme takes its accent from whatever is playing.
+            val playback: PlaybackViewModel = viewModel()
+            val playing by playback.state.collectAsStateWithLifecycle()
+            val artworkAccent = rememberArtworkAccent(
+                uri = if (baseSpec.id == ThemeId.ADAPTIVE_ARTWORK) playing.artworkUri else "",
+                background = baseSpec.background,
+            )
+            val spec = remember(baseSpec, artworkAccent) {
+                if (artworkAccent != null) baseSpec.withAccent(artworkAccent) else baseSpec
             }
 
             // Status and navigation bar icons must contrast with the theme behind them.

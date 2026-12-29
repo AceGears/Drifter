@@ -86,6 +86,7 @@ fun MusicMode(
         ) { route ->
             stateHolder.SaveableStateProvider(route) {
                 val collection = remember(route) { MusicRoute.parseCollection(route) }
+                val libraryTab = remember(route) { MusicRoute.parseLibrary(route) }
                 when {
                     route == MusicRoute.SEARCH -> SearchScreen(
                         viewModel = viewModel,
@@ -100,11 +101,20 @@ fun MusicMode(
                         actions = actions,
                         onBack = goBack,
                     )
-                    else -> LibraryHome(
+                    libraryTab != null -> LibraryHome(
                         viewModel = viewModel,
                         currentTrackId = playbackState.trackId,
                         actions = actions,
+                        initialTab = libraryTab,
+                        onBack = goBack,
                         onOpen = { ref -> stack.push(MusicRoute.collection(ref)) },
+                        onSearch = { stack.push(MusicRoute.SEARCH) },
+                        onOpenSettings = onOpenSettings,
+                    )
+                    else -> MusicHomeScreen(
+                        viewModel = viewModel,
+                        playback = playback,
+                        onOpenLibrary = { tab -> stack.push(MusicRoute.library(tab)) },
                         onSearch = { stack.push(MusicRoute.SEARCH) },
                         onOpenSettings = onOpenSettings,
                     )
