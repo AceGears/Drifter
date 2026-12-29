@@ -37,7 +37,12 @@ sealed interface ExportOutcome {
     data class Done(val sizeBytes: Long, val durationMs: Long) : ExportOutcome
 
     /** [message] says what went wrong in words for the user. */
-    data class Failed(val message: String) : ExportOutcome
+    /**
+     * [message] is for the user. [technical] is what the encoder library said (its error's
+     * name and causes), for tests and for whoever looks into a failure; it is not shown,
+     * stored or logged.
+     */
+    data class Failed(val message: String, val technical: String = "") : ExportOutcome
 }
 
 /**
@@ -66,11 +71,11 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             val finished = CompletableDeferred<ExportOutcome>()
             val listener = object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                    finished.complete(ExportOutcome.Done(exportResult.fileSizeBytes, exportResult.durationMs))
+                    finished.complete(ExportOutcome.Done(exportResult.fileSizeBytes, exportResult.approximateDurationMs))
                 }
 
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                    finished.complete(ExportOutcome.Failed(describe(exportException)))
+                    finished.complete(ExportOutcome.Failed(describe(exportException), technical(exportException)))
                 }
             }
             val encoders = DefaultEncoderFactory.Builder(context)
@@ -160,6 +165,18 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             composition.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
         }
         return composition.build()
+    }
+
+    private fun technical(error: ExportException): String = buildString {
+        append(error.errorCodeName)
+        var cause: Throwable? = error.cause
+        var depth = 0
+        while (cause != null && depth < 4) {
+            append(" <- ").append(cause.javaClass.simpleName)
+            cause.message?.let { append(": ").append(it.take(160)) }
+            cause = cause.cause
+            depth++
+        }
     }
 
     private fun describe(error: ExportException): String = when (error.errorCode) {
