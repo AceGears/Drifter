@@ -47,7 +47,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -302,12 +302,25 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   not used: above a gain of one it wraps samples round. Measured by `ClipToolsExportTest`.
   `Clip.durationMs` is the length on the timeline (speed applied); `sourceSpanMs` is how
   much of the file is used.
+- **Transitions.** A clip carries `transitionAfter` (`Transition`: cut, fade through
+  black, fade through white; 0.2 to 4 s): how the picture gets from it to the next clip,
+  or, after the last clip, how the project ends. It belongs to the clip and moves with
+  it; a split leaves a cut at the new join. `Transitions.pictureFades` (pure, tested)
+  turns them into a fade at each clip's start and end (half the length on either side of
+  a join, the whole length at the project's end, never more than half of a clip), and
+  `PictureFade.shadeAt` gives the shade at a moment. `PictureFadeEffect` (a Media3
+  `RgbMatrix`, added after the fit so the bars go with the picture) draws it. **An
+  effect's frame time is the time in the whole project**, in Transformer and in the
+  player alike, so an effect that follows a clip's own time takes the clip's start
+  (`Timeline.starts`) off first. Only the picture fades; sound fades are the clip's own.
+  Measured by `TransitionExportTest`. A crossfade, slide, wipe or anything else in which
+  two clips are seen at once needs two overlapping sequences and is not built.
 - The controls (`ClipToolPanels`): one panel at a time below the timeline (`ClipPanel`:
-  trim, speed, sound, picture), closed by Done or Back. A slider there follows the finger
+  trim, speed, sound, picture, transition), closed by Done or Back. A slider there follows the finger
   and makes its edit when let go, so one drag is one undo step. The selected clip's line
   under the panel says in words what has been done to it (`ClipLook.summary`). **A new
   tool goes into the rules, the composition and a measuring test before it gets a control.**
-- Not built: more tracks, images, text, overlays, effects, transitions, colour,
+- Not built: more tracks, images, text, overlays, effects, transitions that overlap two clips, colour,
   stabilisation, keyframes, proxies, keeping the pitch at another speed, crop handles on
   the picture. More tracks need the `Project` model extended: `clips` is one
   sequence.
@@ -621,8 +634,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 52 tests; on Android 8.0
-  and 9 nine are skipped (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 57 tests; on Android 8.0
+  and 9 ten are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -693,9 +706,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (288 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 52
-instrumentation tests pass (43 on Android 8.0 and 9, nine skipped) and the minified build
+is verified (302 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 57
+instrumentation tests pass (47 on Android 9 and 46 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -716,6 +729,8 @@ See `documentation/known-limitations.md`.
 | Android 14's selected-videos access declared and handled | Without the declaration Android gives a temporary, silent version of the same thing; declared, Drifter knows and can say so and offer the chooser again |
 | The editor's preview plays the export's own description of the clips, through Media3's experimental `CompositionPlayer` | One description, so the preview cannot drift from the export, and effects, transitions and text will preview without a second implementation. The price: an API that may change with a Media3 upgrade, and a player that is younger than ExoPlayer |
 | Media3's logging switched off | Its messages name files; Drifter's rule is that nothing of the user's reaches the system log. The price is a harder diagnosis on a phone: `ExportOutcome.Failed.technical` and the preview's own message are what is left |
+| A transition belongs to the clip before the join | It moves with the clip when clips are reordered, needs no list of joins to keep in step with the clips, and the last clip's is the project's ending |
+| Transitions drawn per clip as a fade through a colour | One sequence of clips cannot show two clips at once; a fade through black or white needs no overlap, previews through the same composition and can be measured. Overlapping transitions wait for a second sequence |
 | Own gain processor for clip volume and fades | Media3's wraps a sample round when a gain above one overflows it; Drifter's holds it at the limit and takes its loudness from the same tested rule as everything else |
 | A clip's flips are stored for the picture before its turn | One fixed order (crop, flip, turn) is what the renderer does in one step; the button's meaning "as seen" is one tested function on top |
 | Library tests target the app's Android version, not the newest | They are meant to say what the app will do; with the default they said what an app targeting Android 17 does, which is to fail |

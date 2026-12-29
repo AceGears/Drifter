@@ -47,8 +47,8 @@ Every limitation falls into one of three kinds:
 | C1.1 | Rules for clip volume, sound fades, speed, turn, flip and crop: model, editing functions, timeline arithmetic, project file, export canvas | done: 21 unit tests |
 | C1.2 | Export applies them: `Crop`, `ScaleAndRotateTransformation` (a flip is a scale of −1), `EditedMediaItem.Builder.setSpeed`, and Drifter's own `ClipGainProcessor` (Media3's `GainProcessor` wraps round above a gain of one) | done: 8 emulator tests measure the exported picture and sound, passing on Android 8.0 to 17 |
 | C1.3 | Preview shows them, and the editor has controls. `ProjectPreview` now plays the same composition as the export through Media3's `CompositionPlayer`; panels for speed, sound (volume, fades) and picture (turn, mirror, flip, crop by four sliders, reset) | done: the preview plays on the Android 10 to 17 emulators; a test sets the tools through the screen and exports a clip at double speed. Not exercised on Android 8.0 and 9 (the editor tests cannot add their video there) |
-| C1.4 | Transitions between clips | pending |
-| C1.5 | Text on the picture | pending |
+| C1.4 | Transitions between clips: fade through black, fade through white, 0.2 to 4 s, per join, and at the project's end; rules, composition, a panel | done: 14 unit tests; 4 emulator tests measure exported frames (Android 9 to 17; on 8.0 three of the four, the fourth gets no frame to look at); a test through the screen. A crossfade, slide, wipe and the like need overlapping sequences: not built |
+| C1.5 | Text on the picture. Plan: `Project.texts` on the project's timeline (words, from, to, place, size, colour); drawn per clip with Media3's `OverlayEffect` and a `TextOverlay` whose `getText(presentationTimeUs)` / `getOverlaySettings(presentationTimeUs)` follow the project clock (alpha 0 outside its time), added after the fit so its place is in the frame, and after the fade. Whether `CompositionPlayer` applies `Composition.effects` is not established, so do not rely on composition-level effects. Measure with a block of white text over the dark quarter | next |
 
 ## Stage B — cannot be done from here
 
