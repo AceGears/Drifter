@@ -7,7 +7,7 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import com.acegears.drifter.core.common.AudioEdit
-import com.acegears.drifter.core.common.AudioRenderer
+import com.acegears.drifter.core.common.EditOutput
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.concurrent.thread
@@ -105,17 +105,22 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                 .build()
             opened = track
             audio.openSource().use { source ->
-                val renderer = AudioRenderer(edit, source)
+                // What is played is the edit at its tempo and pitch, as it will be exported. The
+                // playhead stays in the edit's own frames, where cutting and selecting happen.
+                val speed = edit.speed
+                val renderer = EditOutput(edit, source)
                 val block = ShortArray(BLOCK_FRAMES * edit.channels)
-                var position = start
+                val playEnd = speed.toOutput(end)
+                val playLoop = if (loopFrom >= 0) speed.toOutput(loopFrom) else -1L
+                var position = speed.toOutput(start)
                 var written = 0L
                 track.play()
                 while (!stopRequested) {
-                    if (position >= end) {
-                        if (loopFrom < 0 || loopFrom >= end) break
-                        position = loopFrom
+                    if (position >= playEnd) {
+                        if (playLoop < 0 || playLoop >= playEnd) break
+                        position = playLoop
                     }
-                    val got = renderer.render(position, minOf(BLOCK_FRAMES.toLong(), end - position).toInt(), block)
+                    val got = renderer.render(position, minOf(BLOCK_FRAMES.toLong(), playEnd - position).toInt(), block)
                     if (got <= 0) break
                     // Blocks until the sound card has taken the samples, which paces this loop.
                     if (track.write(block, 0, got * edit.channels) < 0) break
@@ -123,7 +128,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                     written += got
                     // What has been handed over is ahead of what has been heard by the buffer's length.
                     val unheard = (written - track.playbackHeadPosition.toLong()).coerceIn(0, written)
-                    _position.value = (position - unheard).coerceAtLeast(if (loopFrom >= 0) minOf(start, loopFrom) else start)
+                    _position.value = speed.toSource(position - unheard).coerceAtLeast(if (loopFrom >= 0) minOf(start, loopFrom) else start)
                 }
                 if (!stopRequested) {
                     // Let what is still in the buffer be heard before closing.
@@ -132,7 +137,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                     _position.value = if (loopFrom >= 0) loopFrom else end
                 } else {
                     val unheard = (written - track.playbackHeadPosition.toLong()).coerceIn(0, written)
-                    _position.value = (position - unheard).coerceAtLeast(0)
+                    _position.value = speed.toSource(position - unheard).coerceIn(0, edit.frames)
                 }
             }
         } catch (_: IllegalStateException) {

@@ -33,9 +33,15 @@ data class AudioEdit(
     val channels: Int,
     val sourceFrames: Long,
     val segments: List<AudioSegment>,
+    /** The tempo and pitch the finished sound is played and exported at; cutting goes on in the sound's own frames. */
+    val speed: SoundSpeed = SoundSpeed.PLAIN,
 ) {
     val frames: Long get() = segments.sumOf { it.frames }
     val durationMs: Long get() = if (sampleRate <= 0) 0 else frames * 1000 / sampleRate
+
+    /** The length of what is heard and exported, which the tempo decides. */
+    val outputFrames: Long get() = speed.outputFrames(frames)
+    val outputDurationMs: Long get() = if (sampleRate <= 0) 0 else outputFrames * 1000 / sampleRate
 
     fun frameAt(ms: Long): Long = (ms * sampleRate / 1000).coerceIn(0, frames)
 }
@@ -49,6 +55,12 @@ object AudioEditor {
 
     fun initial(sampleRate: Int, channels: Int, sourceFrames: Long): AudioEdit =
         AudioEdit(sampleRate, channels, sourceFrames, if (sourceFrames > 0) listOf(AudioSegment(0, sourceFrames)) else emptyList())
+
+    /** Sets the tempo and pitch of the whole finished sound, each held in its range. */
+    fun setSpeed(edit: AudioEdit, speed: SoundSpeed): AudioEdit {
+        val clean = SoundSpeed.sanitize(speed)
+        return if (clean == edit.speed) edit else edit.copy(speed = clean)
+    }
 
     /** Removes the range; what follows moves up. */
     fun delete(edit: AudioEdit, from: Long, to: Long): AudioEdit = change(edit, from, to) { emptyList() }
@@ -205,6 +217,39 @@ object AudioEditor {
     }
 }
 
+/** Sound that can be asked for a stretch at a time: what a file is written from and what is played. */
+interface SoundStream {
+    val frames: Long
+
+    /** Writes up to [count] frames starting at [from] into [out]; returns how many were written. */
+    fun render(from: Long, count: Int, out: ShortArray): Int
+}
+
+/**
+ * An edit as it is heard and exported: its pieces put together by [AudioRenderer], then the
+ * whole brought to the edit's tempo and pitch. At plain speed it is the renderer's own output.
+ */
+class EditOutput(edit: AudioEdit, source: PcmSource) : SoundStream {
+    private val cut = AudioRenderer(edit, source)
+    private val sped = SpeedRenderer(
+        object : PcmSource {
+            override val frames: Long get() = cut.frames
+            override val channels: Int get() = edit.channels
+
+            override fun read(frame: Long, count: Int, into: ShortArray) {
+                val got = cut.render(frame, count, into)
+                if (got < count) into.fill(0, got * edit.channels, count * edit.channels)
+            }
+        },
+        edit.speed,
+        edit.sampleRate,
+    )
+
+    override val frames: Long get() = sped.frames
+
+    override fun render(from: Long, count: Int, out: ShortArray): Int = sped.render(from, count, out)
+}
+
 /** Where decoded sound comes from: 16-bit samples, channels interleaved, addressed by frame. */
 interface PcmSource {
     val frames: Long
@@ -220,14 +265,14 @@ interface PcmSource {
  * limits the result to what 16 bits can hold. Used for preview, for exporting and for
  * measuring. Not safe for use from two threads at once.
  */
-class AudioRenderer(private val edit: AudioEdit, private val source: PcmSource) {
+class AudioRenderer(private val edit: AudioEdit, private val source: PcmSource) : SoundStream {
     private val channels = edit.channels
     private var scratch = ShortArray(0)
 
-    val frames: Long get() = edit.frames
+    override val frames: Long get() = edit.frames
 
     /** Writes up to [count] frames starting at [from] into [out]; returns how many were written. */
-    fun render(from: Long, count: Int, out: ShortArray): Int {
+    override fun render(from: Long, count: Int, out: ShortArray): Int {
         var written = 0
         var segmentStart = 0L
         for (segment in edit.segments) {

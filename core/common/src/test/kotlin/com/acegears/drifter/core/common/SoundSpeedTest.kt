@@ -176,3 +176,76 @@ class SpeedRendererTest {
         assertEquals(0, renderer.render(renderer.frames, 100, part))
     }
 }
+
+class EditSpeedTest {
+    private val second = AudioEditor.initial(RATE, 1, RATE.toLong())
+
+    @Test fun anEditCarriesItsSpeedThroughEveryOtherEdit() {
+        val fast = AudioEditor.setSpeed(second, SoundSpeed(2f, 3f))
+        assertEquals(SoundSpeed(2f, 3f), fast.speed)
+        assertEquals(SoundSpeed(2f, 3f), AudioEditor.delete(fast, 0, 1_000).speed)
+        assertEquals(SoundSpeed(2f, 3f), AudioEditor.reverse(fast, 0, 1_000).speed)
+        // Out of range is brought in; no change gives the same edit back.
+        assertEquals(SoundSpeed(2f, 12f), AudioEditor.setSpeed(second, SoundSpeed(7f, 30f)).speed)
+        assertTrue(AudioEditor.setSpeed(second, SoundSpeed.PLAIN) === second)
+    }
+
+    @Test fun theResultsLengthFollowsTheTempoAndTheEditsOwnLengthDoesNot() {
+        val fast = AudioEditor.setSpeed(second, SoundSpeed(2f, 0f))
+        // Cutting and selecting go on in the sound's own frames.
+        assertEquals(RATE.toLong(), fast.frames)
+        assertEquals(1_000L, fast.durationMs)
+        assertEquals(RATE / 2L, fast.outputFrames)
+        assertEquals(500L, fast.outputDurationMs)
+    }
+
+    @Test fun aProjectIsAsLongAsWhatItWillExport() {
+        val fast = AudioEditor.setSpeed(second, SoundSpeed(2f, 0f))
+        val project = Project(
+            id = "p",
+            name = "Tone",
+            kind = ProjectKind.AUDIO,
+            createdAtMs = 0,
+            updatedAtMs = 0,
+            clips = listOf(Clip("s", "content://media/audio/1", "tone.wav", 1_000, 0, 1_000)),
+            audio = AudioExportSettings(format = AudioFormat.WAV),
+            audioEdit = fast,
+        )
+        assertEquals(500L, project.durationMs)
+        // A WAV of the result: half the frames.
+        assertEquals(RATE / 2 * 2L + Wav.HEADER_BYTES, ExportPlan.estimateBytes(project))
+        val read = (ProjectCodec.decode(ProjectCodec.encode(project)) as ProjectDecodeResult.Ok).project
+        assertEquals(project, read)
+    }
+
+    @Test fun anEditSavedBeforeSpeedExistedPlaysAsItIs() {
+        val old = """{"format":2,"id":"p","name":"Old","kind":"AUDIO","created":1,"updated":2,
+            "clips":[{"id":"s","uri":"content://media/audio/1","name":"a.wav","duration":1000,"start":0,"end":1000}],
+            "audioEdit":{"rate":44100,"channels":1,"frames":44100,"segments":[[0,44100,false,1.0,1.0,false]]}}"""
+        val read = (ProjectCodec.decode(old) as ProjectDecodeResult.Ok).project
+        assertEquals(SoundSpeed.PLAIN, read.audioEdit!!.speed)
+    }
+
+    @Test fun theEditedSoundIsRenderedAndThenSpedUp() {
+        // The second half of a two-second tone, at twice the tempo: half a second of it.
+        val samples = tone(440.0, RATE * 2)
+        var edit = AudioEditor.initial(RATE, 1, RATE * 2L)
+        edit = AudioEditor.delete(edit, 0, RATE.toLong())
+        edit = AudioEditor.setSpeed(edit, SoundSpeed(2f, 0f))
+        val output = EditOutput(edit, ArraySource(samples, 1))
+        assertEquals(RATE / 2L, output.frames)
+        val out = ShortArray(RATE / 2)
+        assertEquals(RATE / 2, output.render(0, RATE / 2, out))
+        assertEquals(440.0, hertz(out, 1, 3_000, RATE / 2 - 3_000), 8.0)
+    }
+
+    @Test fun anEditAtPlainSpeedIsRenderedExactlyAsBefore() {
+        val samples = tone(440.0, RATE)
+        val edit = AudioEditor.reverse(AudioEditor.initial(RATE, 1, RATE.toLong()), 0, 10_000)
+        val plain = ShortArray(RATE)
+        AudioRenderer(edit, ArraySource(samples, 1)).render(0, RATE, plain)
+        val through = ShortArray(RATE)
+        EditOutput(edit, ArraySource(samples, 1)).render(0, RATE, through)
+        assertArrayEquals(plain, through)
+    }
+}

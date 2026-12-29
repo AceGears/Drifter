@@ -1,6 +1,7 @@
 package com.acegears.drifter.app
 
 import android.Manifest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
@@ -125,6 +127,47 @@ class EditAndExportEndToEndTest {
         assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 2_000L - 100)..(seconds * 2_000L + 100))
         assertEquals(44L + seconds * 2 * 44_100 * 4, made.sizeBytes)
         // The original is as it was.
+        val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
+        assertEquals(listOf(file.length()), original.map { it.sizeBytes })
+    }
+
+    @Test
+    fun aSoundIsSetToTwiceTheTempoAndExportedHalfAsLong() {
+        val seconds = 3
+        val file = TestMedia.scratch(appContext, "edit-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$soundTitle.wav", "audio/x-wav", soundFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the music library to have scanned", timeoutMs = 60_000) { compose.onAllNodes(hasContentDescription("Search music")).fetchSemanticsNodes().isNotEmpty() }
+        openMode(AppMode.MUSIC_EDITOR)
+        compose.waitFor("the Music Editor's home") { shows("Edit a song from your library") }
+        compose.onNode(hasText("Edit a song from your library")).performClick()
+        compose.waitFor("the tone among the songs to pick", timeoutMs = 60_000) { shows(soundTitle) }
+        compose.onAllNodes(hasText(soundTitle) and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
+
+        // The tempo is asked for with a slider and applied; the screen then says what will be heard.
+        compose.onNode(hasText("Tempo") and hasClickAction()).performScrollTo().performClick()
+        compose.waitFor("the tempo dialog") { shows("Tempo of the whole sound") }
+        compose.onNode(hasContentDescription("Tempo of the whole sound")).performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        compose.waitFor("the dialog to say what was chosen") { shows("2.0 times as fast, at the same pitch") }
+        compose.onNode(hasText("Apply")).performClick()
+        compose.waitFor("the editor to say how the sound now plays") { shows("Plays 2.0 times as fast: 0:01.5 long.") }
+        // It is one edit, and can be taken back and made again.
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitFor("the note to go with the undo") { !shows("Plays 2.0 times as fast", substring = true) }
+        compose.onNode(hasText("Redo")).performClick()
+        compose.waitFor("the note to come back") { shows("Plays 2.0 times as fast: 0:01.5 long.") }
+
+        compose.onNode(hasText("Export") and hasClickAction()).performClick()
+        compose.waitFor("the export dialog") { shows("Export the edited sound") }
+        compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
+        compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
+        assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 500L - 100)..(seconds * 500L + 100))
+        assertEquals(44L + seconds * 44_100 / 2 * 4, made.sizeBytes)
         val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
     }

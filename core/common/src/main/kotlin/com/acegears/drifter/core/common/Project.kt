@@ -237,7 +237,7 @@ data class Project(
      */
     val audioEdit: AudioEdit? = null,
 ) {
-    val durationMs: Long get() = audioEdit?.durationMs ?: clips.sumOf { it.durationMs }
+    val durationMs: Long get() = audioEdit?.outputDurationMs ?: clips.sumOf { it.durationMs }
 
     val isExportable: Boolean
         get() = if (audioEdit != null) {

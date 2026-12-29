@@ -80,4 +80,45 @@ class FlacTest {
         assertEquals("flac", AudioFormat.FLAC.extension)
         assertEquals("audio/flac", AudioFormat.FLAC.mimeType)
     }
+
+    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
+
+    @Test fun anOpeningCanBeWrittenForAnEncoderThatGivesNone() {
+        val info = FlacInfo(44_100, 2, 16, 0)
+        val made = Flac.header(info, 4_096)
+        assertEquals(Flac.HEADER_BYTES, made.size)
+        assertEquals("fLaC", String(made, 0, 4, Charsets.US_ASCII))
+        // The only block before the sound (its top bit), the stream's description, 34 bytes.
+        assertArrayEquals(bytes(0x80, 0, 0, 34), made.copyOfRange(4, 8))
+        // Every block of the sound is 4096 frames (the last may be shorter); frame sizes and the check sum are left unknown.
+        assertArrayEquals(bytes(0x10, 0x00, 0x10, 0x00, 0, 0, 0, 0, 0, 0), made.copyOfRange(8, 18))
+        assertTrue(made.copyOfRange(26, 42).all { it == 0.toByte() })
+        assertEquals(info, Flac.describe(made))
+        assertTrue(Flac.setTotalFrames(made, 22_050))
+        assertEquals(info.copy(totalFrames = 22_050), Flac.describe(made))
+        assertEquals(FlacInfo(48_000, 1, 16, 0), Flac.describe(Flac.header(FlacInfo(48_000, 1, 16, 0), 1_152)))
+    }
+
+    @Test fun aFramesBlockSizeIsReadFromItsStart() {
+        // Sync, fixed blocks; the block size is the high half of the third byte.
+        assertEquals(4_096, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0xC9, 0x18, 0x00, 0x55)))
+        assertEquals(1_152, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x39, 0x18, 0x00, 0x55)))
+        assertEquals(192, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x19, 0x18, 0x00, 0x55)))
+        assertEquals(256, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x89, 0x18, 0x00, 0x55)))
+        // Sizes written out after the frame's number, which may itself be several bytes.
+        assertEquals(256, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x69, 0x18, 0x00, 0xFF, 0x55)))
+        assertEquals(0x1233 + 1, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x79, 0x18, 0x00, 0x12, 0x33, 0x55)))
+        assertEquals(100, Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x69, 0x18, 0xC2, 0x80, 99, 0x55)))
+        // A frame of blocks that vary in size is still a frame.
+        assertEquals(4_096, Flac.frameBlockSize(bytes(0xFF, 0xF9, 0xC9, 0x18, 0x00, 0x55)))
+    }
+
+    @Test fun whatIsNotAFrameHasNoBlockSize() {
+        assertNull(Flac.frameBlockSize(bytes(0x66, 0x4C, 0x61, 0x43, 0x80, 0)))
+        assertNull(Flac.frameBlockSize(bytes(0xFF, 0xF8, 0xC9)))
+        // A size the format keeps back, and one that is cut off before it is said.
+        assertNull(Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x09, 0x18, 0x00, 0x55)))
+        assertNull(Flac.frameBlockSize(bytes(0xFF, 0xF8, 0x79, 0x18, 0x00, 0x12)))
+        assertNull(Flac.frameBlockSize(ByteArray(0)))
+    }
 }

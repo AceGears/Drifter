@@ -15,6 +15,7 @@ import com.acegears.drifter.core.common.FileNames
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectEditor
 import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.WaveformPeaks
 import com.acegears.drifter.media.export.DecodeResult
 import com.acegears.drifter.media.export.DecodedAudio
@@ -202,6 +203,14 @@ class AudioEditorViewModel @Inject constructor(
     fun fadeOut() = onRange { edit, a, b -> AudioEditor.fadeOut(edit, a, b) }
 
     fun reverse() = onRange { edit, a, b -> AudioEditor.reverse(edit, a, b) }
+
+    /** How fast the whole finished sound plays, at the same pitch. */
+    fun setTempo(tempo: Float) = commit({ AudioEditor.setSpeed(it, it.speed.copy(tempo = tempo)) }, selection = null, keepSelection = true)
+
+    /** How high the whole finished sound is, in semitones, at the same tempo. */
+    fun setPitch(semitones: Float) = commit({ AudioEditor.setSpeed(it, it.speed.copy(semitones = semitones)) }, selection = null, keepSelection = true)
+
+    fun resetSpeed() = commit({ AudioEditor.setSpeed(it, SoundSpeed.PLAIN) }, selection = null, keepSelection = true)
 
     /** Raises or lowers the selection (or everything) so that its loudest moment is just under full scale. */
     fun normalize() {

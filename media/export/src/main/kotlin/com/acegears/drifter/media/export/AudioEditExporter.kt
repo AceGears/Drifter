@@ -5,9 +5,11 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.acegears.drifter.core.common.AudioFormat
-import com.acegears.drifter.core.common.AudioRenderer
+import com.acegears.drifter.core.common.EditOutput
 import com.acegears.drifter.core.common.Flac
+import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
+import com.acegears.drifter.core.common.SoundStream
 import com.acegears.drifter.core.common.Wav
 import java.io.BufferedOutputStream
 import java.io.File
@@ -51,14 +53,15 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 return@withContext ExportOutcome.Failed("The sound's working copy is gone. Open the project again and export once more.")
             }
             opened.use { source ->
-                val renderer = AudioRenderer(edit, source)
+                // The edit as it is heard: its pieces put together, then brought to its tempo and pitch.
+                val renderer = EditOutput(edit, source)
                 try {
                     when (project.audio.format) {
                         AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)
                         AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
                         AudioFormat.FLAC -> writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
                     }
-                    ExportOutcome.Done(output.length(), edit.durationMs)
+                    ExportOutcome.Done(output.length(), edit.outputDurationMs)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: IOException) {
@@ -74,7 +77,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
     }
 
     /** Saves rendered sound as a plain 16-bit WAV file. */
-    suspend fun writeWav(renderer: AudioRenderer, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeWav(renderer: SoundStream, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val block = ShortArray(BLOCK_FRAMES * channels)
         val bytes = ByteArray(block.size * 2)
@@ -97,7 +100,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
     }
 
     /** Encodes rendered sound as AAC-LC and wraps it in an MP4 container (an .m4a file). */
-    suspend fun writeM4a(renderer: AudioRenderer, sampleRate: Int, channels: Int, bitrate: Int, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeM4a(renderer: SoundStream, sampleRate: Int, channels: Int, bitrate: Int, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -172,7 +175,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
      * writes as it goes and so leaves the sound's length out of that block; it is written
      * in afterwards, so that a player can show how long the file is.
      */
-    suspend fun writeFlac(renderer: AudioRenderer, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeFlac(renderer: SoundStream, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_FLAC, sampleRate, channels).apply {
             setInteger(MediaFormat.KEY_FLAC_COMPRESSION_LEVEL, FLAC_LEVEL)
@@ -236,8 +239,14 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                             data.get(bytes)
                             // Android 8's encoder hands its opening block over as ordinary data, at the front of what it writes.
                             if (!opened && bytes.size >= 4 && bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()) opened = true
-                            // Frames before any opening block would make a file nothing can read.
-                            check(opened) { "The FLAC encoder gave frames before its opening block" }
+                            if (!opened) {
+                                // Android 8.0's encoder gives the sound alone. The opening is then written here,
+                                // from what the first frame says of itself; a file without one nothing can read.
+                                val blockSize = Flac.frameBlockSize(bytes)
+                                check(blockSize != null) { "The FLAC encoder began with neither an opening block nor a frame (${bytes.take(4).joinToString(" ") { "%02X".format(it) }})" }
+                                out.write(Flac.header(FlacInfo(sampleRate, channels, 16, 0), blockSize))
+                                opened = true
+                            }
                             out.write(bytes)
                         }
                         encoder.releaseOutputBuffer(index, false)

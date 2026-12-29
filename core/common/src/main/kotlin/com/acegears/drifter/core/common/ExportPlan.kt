@@ -124,9 +124,9 @@ object ExportPlan {
     fun estimateBytes(project: Project): Long {
         val edit = project.audioEdit
         // WAV is exact: two bytes per sample plus its header.
-        if (edit != null && project.audio.format == AudioFormat.WAV) return edit.frames * edit.channels * 2 + Wav.HEADER_BYTES
+        if (edit != null && project.audio.format == AudioFormat.WAV) return edit.outputFrames * edit.channels * 2 + Wav.HEADER_BYTES
         // FLAC keeps every sample and packs them; music comes out at something over half of WAV.
-        if (edit != null && project.audio.format == AudioFormat.FLAC) return edit.frames * edit.channels * 2 * 6 / 10 + Flac.HEADER_BYTES
+        if (edit != null && project.audio.format == AudioFormat.FLAC) return edit.outputFrames * edit.channels * 2 * 6 / 10 + Flac.HEADER_BYTES
         val audioOnly = project.output == ExportOutput.AUDIO_ONLY
         val video = if (audioOnly) 0 else videoBitrate(project)
         val audio = if (audioOnly || project.video.includeAudio) project.audio.bitrateKbps * 1000 else 0

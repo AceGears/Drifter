@@ -13,6 +13,7 @@ import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.testing.TestMedia
 import java.io.File
@@ -151,6 +152,62 @@ class SoundExportTest {
         assertNotNull(sound)
         assertTrue(sound!!.getLong(MediaFormat.KEY_DURATION) in 490_000L..510_000L)
         assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    /** The whole tone at another tempo and pitch, as a Music Editor project. */
+    private fun atSpeed(speed: SoundSpeed) = secondHalf(AudioFormat.WAV).copy(
+        audioEdit = AudioEditor.setSpeed(AudioEditor.initial(rate, channels, frames.toLong()), speed),
+    )
+
+    /** The first channel of an exported WAV. */
+    private fun firstChannel(file: File): ShortArray {
+        val bytes = file.readBytes()
+        val info = Wav.parse(bytes.copyOfRange(0, Wav.HEADER_BYTES))!!
+        assertEquals(rate, info.sampleRate)
+        assertEquals(channels, info.channels)
+        val all = ShortArray((info.dataBytes / 2).toInt())
+        ByteBuffer.wrap(bytes, Wav.HEADER_BYTES, all.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(all)
+        return ShortArray(all.size / channels) { all[it * channels] }
+    }
+
+    /** The pitch of a plain tone, counted from where it crosses upwards through nothing; the ends are left out. */
+    private fun hertz(sound: ShortArray): Double {
+        val from = sound.size / 8
+        val to = sound.size - sound.size / 8
+        var crossings = 0
+        for (i in from + 1 until to) if (sound[i - 1] < 0 && sound[i] >= 0) crossings++
+        return crossings * rate.toDouble() / (to - from)
+    }
+
+    private fun loudest(sound: ShortArray): Int = sound.maxOf { kotlin.math.abs(it.toInt()) }
+
+    @Test
+    fun anEditAtTwiceTheTempoIsHalfAsLongAtTheSamePitch() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch(context, "fast.wav")
+        val outcome = AudioEditExporter(pcm).run(atSpeed(SoundSpeed(2f, 0f)), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+        assertEquals(500L, (outcome as ExportOutcome.Done).durationMs)
+
+        val sound = firstChannel(output)
+        assertEquals(frames / 2, sound.size)
+        // Still the tone that went in (440 Hz), and about as loud (16 000 of 32 767).
+        assertEquals(440.0, hertz(sound), 6.0)
+        assertTrue("loudest ${loudest(sound)}", loudest(sound) in 12_000..20_000)
+        assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    @Test
+    fun anEditAnOctaveUpIsAsLongAndTwiceAsHigh() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch(context, "high.wav")
+        val outcome = AudioEditExporter(pcm).run(atSpeed(SoundSpeed(1f, 12f)), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        val sound = firstChannel(output)
+        assertEquals(frames, sound.size)
+        assertEquals(880.0, hertz(sound), 12.0)
+        assertTrue("loudest ${loudest(sound)}", loudest(sound) in 12_000..20_000)
     }
 
     @Test

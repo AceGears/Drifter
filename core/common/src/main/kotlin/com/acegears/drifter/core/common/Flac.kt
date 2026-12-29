@@ -42,6 +42,69 @@ object Flac {
         return true
     }
 
+    /**
+     * The beginning of a file for an encoder that gives only the sound (Android 8.0's does):
+     * the letters and a description saying every block is [blockSize] frames (the last may be
+     * shorter). The smallest and largest frame and the check sum are left as "not known",
+     * which the format allows; the length is whatever [info] says.
+     */
+    fun header(info: FlacInfo, blockSize: Int): ByteArray {
+        val bytes = ByteArray(HEADER_BYTES)
+        "fLaC".forEachIndexed { index, letter -> bytes[index] = letter.code.toByte() }
+        bytes[4] = 0x80.toByte() // the only block before the sound, of kind 0
+        bytes[7] = 34
+        val size = blockSize.coerceIn(16, 0xFFFF)
+        for (at in intArrayOf(8, 10)) {
+            bytes[at] = (size shr 8).toByte()
+            bytes[at + 1] = size.toByte()
+        }
+        // Twenty bits of sample rate, three of channels less one, five of bits less one.
+        val channels = (info.channels - 1).coerceIn(0, 7)
+        val bits = (info.bitsPerSample - 1).coerceIn(3, 31)
+        bytes[18] = (info.sampleRate shr 12).toByte()
+        bytes[19] = (info.sampleRate shr 4).toByte()
+        bytes[20] = (((info.sampleRate and 0x0F) shl 4) or (channels shl 1) or (bits shr 4)).toByte()
+        bytes[21] = ((bits and 0x0F) shl 4).toByte()
+        setTotalFrames(bytes, info.totalFrames)
+        return bytes
+    }
+
+    /**
+     * How many frames of sound the encoded frame starting at the front of [frame] holds, read
+     * from its heading; null when the bytes are not the start of an encoded frame.
+     */
+    fun frameBlockSize(frame: ByteArray): Int? {
+        fun at(index: Int): Int = frame[index].toInt() and 0xFF
+        // Fourteen set bits and a clear one, then whether blocks vary in size.
+        if (frame.size < 5 || at(0) != 0xFF || at(1) and 0xFE != 0xF8) return null
+        return when (val code = at(2) shr 4) {
+            0 -> null
+            1 -> 192
+            in 2..5 -> 576 shl (code - 2)
+            6, 7 -> {
+                // Written out after the frame's number, whose first byte says how many bytes it is.
+                val first = at(4)
+                val numberBytes = when {
+                    first and 0x80 == 0 -> 1
+                    first and 0xE0 == 0xC0 -> 2
+                    first and 0xF0 == 0xE0 -> 3
+                    first and 0xF8 == 0xF0 -> 4
+                    first and 0xFC == 0xF8 -> 5
+                    first and 0xFE == 0xFC -> 6
+                    first == 0xFE -> 7
+                    else -> return null
+                }
+                val start = 4 + numberBytes
+                if (code == 6) {
+                    if (frame.size <= start) null else at(start) + 1
+                } else {
+                    if (frame.size <= start + 1) null else ((at(start) shl 8) or at(start + 1)) + 1
+                }
+            }
+            else -> 256 shl (code - 8)
+        }
+    }
+
     private fun isHeader(bytes: ByteArray): Boolean {
         if (bytes.size < HEADER_BYTES) return false
         val letters = bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()

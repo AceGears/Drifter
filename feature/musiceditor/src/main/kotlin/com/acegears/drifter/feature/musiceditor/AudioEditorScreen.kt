@@ -47,6 +47,7 @@ import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FileNames
+import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
@@ -93,6 +94,8 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val saveFlac = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.FLAC.mimeType)) { finishExport(it) }
     var volumeDialog by remember { mutableStateOf(false) }
     var silenceDialog by remember { mutableStateOf(false) }
+    var tempoDialog by remember { mutableStateOf(false) }
+    var pitchDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.messages.collect { currentOnMessage(it) } }
     // Leaving stops the preview and writes any save still waiting.
@@ -140,6 +143,8 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     position = position,
                     onVolume = { volumeDialog = true },
                     onInsertSilence = { silenceDialog = true },
+                    onTempo = { tempoDialog = true },
+                    onPitch = { pitchDialog = true },
                 )
             }
         }
@@ -177,6 +182,33 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
             },
         )
     }
+    val current = ui.edit?.speed ?: SoundSpeed.PLAIN
+    if (tempoDialog) {
+        AmountDialog(
+            title = "Tempo of the whole sound",
+            range = SoundSpeed.MIN_TEMPO..SoundSpeed.MAX_TEMPO,
+            initial = current.tempo,
+            label = { value -> if (value == 1f) "As recorded" else "%.1f times as fast, at the same pitch".format(Locale.US, value) },
+            onDismiss = { tempoDialog = false },
+            onConfirm = { value ->
+                tempoDialog = false
+                viewModel.setTempo(value)
+            },
+        )
+    }
+    if (pitchDialog) {
+        AmountDialog(
+            title = "Pitch of the whole sound",
+            range = -SoundSpeed.MAX_SEMITONES..SoundSpeed.MAX_SEMITONES,
+            initial = current.semitones,
+            label = { value -> if (value == 0f) "As recorded" else "%+.1f semitones, at the same tempo".format(Locale.US, value) },
+            onDismiss = { pitchDialog = false },
+            onConfirm = { value ->
+                pitchDialog = false
+                viewModel.setPitch(value)
+            },
+        )
+    }
     if (silenceDialog) {
         AmountDialog(
             title = "Insert silence at the playhead",
@@ -201,6 +233,8 @@ private fun Workspace(
     position: Long,
     onVolume: () -> Unit,
     onInsertSilence: () -> Unit,
+    onTempo: () -> Unit,
+    onPitch: () -> Unit,
 ) {
     val peaks = ui.peaks ?: return
     val total = edit.frames.coerceAtLeast(1)
@@ -325,6 +359,20 @@ private fun Workspace(
             Tool("Fade out", true, viewModel::fadeOut)
             Tool("Reverse", true, viewModel::reverse)
         }
+        ToolTitle("Tempo and pitch of the whole sound")
+        ToolRow {
+            Tool("Tempo", true, onTempo)
+            Tool("Pitch", true, onPitch)
+            Tool("As recorded", !edit.speed.isPlain, viewModel::resetSpeed)
+        }
+        if (!edit.speed.isPlain) {
+            // Said in words, with the length it gives: the waveform above stays the sound's own.
+            Text(
+                speedInWords(edit),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = Spacing.lg),
+            )
+        }
         Text(
             "Edits are saved automatically and never change the original file. Export makes a new file.",
             style = MaterialTheme.typography.bodySmall,
@@ -332,6 +380,17 @@ private fun Workspace(
             modifier = Modifier.padding(Spacing.lg),
         )
     }
+}
+
+/** "Plays 1.5 times as fast and 2 semitones higher: 0:20.0 long." */
+private fun speedInWords(edit: AudioEdit): String {
+    val speed = edit.speed
+    val parts = ArrayList<String>()
+    if (speed.tempo != 1f) parts += "%.1f times as fast".format(Locale.US, speed.tempo)
+    if (speed.semitones > 0f) parts += "%.1f semitones higher".format(Locale.US, speed.semitones)
+    if (speed.semitones < 0f) parts += "%.1f semitones lower".format(Locale.US, -speed.semitones)
+    val tenths = (edit.outputDurationMs + 50) / 100
+    return "Plays ${parts.joinToString(" and ")}: ${TimeFormat.duration(tenths * 100)}.${tenths % 10} long."
 }
 
 @Composable

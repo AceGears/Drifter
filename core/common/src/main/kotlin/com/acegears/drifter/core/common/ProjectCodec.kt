@@ -40,6 +40,8 @@ object ProjectCodec {
                     "rate" to edit.sampleRate.toLong(),
                     "channels" to edit.channels.toLong(),
                     "frames" to edit.sourceFrames,
+                    "tempo" to edit.speed.tempo,
+                    "semitones" to edit.speed.semitones,
                     // One row per piece: source start, source end, silence, level at start, level at end, reversed.
                     "segments" to edit.segments.map {
                         listOf(it.sourceStart, it.sourceEnd, it.silence, it.ampStart.toDouble(), it.ampEnd.toDouble(), it.reversed)
@@ -176,7 +178,9 @@ object ProjectCodec {
                 reversed = cells[5] as? Boolean ?: return null,
             )
         }
-        return AudioEdit(rate, channels, frames, segments)
+        // Tempo and pitch came later; an edit saved without them plays as it is.
+        val speed = SoundSpeed.sanitize(SoundSpeed(number(map["tempo"]) ?: 1f, number(map["semitones"]) ?: 0f))
+        return AudioEdit(rate, channels, frames, segments, speed)
     }
 
     /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */
