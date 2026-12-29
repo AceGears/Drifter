@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -45,14 +44,15 @@ import com.acegears.drifter.core.designsystem.Artwork
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.LocalMotion
+import com.acegears.drifter.core.designsystem.Slider
+import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.contentColorOn
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
-import com.acegears.drifter.core.designsystem.Spacing
+import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
+import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.feature.visualizer.VisualizerSurface
 import com.acegears.drifter.feature.visualizer.rememberMusicVisualizer
 import com.acegears.drifter.media.dsp.VisualizerPlacement
-import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
-import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.media.playback.PlaybackUiState
 
 /** The full-screen player. Covers the whole window, including the navigation bar. */

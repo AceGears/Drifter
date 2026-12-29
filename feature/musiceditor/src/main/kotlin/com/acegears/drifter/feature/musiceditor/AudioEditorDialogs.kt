@@ -12,7 +12,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import androidx.compose.ui.semantics.stateDescription
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.VideoLabels
+import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
 import kotlin.math.roundToInt
 

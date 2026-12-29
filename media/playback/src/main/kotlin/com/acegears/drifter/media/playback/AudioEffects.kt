@@ -178,7 +178,7 @@ internal class EffectsAudioProcessor(
         listener.endBlock(now)
     }
 
-    override fun onFlush() {
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         chain?.reset()
         analyzer?.reset()
     }

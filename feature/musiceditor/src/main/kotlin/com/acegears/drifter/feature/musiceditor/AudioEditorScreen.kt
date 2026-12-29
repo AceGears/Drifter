@@ -18,8 +18,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +51,8 @@ import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
+import com.acegears.drifter.core.designsystem.RangeSlider
+import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
 import java.util.Locale
 import kotlinx.coroutines.launch

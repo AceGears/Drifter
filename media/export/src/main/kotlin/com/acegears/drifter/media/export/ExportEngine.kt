@@ -1,6 +1,7 @@
 package com.acegears.drifter.media.export
 
 import android.content.Context
+import android.media.MediaCodec
 import android.os.Build
 import androidx.media3.common.C
 import androidx.media3.common.Effect
@@ -18,8 +19,10 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
+import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.ExportPlan
+import com.acegears.drifter.core.common.FrameSize
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.VideoCodec
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -93,7 +96,7 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             }
             val transformer = builder.build()
             try {
-                transformer.start(composition(project, audioOnly), output.absolutePath)
+                begin(transformer, project, audioOnly, output.absolutePath)
             } catch (error: IllegalStateException) {
                 return@withContext ExportOutcome.Failed("The export could not be started (${error.message ?: "unknown reason"}).")
             } catch (error: IllegalArgumentException) {
@@ -117,63 +120,89 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             }
         }
 
-    private fun composition(project: Project, audioOnly: Boolean): Composition {
+    /**
+     * Hands the project to Transformer. One clip is given as it is: its own tracks decide
+     * what the file holds, and an untouched clip can be copied without re-encoding.
+     * Several clips are a sequence whose tracks are stated, so that a clip without sound
+     * (muted, or a file that has none) becomes silence instead of failing the join.
+     */
+    private fun begin(transformer: Transformer, project: Project, audioOnly: Boolean, path: String) {
         val silenceAll = !audioOnly && !project.video.includeAudio
         // Several clips, or a chosen shape: every clip is fitted into one picture size.
         val canvas = if (audioOnly) null else ExportPlan.canvas(project)
-        val sequence = EditedMediaItemSequence.Builder()
+        val single = project.clips.singleOrNull()
+        if (single != null) {
+            transformer.start(edited(single, project, audioOnly, silenceAll, canvas), path)
+            return
+        }
+        val carriesSound = !silenceAll && project.clips.any { !it.muted }
+        val tracks = when {
+            audioOnly -> setOf(C.TRACK_TYPE_AUDIO)
+            carriesSound -> setOf(C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO)
+            else -> setOf(C.TRACK_TYPE_VIDEO)
+        }
+        val sequence = EditedMediaItemSequence.Builder(tracks)
         project.clips.forEach { clip ->
             if (audioOnly && clip.muted) {
                 // A muted clip in a sound-only export is that much silence.
                 sequence.addGap(clip.durationMs * 1000)
-                return@forEach
-            }
-            val media = MediaItem.Builder().setUri(clip.sourceUri)
-            // Only a clip that is really cut gets a cut; an untouched clip can then be copied as it is.
-            if (clip.startMs > 0 || clip.endMs < clip.sourceDurationMs) {
-                media.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(clip.startMs)
-                        .setEndPositionMs(if (clip.endMs >= clip.sourceDurationMs) C.TIME_END_OF_SOURCE else clip.endMs)
-                        .build(),
-                )
-            }
-            val edited = EditedMediaItem.Builder(media.build())
-            if (audioOnly) {
-                edited.setRemoveVideo(true)
             } else {
-                if (silenceAll || clip.muted) edited.setRemoveAudio(true)
-                val shortSide = project.video.shortSide
-                val fit: Effect? = when {
-                    // Fitted whole inside the canvas: bars at the sides or top and bottom, nothing cropped.
-                    canvas != null -> Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
-                    shortSide > 0 && shortSide < min(clip.width, clip.height) -> Presentation.createForShortSide(shortSide)
-                    else -> null
-                }
-                if (fit != null) edited.setEffects(Effects(emptyList(), listOf(fit)))
+                sequence.addItem(edited(clip, project, audioOnly, silenceAll, canvas))
             }
-            sequence.addItem(edited.build())
         }
-        // The output's sound track is decided by the first clip. When that one is muted or its
-        // file has no sound while a later clip has, silence must be asked for, or the export fails.
-        val carriesSound = !silenceAll && project.clips.any { !it.muted }
-        if (carriesSound && (project.clips.size > 1 || project.clips.any { it.muted })) sequence.experimentalSetForceAudioTrack(true)
         val composition = Composition.Builder(sequence.build())
         // Joined clips must share one colour format. Bright (HDR) pictures are brought to the
         // standard range so that they can sit beside ordinary ones.
-        if (!audioOnly && project.clips.size > 1 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (!audioOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             composition.setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
         }
-        return composition.build()
+        transformer.start(composition.build(), path)
+    }
+
+    private fun edited(clip: Clip, project: Project, audioOnly: Boolean, silenceAll: Boolean, canvas: FrameSize?): EditedMediaItem {
+        val media = MediaItem.Builder().setUri(clip.sourceUri)
+        // Only a clip that is really cut gets a cut; an untouched clip can then be copied as it is.
+        if (clip.startMs > 0 || clip.endMs < clip.sourceDurationMs) {
+            media.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(clip.startMs)
+                    .setEndPositionMs(if (clip.endMs >= clip.sourceDurationMs) C.TIME_END_OF_SOURCE else clip.endMs)
+                    .build(),
+            )
+        }
+        val edited = EditedMediaItem.Builder(media.build())
+        if (audioOnly) {
+            edited.setRemoveVideo(true)
+        } else {
+            if (silenceAll || clip.muted) edited.setRemoveAudio(true)
+            val shortSide = project.video.shortSide
+            val fit: Effect? = when {
+                // Fitted whole inside the canvas: bars at the sides or top and bottom, nothing cropped.
+                canvas != null -> Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
+                shortSide > 0 && shortSide < min(clip.width, clip.height) -> Presentation.createForShortSide(shortSide)
+                else -> null
+            }
+            if (fit != null) edited.setEffects(Effects(emptyList(), listOf(fit)))
+        }
+        return edited.build()
     }
 
     private fun technical(error: ExportException): String = buildString {
         append(error.errorCodeName)
+        // For a codec failure the library's own message names the codec and the format.
+        error.message?.let { append(" (").append(it.take(400)).append(')') }
         var cause: Throwable? = error.cause
         var depth = 0
         while (cause != null && depth < 4) {
             append(" <- ").append(cause.javaClass.simpleName)
             cause.message?.let { append(": ").append(it.take(160)) }
+            if (cause is MediaCodec.CodecException) {
+                append(" [code ").append(cause.errorCode)
+                append(", ").append(cause.diagnosticInfo)
+                if (cause.isTransient) append(", transient")
+                if (cause.isRecoverable) append(", recoverable")
+                append(']')
+            }
             cause = cause.cause
             depth++
         }

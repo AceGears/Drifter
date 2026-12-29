@@ -17,7 +17,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -107,7 +107,7 @@ internal fun LibraryHome(
         if (scanState is ScanState.Scanning) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
-        ScrollableTabRow(
+        PrimaryScrollableTabRow(
             selectedTabIndex = tabIndex,
             edgePadding = Spacing.lg,
             containerColor = Color.Transparent,

@@ -24,7 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -231,7 +231,7 @@ private fun LibraryScreen(
                 }
             },
         )
-        ScrollableTabRow(selectedTabIndex = tabIndex, edgePadding = Spacing.lg, containerColor = Color.Transparent) {
+        PrimaryScrollableTabRow(selectedTabIndex = tabIndex, edgePadding = Spacing.lg, containerColor = Color.Transparent) {
             VideoTab.entries.forEachIndexed { index, entry ->
                 Tab(selected = index == tabIndex, onClick = { tabIndex = index }, text = { Text(entry.label, maxLines = 1) })
             }

@@ -334,6 +334,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             val saved = queueStore.restore() ?: throw UnsupportedOperationException("No saved queue")
             MediaSession.MediaItemsWithStartPosition(
