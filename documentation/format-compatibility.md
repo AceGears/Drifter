@@ -1,12 +1,33 @@
 # Media format compatibility
 
-Updated 2026-12-29. **Nothing in this table has been tested on a device.** It records what
-this build is expected to do, based on what Media3 ExoPlayer 1.8.0 supports without
-optional extensions and on which decoders Android itself provides.
+Updated 2026-12-29. Each row is one of three things:
 
-Terms: a *container* is the file wrapper, a *codec* is the audio encoding inside it. A file
+- **Tested on the emulator**: an automatic test did it on an Android 14 emulator (software
+  codecs, a generic device) and checked the result. Listed in the next section. This is not
+  a phone: a phone's hardware decoders and encoders are different programs.
+- **Expected**: what this build should do, from what Media3 ExoPlayer 1.8.0 reads without
+  optional extensions and which decoders Android itself provides. **Not tested anywhere.**
+- **Does not play / not available**: there is no code path for it.
+
+Terms: a *container* is the file wrapper, a *codec* is the encoding inside it. A file
 plays only if ExoPlayer can read the container **and** a decoder for the codec exists.
-There are no editable or export formats yet.
+
+## Tested on the emulator
+
+| What | How it was checked | Test |
+|---|---|---|
+| WAV (16-bit PCM, 44.1 kHz stereo) found by the library scan and **played** | The player reports playing and its position advances | `MusicEndToEndTest` |
+| WAV **decoded for editing** | Every sample equals the file's | `SoundExportTest` |
+| **Export to WAV** from the Music Editor | Sample-exact against the source; reopened: rate, channels, length | `SoundExportTest`, `EditAndExportEndToEndTest` |
+| **Export to M4A (AAC)** from the Music Editor | Reopened: AAC, 44.1 kHz, stereo, length within one AAC block | `SoundExportTest` |
+| MP4 with H.264 picture (no sound) listed and **played** | The player reports playing | `VideoEndToEndTest` |
+| **Export to MP4 (H.264)**: one clip trimmed | Reopened: picture size and cut length | `VideoExportTest`, `EditAndExportEndToEndTest` |
+| **Export to MP4 (H.264)**: two clips of different shapes joined | Reopened: one 16:9 picture, summed length | `VideoExportTest` |
+| A file that is not media | Reported with a message, no crash | `SoundExportTest` |
+
+Everything below that is not in this table is "expected", not tested: that includes MP3,
+AAC, FLAC, OGG and Opus playback, every video codec but H.264, H.265 export, AAC sound in
+a video export, subtitles, and all recording.
 
 ## Audio playback
 
@@ -133,5 +154,6 @@ failures in a row it stops. An unplayable video shows the reason on the player w
 
 Evaluate an FFmpeg-based decoder module (ALAC, WMA, APE, AC-3, DTS, AIFF) once licensing
 and distribution terms are checked; add the Media3 MIDI module; fill in the edit and export
-tables as those modes are built; replace "expected" with measured results from
-a test set of real files.
+tables as those modes are built; replace "expected" with results from a test set of real
+files, on phones. The emulator tests make their own WAV and H.264 files; adding generated
+MP3-free formats the emulator can encode (AAC, Opus, VP8) to them is the cheap next step.

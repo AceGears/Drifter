@@ -102,6 +102,46 @@ echo "===== TEST REPORTS ====="
 "$ADB" shell 'for f in /sdcard/Download/DrifterTest/*.txt; do [ -f "$f" ] && echo "--- $f" && cat "$f" && echo; done' 2> /dev/null || true
 
 "$ADB" logcat -d > logcat.txt 2> /dev/null || true
+
+# The minified (release) build is what would be published one day, and minifying is what
+# breaks apps that worked. It has no tests of its own; this starts it and looks at its
+# first screen. It is signed here with the throwaway debug key the Android tools made on
+# this machine, only so that it can be installed on the emulator; it is not kept.
+echo "===== MINIFIED BUILD: DOES IT START ====="
+minified=0
+smoke_minified() {
+    ./gradlew :app:assembleRelease --quiet || return 1
+    local unsigned="app/build/outputs/apk/release/app-release-unsigned.apk"
+    local tools
+    tools="$(ls -d "$SDK"/build-tools/* | sort -V | tail -n 1)"
+    [ -f "$unsigned" ] && [ -f "$HOME/.android/debug.keystore" ] || { echo "nothing to sign, or no debug key on this machine"; return 1; }
+    "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+        --ks-key-alias androiddebugkey --out minified-smoke.apk "$unsigned" || return 1
+    "$ADB" uninstall com.acegears.drifter > /dev/null 2>&1 || true
+    "$ADB" install minified-smoke.apk > /dev/null || return 1
+    "$ADB" logcat -c || true
+    "$ADB" shell am start -W -n com.acegears.drifter/com.acegears.drifter.app.MainActivity > /dev/null || return 1
+    sleep 10
+    "$ADB" logcat -d > logcat-minified.txt 2> /dev/null || true
+    if grep -A 30 "FATAL EXCEPTION" logcat-minified.txt | grep -q "com.acegears.drifter"; then
+        echo "The minified build crashed:"
+        grep -A 30 "FATAL EXCEPTION" logcat-minified.txt | head -n 60
+        return 1
+    fi
+    [ -n "$("$ADB" shell pidof com.acegears.drifter | tr -d '\r')" ] || { echo "The minified build is not running ten seconds after it was started"; return 1; }
+    "$ADB" shell uiautomator dump /sdcard/drifter-window.xml > /dev/null 2>&1 || true
+    "$ADB" shell cat /sdcard/drifter-window.xml > window-minified.xml 2> /dev/null || true
+    for label in "Music" "Audio edit" "Video" "Video edit"; do
+        grep -q "\"$label\"" window-minified.xml || { echo "The minified build's first screen has no tab called $label"; return 1; }
+    done
+    echo "MINIFIED BUILD: installed, started, did not crash, and shows its four tabs."
+}
+smoke_minified || minified=1
+"$ADB" uninstall com.acegears.drifter > /dev/null 2>&1 || true
+rm -f minified-smoke.apk
+[ "$minified" -eq 0 ] || echo "MINIFIED BUILD: FAILED the start-up check."
+[ "$status" -ne 0 ] || status=$minified
+
 if [ "$status" -ne 0 ]; then
     echo "===== LOGCAT: crashes and the test runner ====="
     grep -E "AndroidRuntime|FATAL EXCEPTION|TestRunner|Process: com\.acegears|com\.acegears\.drifter.*(Exception|Error)" logcat.txt | tail -n 300 || true

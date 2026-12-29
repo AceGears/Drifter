@@ -107,10 +107,10 @@ and looked at (`tools/render-icons.py`).
 | 12 theme palettes, per-theme corner radius and motion profile | Implemented, builds | Contrast script | Contrast verified |
 | Theme ambience (embers, stars, …) | Pending (phase 12); themes declare it but nothing draws it | — | — |
 | Adaptive Artwork theme | Implemented, builds: accent follows the playing track's artwork, kept readable | Colour logic: 7 tests | Colour logic verified; on-device look unverified |
-| Four-destination bottom bar in the specified order | Implemented, builds | None | Unverified |
-| Swipe between modes | Implemented, builds | None | Unverified |
-| Independent history and scroll restoration per mode | Implemented, builds | None | Unverified |
-| Optional navigation labels, haptics, animated transitions, reduced motion, animations off | Implemented, builds | None | Unverified |
+| Four-destination bottom bar in the specified order | Implemented, builds | Emulator: LaunchSmokeTest | Verified on an emulator |
+| Swipe between modes | Implemented, builds | Emulator: each tab tapped | Tapping verified on an emulator; swiping unverified |
+| Independent history and scroll restoration per mode | Implemented, builds | Emulator: rebuild and rotation | The open mode surviving a rebuild and a rotation verified on an emulator; per-mode history and scroll unverified |
+| Optional navigation labels, haptics, animated transitions, reduced motion, animations off | Implemented, builds | Emulator: SettingsTest | Labels off and on verified on an emulator; the rest unverified |
 | Customisable navigation indicators / appearance | Pending | — | — |
 | Splash screen | Partial: system splash with brand background and icon; no custom animation | — | Device-dependent |
 
@@ -118,20 +118,20 @@ and looked at (`tools/render-icons.py`).
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| MediaStore audio scan, no file copying | Implemented, builds | None | Device-dependent |
-| Incremental, asynchronous sync into Room | Implemented, builds | Diff logic: 3 tests | Diff verified; database writes unverified |
+| MediaStore audio scan, no file copying | Implemented, builds | Emulator: MusicEndToEndTest (one file) | Verified on an emulator for one file; large libraries device-dependent |
+| Incremental, asynchronous sync into Room | Implemented, builds | Diff logic: 3 tests; emulator: first scan | Diff verified; a first scan into the database verified on an emulator |
 | Automatic rescan when files change | Implemented, builds | None | Device-dependent |
 | Manual rescan | Implemented, builds | None | Unverified |
 | Excluded folders, minimum track length | Implemented, builds | Folder matching: 3 tests | Matching verified; end to end unverified |
 | Multiple user-selected music directories | Pending (library is everything MediaStore lists, minus exclusions) | — | — |
 | Embedded artwork | Partial: uses the system's album art; per-file extraction pending | — | Device-dependent |
-| Settings persistence | Implemented, builds | None | Unverified |
+| Settings persistence | Implemented, builds | Emulator: PreferencesTest, SettingsTest | Verified on an emulator |
 
 ## Phase 4 — music playback engine and library management
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| Play, pause, previous, next, seek | Implemented, builds | None | Unverified |
+| Play, pause, previous, next, seek | Implemented, builds | Emulator: MusicEndToEndTest | Play and pause verified on an emulator (position advances, then holds); previous, next and seek unverified |
 | Shuffle, repeat off/all/one | Implemented, builds | None | Unverified |
 | Playback speed (0.5×–2×) | Implemented, builds | None | Unverified |
 | Independent pitch (±4 semitones) | Implemented, builds; not saved between sessions | None | Unverified |
@@ -139,7 +139,7 @@ and looked at (`tools/render-icons.py`).
 | Queue: play next, add, reorder (buttons), remove, clear | Implemented, builds | None | Unverified |
 | Queue drag-and-drop reorder | Pending | — | — |
 | Queue and position restored after process death | Implemented, builds | Snapshot logic: 4 tests | Logic verified; end to end unverified |
-| Background playback, media notification, lock screen | Implemented, builds (Media3 defaults) | None | Device-dependent |
+| Background playback, media notification, lock screen | Implemented, builds (Media3 defaults) | Emulator: the service starts and accepts the app | Device-dependent |
 | Audio focus, pause on headphone unplug | Implemented, builds | None | Device-dependent |
 | Bluetooth / wired headset buttons | Media3 session defaults | None | Device-dependent |
 | Android Auto | Implemented, builds: see phase 6 | Browse ids: 3 tests | Device-dependent |
@@ -152,15 +152,15 @@ and looked at (`tools/render-icons.py`).
 | Favorites, recently added | Implemented, builds | None | Unverified |
 | Track sorting (5 orders) | Implemented, builds | Sort keys: 4 tests | Keys verified |
 | Custom grouping, advanced filtering | Pending | — | — |
-| Search with history | Implemented, builds | None | Unverified |
+| Search with history | Implemented, builds | Emulator: a track found by a word from its name | Finding verified on an emulator; history unverified |
 | Playlists: create, rename, delete, add, remove | Implemented, builds | None | Unverified |
 | Playlist import/export (M3U, M3U8) | Implemented, builds | Parse/write/match: 9 tests | Text handling verified; file I/O unverified |
 | Duplicate detection | Implemented, builds | 3 tests | Detection verified; dialog unverified |
 | Hidden tracks (hide, show again) | Implemented, builds | None | Unverified |
 | Track details | Implemented, builds | None | Unverified |
-| Mini player (art, title, artist, controls, progress, swipe, expand) | Implemented, builds | None | Unverified |
+| Mini player (art, title, artist, controls, progress, swipe, expand) | Implemented, builds | Emulator: MusicEndToEndTest | Title, pause and opening Now Playing verified on an emulator; swipe unverified |
 | Mini player dismiss control | Pending | — | — |
-| Now Playing (basic) | Implemented, builds | None | Unverified |
+| Now Playing (basic) | Implemented, builds | Emulator: opens, names the artwork, opens the queue | Opening and the queue verified on an emulator; its controls unverified |
 | Multi-select and batch operations | Pending | — | — |
 | Tag editing, custom artwork, rename/move/share/delete files | Pending (needs write access flows) | — | — |
 | Recently edited | Pending (needs the editor) | — | — |
@@ -169,7 +169,7 @@ and looked at (`tools/render-icons.py`).
 
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
-| Music home with track artwork carousel, synced to the play queue | Implemented, builds | None | Unverified |
+| Music home with track artwork carousel, synced to the play queue | Implemented, builds | Emulator: shows the track and plays it | Showing a track and Play verified on an emulator; the carousel's look and sync unverified |
 | Ten carousel styles | Implemented, builds | None | Unverified: the transforms have never been seen on a screen and will need tuning |
 | Carousel settings: style, artwork size, spacing, one-track-per-swipe, reflection | Implemented, builds | None | Unverified |
 | Carousel animation speed and intensity settings, per-style shadow settings | Pending | — | — |
@@ -194,13 +194,13 @@ from the space the launcher gives it.
 
 | Feature | Implementation | Testing | Verification |
 |---|---|---|---|
-| Layouts for 2 × 1, 4 × 1, 2 × 2, 4 × 2, 4 × 4; resizable both ways | Implemented, builds | None | Device-dependent: launchers report sizes differently, One UI Home included |
-| Artwork, title, artist, play/pause, previous, next, tap to open Drifter | Implemented, builds | None | Unverified |
-| Favorite, shuffle, repeat (4 × 2 and 4 × 4 only) | Implemented, builds | None | Unverified |
+| Layouts for 2 × 1, 4 × 1, 2 × 2, 4 × 2, 4 × 4; resizable both ways | Implemented, builds | Emulator: WidgetRenderTest at three sizes | Three of the five layouts drawn in a test host on an emulator; real launchers device-dependent |
+| Artwork, title, artist, play/pause, previous, next, tap to open Drifter | Implemented, builds | Emulator: MusicEndToEndTest | Title shown and Play starting playback verified on an emulator; the other buttons unverified |
+| Favorite, shuffle, repeat (4 × 2 and 4 × 4 only) | Implemented, builds | Emulator: drawn | Drawn (verified on an emulator); pressing them unverified |
 | Playback progress (4 × 2 and 4 × 4) | Partial: moves when playback changes and every 10 s while playing, not continuously | None | Unverified |
 | Buttons work when the app is closed: they start the player and resume the saved queue | Implemented, builds | None | Device-dependent (Android's rules for starting playback from the background) |
 | Shows the last track after the app is killed or the phone restarts | Implemented, builds | Snapshot logic: 4 tests | Logic verified; end to end unverified |
-| Updates on track, play state, theme and favorite changes; no polling | Implemented, builds | None | Unverified |
+| Updates on track, play state, theme and favorite changes; no polling | Implemented, builds | Emulator: the button becomes Pause after Play | Play-state update verified on an emulator; the others unverified |
 | Several widgets, each with its own settings | Implemented, builds | None | Unverified |
 | Settings per widget: theme (same as app, dark, light), background opacity, artwork on/off, artwork shape, accent (theme, from artwork, five colours), corners, larger text, compact, which of shuffle/repeat/favorite to show | Implemented, builds | None | Unverified |
 | Settings screen with a preview that follows every setting | Implemented, builds. The preview is drawn by the settings screen at the 4 × 2 size; it is not the launcher's rendering | None | Unverified |
@@ -219,67 +219,67 @@ otherwise.
 
 ### Library (spec §7.1)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| All videos, Continue watching, Folders, Favorites, Recently added, Recently played, Completed | Implemented, builds | Sorting, folders: unit tests |
-| Movies | Partial: Drifter cannot tell what a film is; the tab lists videos of 40 minutes or more | Rule tested |
-| Search by title, file name, folder name | Implemented, builds. No advanced filters | Unit tests |
-| Sort by name, date added, duration, resolution, size, either direction | Implemented, builds | Unit tests |
-| Grid and list layouts; folder view | Implemented, builds | None |
-| Thumbnails | Implemented, builds: the system's thumbnail for each video, kept in memory only | None |
-| Hidden videos (hide, list, show again) | Implemented, builds | None |
-| Folders left out of the library (exclude from a folder's menu, re-include in Settings) | Implemented, builds | Folder matching tested in phase 3 |
-| Video details | Implemented, builds | None |
-| Library follows changes on the device | Implemented, builds | None |
-| Recorded and edited videos, custom collections, video playlists, choosing specific folders to include, custom thumbnails, multi-select and batch actions | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| All videos, Continue watching, Folders, Favorites, Recently added, Recently played, Completed | Implemented, builds | Sorting, folders: unit tests. Emulator: a video put on the phone is listed with its length | Sorting and folder logic verified; listing verified on an emulator; the other tabs unverified |
+| Movies | Partial: Drifter cannot tell what a film is; the tab lists videos of 40 minutes or more | Rule tested | That logic verified; on screen unverified |
+| Search by title, file name, folder name | Implemented, builds. No advanced filters | Unit tests | That logic verified; on screen unverified |
+| Sort by name, date added, duration, resolution, size, either direction | Implemented, builds | Unit tests | That logic verified; on screen unverified |
+| Grid and list layouts; folder view | Implemented, builds | None | Unverified |
+| Thumbnails | Implemented, builds: the system's thumbnail for each video, kept in memory only | None | Unverified |
+| Hidden videos (hide, list, show again) | Implemented, builds | None | Unverified |
+| Folders left out of the library (exclude from a folder's menu, re-include in Settings) | Implemented, builds | Folder matching tested in phase 3 | That logic verified; on screen unverified |
+| Video details | Implemented, builds | None | Unverified |
+| Library follows changes on the device | Implemented, builds | None | Unverified |
+| Recorded and edited videos, custom collections, video playlists, choosing specific folders to include, custom thumbnails, multi-select and batch actions | Pending | — | — |
 
 ### Player (spec §7.3, §7.5)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Play/pause, previous/next within the list the video was chosen from | Implemented, builds | None |
-| Skip back/forward by 5–30 s (setting) | Implemented, builds | None |
-| Seek bar | Implemented, builds. The picture jumps when the thumb is released, not while dragging; no thumbnail preview | None |
-| Continue from where a video was left; "finished" near the end | Implemented, builds | Rules: unit tests |
-| Speed 0.25×–3× with pitch kept | Implemented, builds (ExoPlayer's own time-stretching) | None |
-| A–B repeat, loop one video | Implemented, builds | None |
-| Audio track selection; subtitle track selection | Implemented, builds | None |
-| Picture size: Fit, Fill, Stretch, Original size, 16:9, 4:3; pinch to zoom up to 4× and pan | Implemented, builds | Placement: unit tests |
-| Rotation: automatic, landscape, portrait | Implemented, builds | None |
-| Screen lock against touches | Implemented, builds | None |
-| Controls fade in and out, hide after 2–10 s (setting), return on touch | Implemented, builds | None |
-| System bars and the app's bottom bar hidden while playing; screen kept on | Implemented, builds | None |
-| Picture in picture, with a play/pause button on the window; automatic on leaving (setting) | Implemented, builds | Device-dependent |
-| Hardware decoding with fallback to another decoder if one fails to start | Implemented, builds (Media3 decoder fallback) | Device-dependent |
-| Clear messages for unplayable files and for sound the device cannot decode | Implemented, builds | None |
-| Music pauses when a video starts | By audio focus | Device-dependent |
-| Favorite from the player | Implemented, builds | None |
-| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, video playlists, draggable floating controls, mouse hover, link to the Video Editor | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Play/pause, previous/next within the list the video was chosen from | Implemented, builds | Emulator: VideoEndToEndTest | Opening and playing a video verified on an emulator; pause, previous and next unverified |
+| Skip back/forward by 5–30 s (setting) | Implemented, builds | None | Unverified |
+| Seek bar | Implemented, builds. The picture jumps when the thumb is released, not while dragging; no thumbnail preview | None | Unverified |
+| Continue from where a video was left; "finished" near the end | Implemented, builds | Rules: unit tests | That logic verified; on screen unverified |
+| Speed 0.25×–3× with pitch kept | Implemented, builds (ExoPlayer's own time-stretching) | None | Unverified |
+| A–B repeat, loop one video | Implemented, builds | None | Unverified |
+| Audio track selection; subtitle track selection | Implemented, builds | None | Unverified |
+| Picture size: Fit, Fill, Stretch, Original size, 16:9, 4:3; pinch to zoom up to 4× and pan | Implemented, builds | Placement: unit tests | That logic verified; on screen unverified |
+| Rotation: automatic, landscape, portrait | Implemented, builds | None | Unverified |
+| Screen lock against touches | Implemented, builds | None | Unverified |
+| Controls fade in and out, hide after 2–10 s (setting), return on touch | Implemented, builds | None | Unverified |
+| System bars and the app's bottom bar hidden while playing; screen kept on | Implemented, builds | None | Unverified |
+| Picture in picture, with a play/pause button on the window; automatic on leaving (setting) | Implemented, builds | Device-dependent | Device-dependent |
+| Hardware decoding with fallback to another decoder if one fails to start | Implemented, builds (Media3 decoder fallback) | Device-dependent | Device-dependent |
+| Clear messages for unplayable files and for sound the device cannot decode | Implemented, builds | None | Unverified |
+| Music pauses when a video starts | By audio focus | Device-dependent | Device-dependent |
+| Favorite from the player | Implemented, builds | None | Unverified |
+| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, video playlists, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
 
 ### Gestures (spec §7.4)
 
-| Gesture | Implementation | Testing |
-|---|---|---|
-| Tap shows/hides controls; double tap left/right skips, centre plays/pauses | Implemented, builds | Zones: unit test |
-| Sideways swipe seeks (a full-width swipe is 90 s) | Implemented, builds | Distance: unit tests |
-| Up/down on the left: brightness; on the right: volume | Implemented, builds | Level maths: unit test |
-| Pinch zooms; press and hold plays at 2× | Implemented, builds | None |
-| Feedback shown for each gesture; each can be switched off in Settings | Implemented, builds | None |
-| Assigning a different action to a gesture | Pending | — |
+| Gesture | Implementation | Testing | Verification |
+|---|---|---|---|
+| Tap shows/hides controls; double tap left/right skips, centre plays/pauses | Implemented, builds | Zones: unit test | That logic verified; on screen unverified |
+| Sideways swipe seeks (a full-width swipe is 90 s) | Implemented, builds | Distance: unit tests | That logic verified; on screen unverified |
+| Up/down on the left: brightness; on the right: volume | Implemented, builds | Level maths: unit test | That logic verified; on screen unverified |
+| Pinch zooms; press and hold plays at 2× | Implemented, builds | None | Unverified |
+| Feedback shown for each gesture; each can be switched off in Settings | Implemented, builds | None | Unverified |
+| Assigning a different action to a gesture | Pending | — | — |
 
 ### Subtitles (spec §7.6)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Subtitle tracks inside the video, when they are text | Implemented, builds | None |
-| Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD `.sub` | Implemented, builds. ASS/SSA styling and positions are dropped; text only | Parsers: 7 unit tests |
-| The file chosen for a video is remembered for that video | Implemented, builds | None |
-| Timing delay (±, in 0.1 s and 0.5 s steps) | Implemented, builds, for subtitle files only; not saved | Unit test |
-| Text encoding: automatic, or one of 13 chosen by hand | Implemented, builds | Unit tests |
-| Appearance: size, four colours, dark outline, background darkness, height above the bottom | Implemented, builds | None |
-| Finding a subtitle file next to the video automatically | Blocked by Android storage rules without all-files access; choose the file once instead | — |
-| Picture subtitles (PGS, VobSub, DVB) | Not shown | — |
-| Font choice, outline colour, two subtitles at once, export, translation | Pending. Nothing is ever sent off the device | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Subtitle tracks inside the video, when they are text | Implemented, builds | None | Unverified |
+| Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD `.sub` | Implemented, builds. ASS/SSA styling and positions are dropped; text only | Parsers: 7 unit tests | That logic verified; on screen unverified |
+| The file chosen for a video is remembered for that video | Implemented, builds | None | Unverified |
+| Timing delay (±, in 0.1 s and 0.5 s steps) | Implemented, builds, for subtitle files only; not saved | Unit test | That logic verified; on screen unverified |
+| Text encoding: automatic, or one of 13 chosen by hand | Implemented, builds | Unit tests | That logic verified; on screen unverified |
+| Appearance: size, four colours, dark outline, background darkness, height above the bottom | Implemented, builds | None | Unverified |
+| Finding a subtitle file next to the video automatically | Blocked by Android storage rules without all-files access; choose the file once instead | — | Blocked |
+| Picture subtitles (PGS, VobSub, DVB) | Not shown | — | — |
+| Font choice, outline colour, two subtitles at once, export, translation | Pending. Nothing is ever sent off the device | — | — |
 
 ### Picture enhancement (spec §7.7)
 
@@ -292,32 +292,32 @@ The groundwork both editors will stand on, with one thing a user can do with it 
 export a video from the Video tab (its menu → "Trim, convert or extract sound").
 Everything is **implemented, builds** and unverified on a device unless it says otherwise.
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Non-destructive projects: clips point at source files; trim, split, move, duplicate, mute | Implemented, builds. Projects of several clips are made in the Video Editor (phase 10) | 8 unit tests |
-| Undo and redo | Implemented, builds (in export setup) | 4 unit tests |
-| Automatic saving | Implemented, builds: saved shortly after each change and when leaving | None |
-| Versioned project files | Implemented, builds | 5 unit tests |
-| Project recovery | Implemented, builds: saves are atomic and the previous save is kept; a damaged file falls back to it and says so | Format handling tested; the file swapping is not |
-| Recent projects, continue, rename, duplicate, delete (never touches media) | Implemented, builds | None |
-| Missing source detection and relinking | Implemented, builds: says the file is gone and lets you choose it again | None |
-| Storage used by projects and working files; removing working files | Implemented, builds | None |
-| Project thumbnails, manual save, "save as new project" | Pending (duplicate covers the last in part) | — |
-| Export a video: choose the part, picture size, H.264 or H.265, three quality levels, keep or drop the sound | Implemented, builds (Media3 Transformer) | Sums tested; no export run |
-| Extract the sound of a video as M4A (AAC) at 96–320 kbit/s | Implemented, builds | No export run |
-| Real progress, cancel, queue of several exports | Implemented, builds | None |
-| Exporting in the background with a progress notification and a completion notice | Implemented, builds (foreground service, wake lock) | Device-dependent |
-| Output is always a new file: Movies/Drifter or Music/Drifter, or a place you choose | Implemented, builds. Android 8–9 always ask where to save | None |
-| Estimated output size | Implemented, builds: a rough figure, labelled as such | Unit tests |
-| Copy without re-encoding when nothing needs changing | Transformer does this itself when the format, size and length are unchanged | Device-dependent |
-| Hardware encoding with fallback to the nearest supported settings | Transformer's default encoder selection with fallback | Device-dependent |
-| Export history; run an export again; exports cut short are marked interrupted | Implemented, builds | None |
-| Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None |
-| No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction |
-| Audio-file conversion (MP3, FLAC, WAV, OGG out; bit depth; metadata; artwork) | Pending (phase 9) | — |
-| Frame rate, exact bitrate fields, HDR choice, estimated time, batch setup, 8K presets | Pending | — |
-| Joining several clips | Implemented, builds (phase 10, below) | Picture-size sums tested; no export run |
-| Transitions, effects, text | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Non-destructive projects: clips point at source files; trim, split, move, duplicate, mute | Implemented, builds. Projects of several clips are made in the Video Editor (phase 10) | 8 unit tests | That logic verified; on screen unverified |
+| Undo and redo | Implemented, builds (in export setup) | 4 unit tests | That logic verified; on screen unverified |
+| Automatic saving | Implemented, builds: saved shortly after each change and when leaving | Emulator: an edit made through the screen appeared as a project | That an edit is saved as a project verified on an emulator; the delay unverified |
+| Versioned project files | Implemented, builds | 5 unit tests | That logic verified; on screen unverified |
+| Project recovery | Implemented, builds: saves are atomic and the previous save is kept; a damaged file falls back to it and says so | Format handling tested; the file swapping is not. Emulator: ProjectStoreTest (4) | Verified on an emulator: a damaged save falls back to the one before, and the good backup is kept |
+| Recent projects, continue, rename, duplicate, delete (never touches media) | Implemented, builds | Emulator: ProjectStoreTest | Save, read back and delete verified on an emulator; rename, duplicate and the screen unverified |
+| Missing source detection and relinking | Implemented, builds: says the file is gone and lets you choose it again | None | Unverified |
+| Storage used by projects and working files; removing working files | Implemented, builds | None | Unverified |
+| Project thumbnails, manual save, "save as new project" | Pending (duplicate covers the last in part) | — | — |
+| Export a video: choose the part, picture size, H.264 or H.265, three quality levels, keep or drop the sound | Implemented, builds (Media3 Transformer) | Sums tested; no export run. Emulator: a trim exported through the screen and through the engine | Trimming to H.264 verified on an emulator; resizing, H.265 and the quality choices unverified |
+| Extract the sound of a video as M4A (AAC) at 96–320 kbit/s | Implemented, builds | No export run. Emulator: a silent video fails with a reason | Unverified for a video that has sound |
+| Real progress, cancel, queue of several exports | Implemented, builds | Emulator: DatabaseTest | Queue order rules verified on an emulator; the progress display and cancel unverified |
+| Exporting in the background with a progress notification and a completion notice | Implemented, builds (foreground service, wake lock) | Device-dependent. Emulator: two exports through the service | The export service ran two exports end to end on an emulator; the background and the notification are device-dependent |
+| Output is always a new file: Movies/Drifter or Music/Drifter, or a place you choose | Implemented, builds. Android 8–9 always ask where to save | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14) for Movies/Drifter and Music/Drifter, originals unchanged; a chosen document unverified |
+| Estimated output size | Implemented, builds: a rough figure, labelled as such | Unit tests | That logic verified; on screen unverified |
+| Copy without re-encoding when nothing needs changing | Transformer does this itself when the format, size and length are unchanged | Device-dependent | Device-dependent |
+| Hardware encoding with fallback to the nearest supported settings | Transformer's default encoder selection with fallback | Device-dependent | Device-dependent |
+| Export history; run an export again; exports cut short are marked interrupted | Implemented, builds | Emulator: DatabaseTest; the list shows a saved export | Marking rules and the saved entry verified on an emulator; "export again" unverified |
+| Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None | Unverified |
+| No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction | By construction; no exported picture has been looked at |
+| Audio-file conversion (MP3, FLAC, WAV, OGG out; bit depth; metadata; artwork) | Pending (phase 9) | — | — |
+| Frame rate, exact bitrate fields, HDR choice, estimated time, batch setup, 8K presets | Pending | — | — |
+| Joining several clips | Implemented, builds (phase 10, below) | Picture-size sums tested; no export run. Emulator: VideoExportTest | Two clips of different shapes joined and reopened on an emulator, at engine level; through the editor's screen unverified |
+| Transitions, effects, text | Pending | — | — |
 
 ## Phase 9 — Music Editor and voice recorder
 
@@ -328,56 +328,56 @@ gaps are named below.
 
 ### Home and workspace (spec §6.1, §6.2)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Open from the music library (with search), open any audio file, voice recorder, recent projects, link to exports | Implemented, builds | None |
-| Waveform of the edited sound | Implemented, builds: drawn from min/max peaks of 256-frame buckets | Peaks and mapping: unit tests |
-| Selection by dragging, with movable edges; playhead by tapping | Implemented, builds | None |
-| Pinch to zoom, two-finger scroll; zoom buttons and a scroll slider | Implemented, builds | None |
-| Sliders for the playhead and the selection (no gesture needed) | Implemented, builds | None |
-| Timecode to a tenth of a second | Implemented, builds | None |
-| Preview playback of the edit as it stands; loop the selection or the whole | Implemented, builds: rendered live from the edit, the same code path as export | Renderer: unit tests |
-| Undo and redo; automatic saving; reopening a project | Implemented, builds | History and file format: unit tests |
-| Original file never changed | The source is opened for reading only; edits live in the project | By construction |
-| Multi-track timeline, level meters, track controls, markers, snapping, original/edited comparison | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Open from the music library (with search), open any audio file, voice recorder, recent projects, link to exports | Implemented, builds | Emulator: opened from the library through the screen | Opening from the library verified on an emulator; search, files and a video's sound unverified |
+| Waveform of the edited sound | Implemented, builds: drawn from min/max peaks of 256-frame buckets | Peaks and mapping: unit tests. Emulator: peaks of a decoded WAV | Peaks verified, also on sound decoded on an emulator; the drawing unverified |
+| Selection by dragging, with movable edges; playhead by tapping | Implemented, builds | None | Unverified |
+| Pinch to zoom, two-finger scroll; zoom buttons and a scroll slider | Implemented, builds | None | Unverified |
+| Sliders for the playhead and the selection (no gesture needed) | Implemented, builds | None | Unverified |
+| Timecode to a tenth of a second | Implemented, builds | None | Unverified |
+| Preview playback of the edit as it stands; loop the selection or the whole | Implemented, builds: rendered live from the edit, the same code path as export | Renderer: unit tests | That logic verified; on screen unverified |
+| Undo and redo; automatic saving; reopening a project | Implemented, builds | History and file format: unit tests | That logic verified; on screen unverified |
+| Original file never changed | The source is opened for reading only; edits live in the project | By construction. Emulator: source size compared after edit and export | Verified on an emulator |
+| Multi-track timeline, level meters, track controls, markers, snapping, original/edited comparison | Pending | — | — |
 
 ### Tools (spec §6.3)
 
-| Tool | Implementation | Testing |
-|---|---|---|
-| Trim to selection, cut out, delete, split by cutting, duplicate, copy and paste, insert silence, silence a range | Implemented, builds | Unit tests |
-| Reverse | Implemented, builds | Unit tests |
-| Volume up/down (±24 dB), amplify, reduce | Implemented, builds; output is clipped at full scale, not wrapped | Unit tests |
-| Normalize (loudest moment to 1 dB under full scale) | Implemented, builds | Peak measurement: unit test |
-| Fade in, fade out (straight-line) | Implemented, builds. A fade over an earlier fade is approximated | Unit tests |
-| Merge or join several files, crossfade, remove silence, rearrange by dragging, loop audio | Pending | — |
-| Compression, limiting, noise gate, volume envelopes, custom fade curves | Pending | — |
-| Speed, tempo and pitch | Pending | — |
-| Equalizer, echo, reverb, chorus, distortion, flanger, delay, noise reduction, voice effects, filters, effect presets | Pending | — |
-| Multi-track mixing, pan, mute/solo, ducking, master effects | Pending | — |
+| Tool | Implementation | Testing | Verification |
+|---|---|---|---|
+| Trim to selection, cut out, delete, split by cutting, duplicate, copy and paste, insert silence, silence a range | Implemented, builds | Unit tests. Emulator: Duplicate through the screen; a cut through the exporter | Logic verified; those two verified on an emulator; the other buttons unverified |
+| Reverse | Implemented, builds | Unit tests | That logic verified; on screen unverified |
+| Volume up/down (±24 dB), amplify, reduce | Implemented, builds; output is clipped at full scale, not wrapped | Unit tests | That logic verified; on screen unverified |
+| Normalize (loudest moment to 1 dB under full scale) | Implemented, builds | Peak measurement: unit test | That logic verified; on screen unverified |
+| Fade in, fade out (straight-line) | Implemented, builds. A fade over an earlier fade is approximated | Unit tests | That logic verified; on screen unverified |
+| Merge or join several files, crossfade, remove silence, rearrange by dragging, loop audio | Pending | — | — |
+| Compression, limiting, noise gate, volume envelopes, custom fade curves | Pending | — | — |
+| Speed, tempo and pitch | Pending | — | — |
+| Equalizer, echo, reverb, chorus, distortion, flanger, delay, noise reduction, voice effects, filters, effect presets | Pending | — | — |
+| Multi-track mixing, pan, mute/solo, ducking, master effects | Pending | — | — |
 
 ### Export and conversion (spec §6.5)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests |
-| Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | None |
-| Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — |
-| MP3, FLAC, OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests. Emulator: SoundExportTest; WAV through the screen | Verified on an emulator: WAV sample-exact, M4A reopened as AAC with the right rate, channels and length |
+| Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14); Android 8–9 unverified |
+| Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — | Unverified |
+| MP3, FLAC, OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending | — | — |
 
 ### Voice recorder (spec §6.4)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Record from the microphone as 16-bit WAV at 16, 44.1 or 48 kHz, mono or stereo | Implemented, builds. Falls back to mono, and says so, where stereo is refused | Device-dependent |
-| Save as WAV or M4A (encoded after recording; WAV is kept if encoding fails) | Implemented, builds | Device-dependent |
-| Pause and resume, timer, level meter, moving outline of recent loudness | Implemented, builds | None |
-| Automatic file name (date and time); saved to Music/Drifter | Implemented, builds. Android 8–9: saved in Drifter's own folder on shared storage | None |
-| Optional noise suppression | Implemented, builds: the phone's own, offered only where the phone has it | Device-dependent |
-| Recording continues in the background, with a notification | Implemented, builds (microphone foreground service) | Device-dependent |
-| Recovery after an interruption | Implemented, builds: the file is written as it goes; one cut short is finished and saved at the next start | Header repair logic: unit tests |
-| Open the recording in the editor | Implemented, builds | None |
-| Bitrate choice for M4A (fixed at 128 kbit/s), choosing the save location | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Record from the microphone as 16-bit WAV at 16, 44.1 or 48 kHz, mono or stereo | Implemented, builds. Falls back to mono, and says so, where stereo is refused | Device-dependent | Device-dependent |
+| Save as WAV or M4A (encoded after recording; WAV is kept if encoding fails) | Implemented, builds | Device-dependent | Device-dependent |
+| Pause and resume, timer, level meter, moving outline of recent loudness | Implemented, builds | None | Unverified |
+| Automatic file name (date and time); saved to Music/Drifter | Implemented, builds. Android 8–9: saved in Drifter's own folder on shared storage | None | Unverified |
+| Optional noise suppression | Implemented, builds: the phone's own, offered only where the phone has it | Device-dependent | Device-dependent |
+| Recording continues in the background, with a notification | Implemented, builds (microphone foreground service) | Device-dependent | Device-dependent |
+| Recovery after an interruption | Implemented, builds: the file is written as it goes; one cut short is finished and saved at the next start | Header repair logic: unit tests | That logic verified; on screen unverified |
+| Open the recording in the editor | Implemented, builds | None | Unverified |
+| Bitrate choice for M4A (fixed at 128 kbit/s), choosing the save location | Pending | — | — |
 
 ## Phase 10 — Video Editor
 
@@ -388,47 +388,47 @@ first version on **one track**; most of spec §8 is not built, and the gaps are 
 
 ### Home (spec §8.1)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Create a new project from library videos (ticked in order, with search) | Implemented, builds | None |
-| Create a new project from files (system picker, several at once) | Implemented, builds | None |
-| Recent and saved projects; continue one | Implemented, builds | None |
-| Quick tool: trim or convert one video | Implemented, builds (opens the export setup from phase 8) | None |
-| Export history | Implemented, builds ("Exports and projects") | None |
-| Import images, screen recorder, video recorder, text-to-speech | Pending (phase 11 for the recorders and text-to-speech) | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Create a new project from library videos (ticked in order, with search) | Implemented, builds | None | Unverified |
+| Create a new project from files (system picker, several at once) | Implemented, builds | None | Unverified |
+| Recent and saved projects; continue one | Implemented, builds | None | Unverified |
+| Quick tool: trim or convert one video | Implemented, builds (opens the export setup from phase 8) | None | The export screen it opens is verified on an emulator, reached from the video library; this entry itself unverified |
+| Export history | Implemented, builds ("Exports and projects") | Emulator: the list shows a saved export | Verified on an emulator |
+| Import images, screen recorder, video recorder, text-to-speech | Pending (phase 11 for the recorders and text-to-speech) | — | — |
 
 ### Workspace (spec §8.2)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Preview of the project as it stands | Implemented, builds: the clips played in order by an ordinary player, each cut to its part, muted clips silent, each fitted in the export's picture shape. It is not a render of the export; joins may hitch for a moment in the preview | None |
-| Timeline with a still per clip, widths by length, playhead | Implemented, builds | Layout sums: 3 unit tests |
-| Timeline scrolling and zoom | Implemented, builds: sideways scroll; seven zoom steps by buttons. No pinch | None |
-| Playhead positioning | Tap a clip, or the position slider. As exact as the player's seek; no frame stepping | Position sums: unit tests |
-| Snapping | The position slider settles on joins between clips | 1 unit test |
-| Undo and redo | Implemented, builds (100 steps; the name and export settings are not steps) | 4 unit tests (phase 8) |
-| Automatic saving | Implemented, builds: saved shortly after each change and on leaving | None |
-| Crash recovery | Implemented, builds: atomic saves with a backup (phase 8); the open project is reopened after Android restarts the app | Format handling tested |
-| Usable on a small phone, upright or on its side | Implemented, builds: on its side the controls sit beside the picture | Never seen on a screen |
-| Several tracks; video, image, text and overlay layers; audio waveforms; drag-and-drop arranging; clip handles on the timeline; keyframes; full-screen preview; before/after; preview resolution; proxy files | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Preview of the project as it stands | Implemented, builds: the clips played in order by an ordinary player, each cut to its part, muted clips silent, each fitted in the export's picture shape. It is not a render of the export; joins may hitch for a moment in the preview | None | Unverified |
+| Timeline with a still per clip, widths by length, playhead | Implemented, builds | Layout sums: 3 unit tests | That logic verified; on screen unverified |
+| Timeline scrolling and zoom | Implemented, builds: sideways scroll; seven zoom steps by buttons. No pinch | None | Unverified |
+| Playhead positioning | Tap a clip, or the position slider. As exact as the player's seek; no frame stepping | Position sums: unit tests | That logic verified; on screen unverified |
+| Snapping | The position slider settles on joins between clips | 1 unit test | That logic verified; on screen unverified |
+| Undo and redo | Implemented, builds (100 steps; the name and export settings are not steps) | 4 unit tests (phase 8) | That logic verified; on screen unverified |
+| Automatic saving | Implemented, builds: saved shortly after each change and on leaving | Emulator: an edit made through the screen appeared as a project | That an edit is saved as a project verified on an emulator; the delay unverified |
+| Crash recovery | Implemented, builds: atomic saves with a backup (phase 8); the open project is reopened after Android restarts the app | Format handling tested | That logic verified; on screen unverified |
+| Usable on a small phone, upright or on its side | Implemented, builds: on its side the controls sit beside the picture | Never seen on a screen | Unverified |
+| Several tracks; video, image, text and overlay layers; audio waveforms; drag-and-drop arranging; clip handles on the timeline; keyframes; full-screen preview; before/after; preview resolution; proxy files | Pending | — | — |
 
 ### Tools (spec §8.3)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Trim a clip | Implemented, builds: two-thumb slider plus 0.1 s and 1 s steps; the preview shows the edge that moved | Unit tests |
-| Split at the playhead | Implemented, builds | Unit tests |
-| Merge and join videos | Implemented, builds: clips play and export in timeline order | No export run |
-| Duplicate, rearrange (one place earlier or later), remove a clip | Implemented, builds | Unit tests |
-| Cut a middle part out | Split twice, remove the middle clip | Unit tests for the parts |
-| Mute a clip; drop all sound; sound-only export | Implemented, builds | None |
-| Change aspect ratio: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5, 21:9 or the first clip's | Implemented, builds: clips are fitted whole inside the shape with black bars | 9 unit tests |
-| Add clips to an open project (library or files) | Implemented, builds | Unit test for the insert |
-| Replace the file of a clip whose video has gone missing | Implemented, builds | None |
-| Reverse, freeze frame, loop, images and slideshows, frame extraction | Pending | — |
-| Crop, rotate, flip, reposition, zoom and pan, borders, background colour or blur, custom sizes | Pending | — |
-| Speed, slow motion, ramps, pitch-preserving sound | Pending | — |
-| Clip volume, fades, background music, voice-over, extra sound tracks, noise reduction, ducking, normalize | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Trim a clip | Implemented, builds: two-thumb slider plus 0.1 s and 1 s steps; the preview shows the edge that moved | Unit tests. Emulator: a trimmed export | Logic and a trimmed export verified (emulator); the editor's slider unverified |
+| Split at the playhead | Implemented, builds | Unit tests | That logic verified; on screen unverified |
+| Merge and join videos | Implemented, builds: clips play and export in timeline order | No export run. Emulator: VideoExportTest | A joined export verified on an emulator at engine level; the editor's screen unverified |
+| Duplicate, rearrange (one place earlier or later), remove a clip | Implemented, builds | Unit tests | That logic verified; on screen unverified |
+| Cut a middle part out | Split twice, remove the middle clip | Unit tests for the parts | That logic verified; on screen unverified |
+| Mute a clip; drop all sound; sound-only export | Implemented, builds | Emulator: a sound-only export of a silent video fails with a reason | That failure verified on an emulator; muting and dropping sound unverified |
+| Change aspect ratio: 16:9, 9:16, 1:1, 4:3, 3:4, 4:5, 21:9 or the first clip's | Implemented, builds: clips are fitted whole inside the shape with black bars | 9 unit tests. Emulator: a 16:9 joined export | Sums verified; 16:9 verified on an emulator; the other shapes unverified |
+| Add clips to an open project (library or files) | Implemented, builds | Unit test for the insert | That logic verified; on screen unverified |
+| Replace the file of a clip whose video has gone missing | Implemented, builds | None | Unverified |
+| Reverse, freeze frame, loop, images and slideshows, frame extraction | Pending | — | — |
+| Crop, rotate, flip, reposition, zoom and pan, borders, background colour or blur, custom sizes | Pending | — | — |
+| Speed, slow motion, ramps, pitch-preserving sound | Pending | — | — |
+| Clip volume, fades, background music, voice-over, extra sound tracks, noise reduction, ducking, normalize | Pending | — | — |
 
 ### Not started (spec §8.4–§8.9)
 
@@ -450,45 +450,45 @@ the phone's hardware, encoders and installed speech engine.
 
 ### Text-to-speech (spec §8.9)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Text input (typed or pasted, up to 100 000 characters) | Implemented, builds | None |
-| Language and voice selection from the phone's speech engine | Implemented, builds: only voices the engine makes on the phone | 3 unit tests for the choice |
-| Voices needing a network or a download are identified | Implemented, builds: they are counted and named as left out, not offered | Unit test |
-| Speed, pitch, loudness | Implemented, builds. Loudness is applied by Drifter to saved files, because engines apply it only when speaking aloud | Limits: unit test |
-| Listen before saving | Implemented, builds | None |
-| Paragraph splitting, adjustable pause between paragraphs | Implemented, builds | 5 unit tests |
-| Make a sound file (WAV or M4A) in Music/Drifter, with progress and cancel | Implemented, builds | Joining sums: unit test; no file made |
-| Open the result in the Music Editor | Implemented, builds | None |
-| Direct insertion on a video timeline | Pending: the Video Editor has no sound tracks yet | — |
-| Offline use | By construction: Drifter has no `INTERNET` permission (checked in the merged manifest in CI) and never picks an online voice | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Text input (typed or pasted, up to 100 000 characters) | Implemented, builds | None | Unverified |
+| Language and voice selection from the phone's speech engine | Implemented, builds: only voices the engine makes on the phone | 3 unit tests for the choice | That logic verified; on screen unverified |
+| Voices needing a network or a download are identified | Implemented, builds: they are counted and named as left out, not offered | Unit test | That logic verified; on screen unverified |
+| Speed, pitch, loudness | Implemented, builds. Loudness is applied by Drifter to saved files, because engines apply it only when speaking aloud | Limits: unit test | That logic verified; on screen unverified |
+| Listen before saving | Implemented, builds | None | Unverified |
+| Paragraph splitting, adjustable pause between paragraphs | Implemented, builds | 5 unit tests | That logic verified; on screen unverified |
+| Make a sound file (WAV or M4A) in Music/Drifter, with progress and cancel | Implemented, builds | Joining sums: unit test; no file made | That logic verified; never run |
+| Open the result in the Music Editor | Implemented, builds | None | Unverified |
+| Direct insertion on a video timeline | Pending: the Video Editor has no sound tracks yet | — | — |
+| Offline use | By construction: Drifter has no `INTERNET` permission (checked in the merged manifest in CI) and never picks an online voice | Emulator: InstalledAppTest | Verified on an emulator: the installed app has no INTERNET permission and Android refuses it a socket |
 
 ### Screen recorder (spec §8.10)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Full-screen recording to MP4 (H.264) in Movies/Drifter | Implemented, builds (MediaProjection, MediaRecorder, foreground service) | No recording made |
-| Recording one app | Offered by Android's own consent dialog on Android 14 and later; Drifter adds nothing | Device-dependent |
-| Picture size (screen, 1080p, 720p, 480p), 30 or 60 frames a second, three quality levels | Implemented, builds | 4 unit tests for the sums |
-| Microphone sound | Implemented, builds; permission asked when a recording with sound is started | None |
-| Sound from other apps (internal audio), alone or mixed with the microphone | Pending | — |
-| Countdown (none, 3 s, 5 s), pause and resume, running time | Implemented, builds | Clock: 2 unit tests |
-| Notification with Stop; recording continues outside Drifter | Implemented, builds | None |
-| Consent every time; protected screens stay black | Android's own behaviour; Drifter does not work around it | By construction |
-| Play the result; open it in the Video Editor | Implemented, builds | None |
-| Floating controls, touch indicators, following rotation, choosing the save folder | Pending. The recording keeps the shape the screen had at the start | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Full-screen recording to MP4 (H.264) in Movies/Drifter | Implemented, builds (MediaProjection, MediaRecorder, foreground service) | No recording made | Unverified |
+| Recording one app | Offered by Android's own consent dialog on Android 14 and later; Drifter adds nothing | Device-dependent | Device-dependent |
+| Picture size (screen, 1080p, 720p, 480p), 30 or 60 frames a second, three quality levels | Implemented, builds | 4 unit tests for the sums | That logic verified; on screen unverified |
+| Microphone sound | Implemented, builds; permission asked when a recording with sound is started | None | Unverified |
+| Sound from other apps (internal audio), alone or mixed with the microphone | Pending | — | — |
+| Countdown (none, 3 s, 5 s), pause and resume, running time | Implemented, builds | Clock: 2 unit tests | That logic verified; on screen unverified |
+| Notification with Stop; recording continues outside Drifter | Implemented, builds | None | Unverified |
+| Consent every time; protected screens stay black | Android's own behaviour; Drifter does not work around it | By construction | By construction; not tested |
+| Play the result; open it in the Video Editor | Implemented, builds | None | Unverified |
+| Floating controls, touch indicators, following rotation, choosing the save folder | Pending. The recording keeps the shape the screen had at the start | — | — |
 
 ### Video recorder (spec §8.11)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Front and rear camera, switching between recordings | Implemented, builds (CameraX) | None |
-| Recording size (4K, 1080p, 720p, 480p as the camera supports) | Implemented, builds | None |
-| Autofocus, tap to focus, brightness (exposure), zoom slider, light (torch) | Implemented, builds | None |
-| Sound on or off; timer; pause and resume | Implemented, builds | None |
-| Upright and sideways recording | Implemented, builds: follows the screen's rotation when recording starts | None |
-| Saved to Movies/Drifter; play it or open it in the Video Editor | Implemented, builds | None |
-| Frame rate, bitrate, stabilisation, pinch to zoom, switching camera while recording | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Front and rear camera, switching between recordings | Implemented, builds (CameraX) | None | Unverified |
+| Recording size (4K, 1080p, 720p, 480p as the camera supports) | Implemented, builds | None | Unverified |
+| Autofocus, tap to focus, brightness (exposure), zoom slider, light (torch) | Implemented, builds | None | Unverified |
+| Sound on or off; timer; pause and resume | Implemented, builds | None | Unverified |
+| Upright and sideways recording | Implemented, builds: follows the screen's rotation when recording starts | None | Unverified |
+| Saved to Movies/Drifter; play it or open it in the Video Editor | Implemented, builds | None | Unverified |
+| Frame rate, bitrate, stabilisation, pinch to zoom, switching camera while recording | Pending | — | — |
 
 ## Phase 12 — visualizers, theme options, ambience
 
@@ -498,37 +498,37 @@ and what it costs in battery are unmeasured.
 
 ### Music visualizers (spec §13)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Driven by the sound actually being played | Implemented, builds: Drifter's own audio processor hands the samples (after the equalizer) to an analyser. No microphone, no recording permission, no canned animation | 13 unit tests on tones |
-| Responds to frequency, bass, middle, treble, loudness and transients | Implemented, builds: 48 bands from 40 Hz to 16 kHz on a decibel scale, three band summaries, loudness, a transient figure, the waveform | Unit tests |
-| In time with the sound | Implemented, builds: each moment is stamped with the time it is heard, worked out from the samples, across pauses, seeks, speed changes and gapless track changes; a Timing setting covers what the phone's audio output adds | Clock: unit tests. Never compared with real sound |
-| Frequency spectrum, digital bars, waveform (in a strip under the artwork) | Implemented, builds | None |
-| Circular spectrum, radial waveform, audio pulse, bass-reactive light (round the artwork) | Implemented, builds | None |
-| Pulsating artwork | Implemented, builds | None |
-| Cybernetic, particle-based, rotating vinyl, atmospheric light waves | Pending | — |
-| Settings: style, sensitivity, smoothing, bar count, accent or spectrum colours, timing | Implemented, builds | Smoothing and grouping: 8 unit tests |
-| Frequency range, particle density, rotation speed, glow, background opacity, hiding the artwork, full screen, rendering quality | Pending | — |
-| Fallback when the sound cannot be analysed (surround, high-resolution output) | Implemented, builds: the visualizer is simply absent | None |
-| Rests when it should | Implemented, builds: no analysis unless a visualizer is on screen; off with animations off, reduced motion, battery saver, or Drifter in the background; stops redrawing once the picture has settled after a pause | None |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Driven by the sound actually being played | Implemented, builds: Drifter's own audio processor hands the samples (after the equalizer) to an analyser. No microphone, no recording permission, no canned animation | 13 unit tests on tones | That logic verified; on screen unverified |
+| Responds to frequency, bass, middle, treble, loudness and transients | Implemented, builds: 48 bands from 40 Hz to 16 kHz on a decibel scale, three band summaries, loudness, a transient figure, the waveform | Unit tests | That logic verified; on screen unverified |
+| In time with the sound | Implemented, builds: each moment is stamped with the time it is heard, worked out from the samples, across pauses, seeks, speed changes and gapless track changes; a Timing setting covers what the phone's audio output adds | Clock: unit tests. Never compared with real sound | That logic verified; never run |
+| Frequency spectrum, digital bars, waveform (in a strip under the artwork) | Implemented, builds | None | Unverified |
+| Circular spectrum, radial waveform, audio pulse, bass-reactive light (round the artwork) | Implemented, builds | None | Unverified |
+| Pulsating artwork | Implemented, builds | None | Unverified |
+| Cybernetic, particle-based, rotating vinyl, atmospheric light waves | Pending | — | — |
+| Settings: style, sensitivity, smoothing, bar count, accent or spectrum colours, timing | Implemented, builds | Smoothing and grouping: 8 unit tests | That logic verified; on screen unverified |
+| Frequency range, particle density, rotation speed, glow, background opacity, hiding the artwork, full screen, rendering quality | Pending | — | — |
+| Fallback when the sound cannot be analysed (surround, high-resolution output) | Implemented, builds: the visualizer is simply absent | None | Unverified |
+| Rests when it should | Implemented, builds: no analysis unless a visualizer is on screen; off with animations off, reduced motion, battery saver, or Drifter in the background; stops redrawing once the picture has settled after a pause | None | Unverified |
 
 ### Themes and personalisation (spec §11)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Accent colour: the theme's own, ten ready-made, or any hue | Implemented, builds; applies to every screen except under the Adaptive Artwork theme | 4 unit tests: every hue on every theme's three surfaces meets 4.5 : 1, with readable text on it |
-| Corner radius: the theme's own or four fixed levels | Implemented, builds | None |
-| Twelve themes, light/dark follow-the-system, animation on/off, reduced motion, haptics | Earlier phases | Contrast script: 12 themes, 0 failures |
-| Background colours and images, typography, font size, artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed, saved custom themes, restore defaults | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Accent colour: the theme's own, ten ready-made, or any hue | Implemented, builds; applies to every screen except under the Adaptive Artwork theme | 4 unit tests: every hue on every theme's three surfaces meets 4.5 : 1, with readable text on it | That logic verified; on screen unverified |
+| Corner radius: the theme's own or four fixed levels | Implemented, builds | None | Unverified |
+| Twelve themes, light/dark follow-the-system, animation on/off, reduced motion, haptics | Earlier phases | Contrast script: 12 themes, 0 failures. Emulator: SettingsTest | Contrast verified; a setting taking effect at once and being remembered verified on an emulator; looks unverified |
+| Background colours and images, typography, font size, artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed, saved custom themes, restore defaults | Pending | — | — |
 
 ### Motion and ambience (spec §12)
 
-| Feature | Implementation | Testing |
-|---|---|---|
-| Music-reactive effects | The visualizers above, including the bass-reactive light behind the artwork | See above |
-| Suspend invisible effects; reduced-motion and animations-off respected | Implemented, builds | None |
-| Ambience: embers, stars, floating particles, ambient lighting per theme | Pending. Themes name their ambience but nothing draws it | — |
-| Card tilt, animated playback buttons, icon transformations | Pending | — |
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Music-reactive effects | The visualizers above, including the bass-reactive light behind the artwork | See above | Unverified |
+| Suspend invisible effects; reduced-motion and animations-off respected | Implemented, builds | None | Unverified |
+| Ambience: embers, stars, floating particles, ambient lighting per theme | Pending. Themes name their ambience but nothing draws it | — | — |
+| Card tilt, animated playback buttons, icon transformations | Pending | — | — |
 
 ## Phase 13 — security, accessibility, performance
 
