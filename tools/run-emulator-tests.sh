@@ -104,8 +104,16 @@ done
 "$ADB" logcat -c || true
 echo "::endgroup::"
 
+# The tests take a few minutes. A run that hangs (seen once, on Android 9: no output for
+# twenty minutes) is stopped here, so that what follows still prints which test was running.
 status=0
-./gradlew :app:connectedDebugAndroidTest :media:export:connectedDebugAndroidTest --continue --stacktrace || status=$?
+timeout --signal=TERM --kill-after=60 25m \
+    ./gradlew :app:connectedDebugAndroidTest :media:export:connectedDebugAndroidTest --continue --stacktrace || status=$?
+if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
+    echo "===== THE TESTS DID NOT FINISH IN 25 MINUTES AND WERE STOPPED ====="
+    echo "Last tests the emulator reports:"
+    "$ADB" logcat -d 2> /dev/null | grep "TestRunner" | tail -n 6 || true
+fi
 
 echo "===== INSTRUMENTATION TEST RESULTS ====="
 python3 tools/summarize-android-tests.py || true
