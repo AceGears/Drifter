@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
@@ -132,8 +133,12 @@ object TestMedia {
      * Encodes a plain moving-brightness picture with the device's own H.264 encoder into an
      * MP4 without sound. Returns false when this device (or emulator) has no encoder that
      * takes frames from memory, so a test can say so instead of failing for the wrong reason.
+     *
+     * With [quadrants] the picture does not move: its four quarters have four brightnesses
+     * ([QUADRANTS]: top left darkest, then top right, bottom left, bottom right), so that a
+     * test can tell which way up and which way round a picture has ended.
      */
-    fun writeVideo(file: File, width: Int, height: Int, frames: Int, framesPerSecond: Int = 30): Boolean {
+    fun writeVideo(file: File, width: Int, height: Int, frames: Int, framesPerSecond: Int = 30, quadrants: Boolean = false): Boolean {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
             setInteger(MediaFormat.KEY_BIT_RATE, 600_000)
@@ -166,9 +171,18 @@ object TestMedia {
                             val image = encoder.getInputImage(index) ?: return false
                             val brightness = (40 + 170 * queued / frames).toByte()
                             image.planes.forEachIndexed { plane, part ->
-                                val value = if (plane == 0) brightness else 128.toByte()
                                 val buffer = part.buffer
-                                while (buffer.hasRemaining()) buffer.put(value)
+                                if (plane == 0 && quadrants) {
+                                    for (y in 0 until height) {
+                                        for (x in 0 until width) {
+                                            val quarter = (if (y < height / 2) 0 else 2) + (if (x < width / 2) 0 else 1)
+                                            buffer.put(y * part.rowStride + x * part.pixelStride, QUADRANTS[quarter].toByte())
+                                        }
+                                    }
+                                } else {
+                                    val value = if (plane == 0) brightness else 128.toByte()
+                                    while (buffer.hasRemaining()) buffer.put(value)
+                                }
                             }
                             encoder.queueInputBuffer(index, 0, width * height * 3 / 2, queued * 1_000_000L / framesPerSecond, 0)
                             queued++
@@ -209,6 +223,48 @@ object TestMedia {
             }
             muxer.release()
         }
+    }
+
+    /** The brightness of the four quarters of a [writeVideo] picture made with quadrants: top left, top right, bottom left, bottom right. */
+    val QUADRANTS = intArrayOf(40, 100, 160, 220)
+
+    /**
+     * The brightness (0 to 255) at the middle of each quarter of a frame from the middle of
+     * [file], in the same order as [QUADRANTS], as a player would show it (a turn recorded
+     * in the file is applied). Null when the device cannot give a frame.
+     */
+    fun quarterBrightness(file: File): IntArray? {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            val lengthMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return null
+            val frame = retriever.getFrameAtTime(lengthMs * 500, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+            val result = IntArray(4)
+            for (quarter in 0 until 4) {
+                val x = frame.width * (if (quarter % 2 == 0) 1 else 3) / 4
+                val y = frame.height * (if (quarter < 2) 1 else 3) / 4
+                val pixel = frame.getPixel(x, y)
+                result[quarter] = (((pixel shr 16) and 0xFF) + ((pixel shr 8) and 0xFF) + (pixel and 0xFF)) / 3
+            }
+            frame.recycle()
+            return result
+        } catch (_: RuntimeException) {
+            return null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: java.io.IOException) {
+                // Newer Android declares this; there is nothing left to do with the retriever.
+            }
+        }
+    }
+
+    /** The size a player shows [format]'s picture at: a quarter turn recorded in the file swaps the sides. */
+    fun shownSize(format: MediaFormat): Pair<Int, Int> {
+        val width = format.getInteger(MediaFormat.KEY_WIDTH)
+        val height = format.getInteger(MediaFormat.KEY_HEIGHT)
+        val turn = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+        return if (turn % 180 == 0) width to height else height to width
     }
 
     /** What a file holds, as a player would find it. */

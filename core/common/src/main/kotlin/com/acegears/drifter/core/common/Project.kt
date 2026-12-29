@@ -109,12 +109,17 @@ object ClipSound {
      * The factor the sound is multiplied by [intoClipMs] after the clip starts on the
      * timeline: its volume, lowered in a straight line through the fades. Nothing outside it.
      */
-    fun gainAt(clip: Clip, intoClipMs: Long): Float {
-        val length = clip.durationMs
-        if (clip.muted || intoClipMs < 0 || intoClipMs > length) return 0f
+    fun gainAt(clip: Clip, intoClipMs: Long): Float = gainAtUs(clip, intoClipMs * 1000)
+
+    /** The same, to the microsecond: fine enough that a fade moves with every sample. */
+    fun gainAtUs(clip: Clip, intoClipUs: Long): Float {
+        val length = clip.durationMs * 1000
+        if (clip.muted || intoClipUs < 0 || intoClipUs > length) return 0f
         var gain = clip.volume
-        if (clip.fadeInMs > 0 && intoClipMs < clip.fadeInMs) gain *= intoClipMs.toFloat() / clip.fadeInMs
-        if (clip.fadeOutMs > 0 && intoClipMs > length - clip.fadeOutMs) gain *= (length - intoClipMs).toFloat() / clip.fadeOutMs
+        val fadeIn = clip.fadeInMs * 1000
+        val fadeOut = clip.fadeOutMs * 1000
+        if (fadeIn > 0 && intoClipUs < fadeIn) gain *= intoClipUs.toFloat() / fadeIn
+        if (fadeOut > 0 && intoClipUs > length - fadeOut) gain *= (length - intoClipUs).toFloat() / fadeOut
         return gain
     }
 
@@ -122,8 +127,23 @@ object ClipSound {
     fun isUntouched(clip: Clip): Boolean = !clip.muted && clip.volume == 1f && clip.fadeInMs == 0L && clip.fadeOutMs == 0L
 }
 
-/** What a clip's crop, turn and flips do to its picture. */
+/**
+ * A crop as a renderer wants it: edges measured from the middle of the picture, where -1 is
+ * the left or bottom edge and 1 the right or top.
+ */
+data class CropEdges(val left: Float, val right: Float, val bottom: Float, val top: Float)
+
+/**
+ * What a clip's crop, turn and flips do to its picture. The order is fixed: the crop is
+ * taken from the picture as it is in the file, then that is flipped, then turned.
+ */
 object ClipLook {
+    fun cropEdges(crop: CropRect): CropEdges =
+        CropEdges(left = crop.left * 2 - 1, right = crop.right * 2 - 1, bottom = 1 - crop.bottom * 2, top = 1 - crop.top * 2)
+
+    /** The clip's turn as degrees anticlockwise, which is how renderers count. */
+    fun counterClockwiseDegrees(clip: Clip): Float = ((4 - clip.quarterTurns % 4) % 4) * 90f
+
     /** The size of the picture as it is shown: cropped, then turned. Null when the source's size is not known. */
     fun shownSize(clip: Clip): FrameSize? {
         if (clip.width <= 0 || clip.height <= 0) return null
@@ -240,6 +260,17 @@ object ProjectEditor {
 
     fun setFlip(project: Project, clipId: String, horizontal: Boolean, vertical: Boolean): Project =
         update(project, clipId) { it.copy(flipHorizontal = horizontal, flipVertical = vertical) }
+
+    /**
+     * Mirrors the picture as it is seen: left to right ([horizontal]) or top to bottom.
+     * Flips are stored for the picture before its turn, so on a picture lying on its side
+     * the other one is changed.
+     */
+    fun flipAsSeen(project: Project, clipId: String, horizontal: Boolean): Project =
+        update(project, clipId) {
+            val inFileHorizontal = horizontal == (it.quarterTurns % 2 == 0)
+            if (inFileHorizontal) it.copy(flipHorizontal = !it.flipHorizontal) else it.copy(flipVertical = !it.flipVertical)
+        }
 
     /** Sets the part of the picture that is kept, held inside the picture and no smaller than [CropRect.MIN_SIDE]. */
     fun setCrop(project: Project, clipId: String, crop: CropRect): Project =

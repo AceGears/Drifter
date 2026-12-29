@@ -190,6 +190,45 @@ class ClipLookTest {
     }
 }
 
+class ClipToolsForExportTest {
+    private val one = project(clip("a", 0, 10_000))
+
+    @Test fun loudnessIsKnownToTheMicrosecondSoAFadeHasNoSteps() {
+        val faded = ProjectEditor.setFades(one, "a", 1_000, 0).clip("a")
+        // One sample at 48 kHz is about 21 microseconds; neighbouring samples differ.
+        assertEquals(0.5f, ClipSound.gainAtUs(faded, 500_000), 1e-6f)
+        assertTrue(ClipSound.gainAtUs(faded, 500_021) > ClipSound.gainAtUs(faded, 500_000))
+        assertEquals(ClipSound.gainAt(faded, 250), ClipSound.gainAtUs(faded, 250_000), 1e-6f)
+    }
+
+    @Test fun aCropIsGivenAsEdgesFromTheMiddleOfThePicture() {
+        // The renderer measures from the centre: -1 is left or bottom, 1 is right or top.
+        assertEquals(CropEdges(-0.5f, 0.5f, -1f, 1f), ClipLook.cropEdges(CropRect(0.25f, 0f, 0.75f, 1f)))
+        // The top quarter of the picture.
+        assertEquals(CropEdges(-1f, 1f, 0.5f, 1f), ClipLook.cropEdges(CropRect(0f, 0f, 1f, 0.25f)))
+        assertEquals(CropEdges(-1f, 1f, -1f, 1f), ClipLook.cropEdges(CropRect.FULL))
+    }
+
+    @Test fun clockwiseQuarterTurnsBecomeDegreesTheOtherWay() {
+        assertEquals(0f, ClipLook.counterClockwiseDegrees(one.clip("a")))
+        assertEquals(270f, ClipLook.counterClockwiseDegrees(ProjectEditor.rotate(one, "a", 1).clip("a")))
+        assertEquals(180f, ClipLook.counterClockwiseDegrees(ProjectEditor.rotate(one, "a", 2).clip("a")))
+        assertEquals(90f, ClipLook.counterClockwiseDegrees(ProjectEditor.rotate(one, "a", 3).clip("a")))
+    }
+
+    @Test fun flippingWhatIsSeenFlipsTheRightWayOnATurnedPicture() {
+        // Upright: left-right as seen is left-right in the file.
+        assertTrue(ProjectEditor.flipAsSeen(one, "a", horizontal = true).clip("a").flipHorizontal)
+        // On its side, what looks like left-right is top-bottom in the file.
+        val turned = ProjectEditor.rotate(one, "a", 1)
+        val flipped = ProjectEditor.flipAsSeen(turned, "a", horizontal = true).clip("a")
+        assertTrue(flipped.flipVertical)
+        assertFalse(flipped.flipHorizontal)
+        // Flipping twice is no flip.
+        assertEquals(turned, ProjectEditor.flipAsSeen(ProjectEditor.flipAsSeen(turned, "a", horizontal = true), "a", horizontal = true))
+    }
+}
+
 class ClipToolsCodecTest {
     @Test fun everyClipToolSurvivesBeingSavedAndLoaded() {
         var made = project(clip("a", 0, 20_000), clip("b"))

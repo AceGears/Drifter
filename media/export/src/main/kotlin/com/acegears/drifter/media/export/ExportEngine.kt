@@ -7,7 +7,10 @@ import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.effect.Crop
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -20,6 +23,9 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.ClipLook
+import com.acegears.drifter.core.common.ClipSound
+import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FrameSize
@@ -50,7 +56,8 @@ sealed interface ExportOutcome {
 
 /**
  * Turns a project into one media file with Media3's Transformer: the clips in order, each cut
- * to its used part, resized and re-encoded as the project's export settings ask. Several
+ * to its used part, given its own speed, loudness, crop, flips and turn, resized and
+ * re-encoded as the project's export settings ask. Several
  * clips are fitted into one picture size (see [ExportPlan.canvas]). Sources are
  * opened for reading only; the result goes to the path it is given. Nothing is added to the
  * picture or the sound: no logo, no watermark.
@@ -171,20 +178,42 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             )
         }
         val edited = EditedMediaItem.Builder(media.build())
+        // Transformer changes the sound's speed with the picture's; its pitch rises and falls with it.
+        if (clip.speed != 1f) edited.setSpeed(ConstantSpeed(clip.speed))
+        val silent = clip.muted || (!audioOnly && silenceAll)
+        val sound: List<AudioProcessor> = if (silent || ClipSound.isUntouched(clip)) emptyList() else listOf(ClipGainProcessor(clip))
+        val picture = ArrayList<Effect>()
         if (audioOnly) {
             edited.setRemoveVideo(true)
         } else {
-            if (silenceAll || clip.muted) edited.setRemoveAudio(true)
+            if (silent) edited.setRemoveAudio(true)
+            picture += look(clip)
             val shortSide = project.video.shortSide
-            val fit: Effect? = when {
+            when {
                 // Fitted whole inside the canvas: bars at the sides or top and bottom, nothing cropped.
-                canvas != null -> Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
-                shortSide > 0 && shortSide < min(clip.width, clip.height) -> Presentation.createForShortSide(shortSide)
-                else -> null
+                canvas != null -> picture += Presentation.createForWidthAndHeight(canvas.width, canvas.height, Presentation.LAYOUT_SCALE_TO_FIT)
+                shortSide > 0 && shortSide < min(clip.width, clip.height) -> picture += Presentation.createForShortSide(shortSide)
             }
-            if (fit != null) edited.setEffects(Effects(emptyList(), listOf(fit)))
         }
+        if (sound.isNotEmpty() || picture.isNotEmpty()) edited.setEffects(Effects(sound, picture))
         return edited.build()
+    }
+
+    /** A clip's own picture changes, in the order [ClipLook] fixes: crop, then flips, then the turn. */
+    private fun look(clip: Clip): List<Effect> {
+        val effects = ArrayList<Effect>()
+        if (clip.crop != CropRect.FULL) {
+            val edges = ClipLook.cropEdges(clip.crop)
+            effects += Crop(edges.left, edges.right, edges.bottom, edges.top)
+        }
+        if (clip.quarterTurns != 0 || clip.flipHorizontal || clip.flipVertical) {
+            // One transformation scales first and turns second; a flip is a scale of minus one.
+            effects += ScaleAndRotateTransformation.Builder()
+                .setScale(if (clip.flipHorizontal) -1f else 1f, if (clip.flipVertical) -1f else 1f)
+                .setRotationDegrees(ClipLook.counterClockwiseDegrees(clip))
+                .build()
+        }
+        return effects
     }
 
     private fun technical(error: ExportException): String = buildString {
