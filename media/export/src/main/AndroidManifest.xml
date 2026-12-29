@@ -13,10 +13,22 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!--
+        The voice recorder. The microphone permission is asked for when Record is first
+        pressed. Recording goes on in the background only through a foreground service that
+        says so in a notification.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <application>
         <service
             android:name=".ExportService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
+        <service
+            android:name=".RecorderService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

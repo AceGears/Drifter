@@ -1,0 +1,161 @@
+package com.acegears.drifter.media.export
+
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioRenderer
+import com.acegears.drifter.core.common.Project
+import com.acegears.drifter.core.common.Wav
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.ByteOrder
+import javax.inject.Inject
+import kotlin.math.min
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/**
+ * Writes a Music Editor project to a sound file: the edited sound is rendered sample by
+ * sample from the decoded source and saved as WAV exactly, or encoded as AAC in an M4A file
+ * by the phone's encoder. The source file is only read.
+ */
+class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
+
+    suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
+        val edit = project.audioEdit ?: return ExportOutcome.Failed("This project has no sound edit to export.")
+        val sourceUri = project.clips.firstOrNull()?.sourceUri ?: return ExportOutcome.Failed("This project has no source sound.")
+        val decoded = when (val opened = pcm.open(sourceUri)) {
+            is DecodeResult.Failed -> return ExportOutcome.Failed(opened.message)
+            is DecodeResult.Ok -> opened.audio
+        }
+        // A project is tied to the exact samples it was made from.
+        if (decoded.frames != edit.sourceFrames || decoded.channels != edit.channels || decoded.sampleRate != edit.sampleRate) {
+            return ExportOutcome.Failed("The source file has changed since this project was made, so its edits no longer fit it.")
+        }
+        return withContext(Dispatchers.Default) {
+            decoded.openSource().use { source ->
+                val renderer = AudioRenderer(edit, source)
+                try {
+                    when (project.audio.format) {
+                        AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)
+                        AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
+                    }
+                    ExportOutcome.Done(output.length(), edit.durationMs)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: IOException) {
+                    ExportOutcome.Failed("The file could not be written. Check that there is free storage.")
+                } catch (_: IllegalStateException) {
+                    ExportOutcome.Failed("This phone's AAC encoder could not encode this sound. Try WAV instead.")
+                } catch (_: IllegalArgumentException) {
+                    ExportOutcome.Failed("This phone's AAC encoder does not accept this sample rate. Try WAV instead.")
+                }
+            }
+        }
+    }
+
+    /** Saves rendered sound as a plain 16-bit WAV file. */
+    suspend fun writeWav(renderer: AudioRenderer, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
+        val total = renderer.frames
+        val block = ShortArray(BLOCK_FRAMES * channels)
+        val bytes = ByteArray(block.size * 2)
+        BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
+            out.write(Wav.header(sampleRate, channels, total * channels * 2))
+            var position = 0L
+            while (position < total) {
+                currentCoroutineContext().ensureActive()
+                val got = renderer.render(position, min(BLOCK_FRAMES.toLong(), total - position).toInt(), block)
+                if (got <= 0) break
+                for (i in 0 until got * channels) {
+                    bytes[i * 2] = block[i].toByte()
+                    bytes[i * 2 + 1] = (block[i].toInt() shr 8).toByte()
+                }
+                out.write(bytes, 0, got * channels * 2)
+                position += got
+                onProgress((position * 100 / total).toInt())
+            }
+        }
+    }
+
+    /** Encodes rendered sound as AAC-LC and wraps it in an MP4 container (an .m4a file). */
+    suspend fun writeM4a(renderer: AudioRenderer, sampleRate: Int, channels: Int, bitrate: Int, output: File, onProgress: (Int) -> Unit) {
+        val total = renderer.frames
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, BLOCK_FRAMES * channels * 2)
+        }
+        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        val muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var muxing = false
+        try {
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            encoder.start()
+            val block = ShortArray(BLOCK_FRAMES * channels)
+            val info = MediaCodec.BufferInfo()
+            var position = 0L
+            var inputDone = false
+            var outputDone = false
+            var track = -1
+            while (!outputDone) {
+                currentCoroutineContext().ensureActive()
+                if (!inputDone) {
+                    val index = encoder.dequeueInputBuffer(TIMEOUT_US)
+                    if (index >= 0) {
+                        val buffer = encoder.getInputBuffer(index)!!
+                        buffer.clear()
+                        val room = min(BLOCK_FRAMES, buffer.capacity() / (channels * 2))
+                        val got = if (position < total) renderer.render(position, min(room.toLong(), total - position).toInt(), block) else 0
+                        val time = position * 1_000_000 / sampleRate
+                        if (got <= 0) {
+                            encoder.queueInputBuffer(index, 0, 0, time, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            buffer.order(ByteOrder.nativeOrder()).asShortBuffer().put(block, 0, got * channels)
+                            encoder.queueInputBuffer(index, 0, got * channels * 2, time, 0)
+                            position += got
+                            onProgress((position * 100 / total).toInt())
+                        }
+                    }
+                }
+                val index = encoder.dequeueOutputBuffer(info, TIMEOUT_US)
+                if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = muxer.addTrack(encoder.outputFormat)
+                    muxer.start()
+                    muxing = true
+                } else if (index >= 0) {
+                    // The encoder's set-up data is already in the track's format; it is not a sample.
+                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
+                    if (info.size > 0 && muxing) muxer.writeSampleData(track, encoder.getOutputBuffer(index)!!, info)
+                    encoder.releaseOutputBuffer(index, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                }
+            }
+        } finally {
+            try {
+                encoder.stop()
+            } catch (_: IllegalStateException) {
+                // It never started, or already failed.
+            }
+            encoder.release()
+            try {
+                if (muxing) muxer.stop()
+            } catch (_: IllegalStateException) {
+                // Nothing was written; the caller removes the empty file.
+            }
+            muxer.release()
+        }
+    }
+
+    private companion object {
+        const val BLOCK_FRAMES = 4096
+        const val TIMEOUT_US = 10_000L
+    }
+}

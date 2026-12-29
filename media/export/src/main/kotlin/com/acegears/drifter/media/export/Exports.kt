@@ -92,7 +92,7 @@ class ExportRepository @Inject constructor(
         val id = dao.insert(
             ExportEntity(
                 title = FileNames.sanitize(fileName),
-                kind = if (project.output == ExportOutput.AUDIO_ONLY) KIND_AUDIO else KIND_VIDEO,
+                kind = if (project.output == ExportOutput.AUDIO_ONLY || project.audioEdit != null) KIND_AUDIO else KIND_VIDEO,
                 projectJson = ProjectCodec.encode(project),
                 destinationUri = destination?.toString().orEmpty(),
                 status = ExportStatus.QUEUED.name,

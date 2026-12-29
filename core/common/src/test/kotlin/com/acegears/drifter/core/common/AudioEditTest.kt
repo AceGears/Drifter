@@ -185,6 +185,19 @@ class AudioProjectCodecTest {
         assertEquals(ProjectDecodeResult.Ok(project), ProjectCodec.decode(ProjectCodec.encode(project)))
     }
 
+    @Test fun theSizeOfAWavExportIsKnownExactly() {
+        val project = Project(
+            id = "a", name = "n", kind = ProjectKind.AUDIO, createdAtMs = 0, updatedAtMs = 0,
+            clips = listOf(Clip("c", "content://x/1", "a.wav", 1000, 0, 1000)),
+            audio = AudioExportSettings(format = AudioFormat.WAV),
+            audioEdit = AudioEditor.initial(44_100, 2, 44_100),
+        )
+        assertEquals(176_444, ExportPlan.estimateBytes(project))
+        assertEquals(1000, project.durationMs)
+        // As M4A at 192 kbit/s for one second, plus 2 % for the container.
+        assertEquals(24_480, ExportPlan.estimateBytes(project.copy(audio = AudioExportSettings())))
+    }
+
     @Test fun projectsSavedByTheFirstFormatStillOpen() {
         val old = "{\"format\":1,\"id\":\"p\",\"name\":\"n\",\"kind\":\"VIDEO\",\"clips\":[" +
             "{\"id\":\"c\",\"uri\":\"content://v/1\",\"duration\":1000,\"start\":0,\"end\":1000}]}"

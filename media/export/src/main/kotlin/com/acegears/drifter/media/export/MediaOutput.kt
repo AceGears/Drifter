@@ -33,11 +33,12 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
     fun defaultFolder(isVideo: Boolean): String =
         (if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_MUSIC) + "/" + FOLDER
 
-    suspend fun publish(file: File, fileName: String, isVideo: Boolean, destination: Uri?): PublishResult =
+    /** [mimeType] is the kind of file being saved, for example "video/mp4" or "audio/x-wav". */
+    suspend fun publish(file: File, fileName: String, isVideo: Boolean, mimeType: String, destination: Uri?): PublishResult =
         withContext(Dispatchers.IO) {
             when {
                 destination != null -> toDocument(file, destination, fileName)
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> toMediaStore(file, fileName, isVideo)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> toMediaStore(file, fileName, isVideo, mimeType)
                 else -> PublishResult.Failed("On this Android version, choose where to save the file.")
             }
         }
@@ -61,7 +62,7 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
         PublishResult.Failed("Drifter no longer has access to the place chosen for the file.")
     }
 
-    private fun toMediaStore(file: File, fileName: String, isVideo: Boolean): PublishResult {
+    private fun toMediaStore(file: File, fileName: String, isVideo: Boolean, mimeType: String): PublishResult {
         val resolver = context.contentResolver
         val collection = if (isVideo) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -70,7 +71,7 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-            put(MediaStore.MediaColumns.MIME_TYPE, if (isVideo) "video/mp4" else "audio/mp4")
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             put(MediaStore.MediaColumns.RELATIVE_PATH, defaultFolder(isVideo))
             // Hidden from other apps until it is complete.
             put(MediaStore.MediaColumns.IS_PENDING, 1)

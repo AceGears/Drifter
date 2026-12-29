@@ -2,6 +2,7 @@ package com.acegears.drifter.media.export
 
 import android.content.Context
 import android.net.Uri
+import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.ProjectCodec
 import com.acegears.drifter.core.common.ProjectDecodeResult
@@ -34,6 +35,7 @@ class ExportCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val dao: ExportDao,
     private val engine: ExportEngine,
+    private val audioEngine: AudioEditExporter,
     private val output: MediaOutput,
 ) {
     private val tempDirectory = File(context.cacheDir, "export-tmp")
@@ -113,11 +115,13 @@ class ExportCoordinator @Inject constructor(
             // the whole queue is being shut down and the exception continues upward.
             val outcome = try {
                 coroutineScope {
+                    val report: (Int) -> Unit = { percent ->
+                        _progress.value = ExportProgress(row.id, percent)
+                        onProgress(row.title, percent)
+                    }
+                    // A Music Editor project is rendered by Drifter's own sample engine; everything else by Transformer.
                     val task = async {
-                        engine.run(project, temp) { percent ->
-                            _progress.value = ExportProgress(row.id, percent)
-                            onProgress(row.title, percent)
-                        }
+                        if (project.audioEdit != null) audioEngine.run(project, temp, report) else engine.run(project, temp, report)
                     }
                     running = task
                     task.await()
@@ -136,9 +140,11 @@ class ExportCoordinator @Inject constructor(
                 is ExportOutcome.Failed -> fail(row.id, outcome.message)
                 is ExportOutcome.Done -> {
                     _progress.value = ExportProgress(row.id, 100, saving = true)
-                    val fileName = row.title + if (isVideo) ".mp4" else ".m4a"
+                    val format = if (project.audioEdit != null) project.audio.format else AudioFormat.M4A
+                    val fileName = row.title + if (isVideo) ".mp4" else ".${format.extension}"
+                    val mimeType = if (isVideo) "video/mp4" else format.mimeType
                     val destination = row.destinationUri.takeIf { it.isNotEmpty() }?.let(Uri::parse)
-                    when (val saved = output.publish(temp, fileName, isVideo, destination)) {
+                    when (val saved = output.publish(temp, fileName, isVideo, mimeType, destination)) {
                         is PublishResult.Saved -> dao.setDone(row.id, saved.uri, saved.name, saved.sizeBytes, outcome.durationMs, now())
                         is PublishResult.Failed -> fail(row.id, saved.message)
                     }

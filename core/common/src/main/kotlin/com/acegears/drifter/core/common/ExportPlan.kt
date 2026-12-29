@@ -63,6 +63,9 @@ object ExportPlan {
 
     /** A rough size for the whole export of [project], with its current settings. */
     fun estimateBytes(project: Project): Long {
+        val edit = project.audioEdit
+        // WAV is exact: two bytes per sample plus its header.
+        if (edit != null && project.audio.format == AudioFormat.WAV) return edit.frames * edit.channels * 2 + Wav.HEADER_BYTES
         val audioOnly = project.output == ExportOutput.AUDIO_ONLY
         val video = if (audioOnly) 0 else videoBitrate(project)
         val audio = if (audioOnly || project.video.includeAudio) project.audio.bitrateKbps * 1000 else 0
