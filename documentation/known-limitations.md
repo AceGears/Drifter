@@ -135,6 +135,39 @@ Updated 2026-12-29 (UTC).
   is drawn, not only those in view.
 - The project name in the editor's top bar is shortened on narrow screens; tap it to rename.
 
+## Screen recorder, video recorder and text-to-speech
+
+- Never run on a device. All three depend on the phone: its encoders, cameras and installed
+  speech engine. Expect differences between phones.
+- **Text-to-speech** uses the speech engine installed on the phone; Drifter has no voices of
+  its own. Which languages and voices exist, and how good they are, is the engine's doing.
+  Voices that need the engine's servers are not offered, because they would send the text
+  over the internet; voices not yet downloaded must be added in the engine's settings.
+- Speech is saved as 16-bit sound at the rate the engine produces (often 22 or 24 kHz,
+  mono). An engine that writes anything else cannot be saved and Drifter says so.
+- There is one pause setting, between paragraphs. No per-sentence pauses, no markup, no
+  pronunciation fixes. Speech cannot be placed on a video timeline yet.
+- **Screen recorder:** sound played by other apps is not recorded, only the microphone.
+  There are no floating controls and no touch marks. The picture keeps the shape the screen
+  had when recording began: turning the phone gives bars. Recording one app instead of the
+  whole screen is something Android's dialog offers from Android 14; Drifter cannot add it.
+- Android asks for consent before every screen recording, shows that the screen is being
+  captured, and on recent versions ends the capture when the screen locks. Screens that
+  apps protect are recorded as black. Drifter works with these rules, not around them.
+- A size or frame rate the phone's encoder refuses makes the recording fail to start, with
+  a message; choose a smaller size. Screens sharper than full HD start at 1080p for that
+  reason.
+- Without the notification permission the Stop notification is not shown; stop from the
+  recorder screen.
+- **Video recorder:** the camera works only while its screen is open. Leaving Drifter ends
+  and saves the recording. The camera cannot be switched during a recording. No frame-rate
+  or bitrate choice, no stabilisation setting, no pinch zoom (there is a slider).
+- A video recording (screen or camera) cut short by the app being killed cannot be played
+  or repaired, unlike a voice recording; it is removed at the next start and the recorder
+  screen says so.
+- Recordings are saved to Movies/Drifter or Music/Drifter; on Android 8–9 to Drifter's own
+  folder instead. The folder cannot be chosen.
+
 ## Exporting and projects
 
 - No export has ever been run: this code was compiled, not tried. Which sizes, codecs and

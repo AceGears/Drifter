@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 10. Phases 1–10 are written, each as a first version with its gaps named; phases 11–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 11. Phases 1–11 are written, each as a first version with its gaps named; phases 12–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -20,13 +20,13 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing | That logic verified; nothing verified on a device |
 | Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; no effects, transitions, text, speed, colour, stabilisation, extra sound tracks, images) | Unit tests for timeline positions, splitting, moving, snapping, the timeline layout and the export picture size | That logic verified; nothing verified on a device |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
-| Recording systems | Partial (voice recorder; no screen or camera recording) | WAV header tests only | Unverified; device-dependent |
+| Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing verified on a device; all device-dependent |
 | Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (169 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (185 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -69,6 +69,10 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Video timeline: clip start times, place ↔ time, the clip under a time, split at a time, move, insert, snapping to joins | 8 |
 | Timeline drawing: block widths with a minimum, time ↔ distance both ways, empty project | 3 |
 | Export picture: shared size for joined clips, chosen shape, largest-clip size, even sides, long-side cap, unknown sizes, which sizes are offered, bitrate, saved with the project | 9 |
+| Text for speech: paragraphs and pauses, line endings, cutting long text between sentences and words, settings limits, length of a pause in samples | 7 |
+| Speech voices: only on-phone voices offered, numbering, which voice is used | 3 |
+| Screen recording sums: picture size, sizes and frame rates on offer, bitrate | 4 |
+| Recording clock: time runs only while recording | 2 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -428,11 +432,58 @@ written as one file in one picture size (the largest clip's, or a smaller one ch
 the chosen shape; very bright (HDR) clips are brought to the standard range when joined
 (Android 10 and later). No export has been run.
 
-## Phases 11–15
+## Phase 11 — screen recorder, video recorder, text-to-speech
 
-All pending: screen and camera recorders, text-to-speech, theme ambience and customisation,
-visualizers, performance measurement, instrumentation and UI tests, release build
-verification.
+Three tools reached from the Video Editor tab (text-to-speech also from the Music Editor
+tab). Everything is **implemented, builds** and unverified on a device; all of it depends on
+the phone's hardware, encoders and installed speech engine.
+
+### Text-to-speech (spec §8.9)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Text input (typed or pasted, up to 100 000 characters) | Implemented, builds | None |
+| Language and voice selection from the phone's speech engine | Implemented, builds: only voices the engine makes on the phone | 3 unit tests for the choice |
+| Voices needing a network or a download are identified | Implemented, builds: they are counted and named as left out, not offered | Unit test |
+| Speed, pitch, loudness | Implemented, builds. Loudness is applied by Drifter to saved files, because engines apply it only when speaking aloud | Limits: unit test |
+| Listen before saving | Implemented, builds | None |
+| Paragraph splitting, adjustable pause between paragraphs | Implemented, builds | 5 unit tests |
+| Make a sound file (WAV or M4A) in Music/Drifter, with progress and cancel | Implemented, builds | Joining sums: unit test; no file made |
+| Open the result in the Music Editor | Implemented, builds | None |
+| Direct insertion on a video timeline | Pending: the Video Editor has no sound tracks yet | — |
+| Offline use | By construction: Drifter has no network permission and never picks an online voice | — |
+
+### Screen recorder (spec §8.10)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Full-screen recording to MP4 (H.264) in Movies/Drifter | Implemented, builds (MediaProjection, MediaRecorder, foreground service) | No recording made |
+| Recording one app | Offered by Android's own consent dialog on Android 14 and later; Drifter adds nothing | Device-dependent |
+| Picture size (screen, 1080p, 720p, 480p), 30 or 60 frames a second, three quality levels | Implemented, builds | 4 unit tests for the sums |
+| Microphone sound | Implemented, builds; permission asked when a recording with sound is started | None |
+| Sound from other apps (internal audio), alone or mixed with the microphone | Pending | — |
+| Countdown (none, 3 s, 5 s), pause and resume, running time | Implemented, builds | Clock: 2 unit tests |
+| Notification with Stop; recording continues outside Drifter | Implemented, builds | None |
+| Consent every time; protected screens stay black | Android's own behaviour; Drifter does not work around it | By construction |
+| Play the result; open it in the Video Editor | Implemented, builds | None |
+| Floating controls, touch indicators, following rotation, choosing the save folder | Pending. The recording keeps the shape the screen had at the start | — |
+
+### Video recorder (spec §8.11)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Front and rear camera, switching between recordings | Implemented, builds (CameraX) | None |
+| Recording size (4K, 1080p, 720p, 480p as the camera supports) | Implemented, builds | None |
+| Autofocus, tap to focus, brightness (exposure), zoom slider, light (torch) | Implemented, builds | None |
+| Sound on or off; timer; pause and resume | Implemented, builds | None |
+| Upright and sideways recording | Implemented, builds: follows the screen's rotation when recording starts | None |
+| Saved to Movies/Drifter; play it or open it in the Video Editor | Implemented, builds | None |
+| Frame rate, bitrate, stabilisation, pinch to zoom, switching camera while recording | Pending | — |
+
+## Phases 12–15
+
+All pending: theme ambience and customisation, visualizers, performance measurement,
+instrumentation and UI tests, release build verification.
 
 ## Device checklist for the owner
 
@@ -508,3 +559,19 @@ Once an APK exists, these are the first things to try, in order:
 36. Close the editor and reopen the project from Recent projects. With the editor open,
     switch to another app for a while and return. Move one source video in a file manager,
     reopen the project: the clip should be outlined in red with "Replace file" on offer.
+37. Text-to-speech (Video Editor or Music Editor tab): type two paragraphs, choose a
+    language and voice, change speed and pitch, Listen. Save as WAV and as M4A; find both in
+    Music/Drifter and play them; check the pause between paragraphs and that quieter
+    "Loudness" gives a quieter file. Say what the screen shows if no voices appear.
+38. Screen recorder: Start, agree in Android's dialog, watch the countdown, leave Drifter,
+    do something, stop from the notification. Play the result: picture sharp, in step, no
+    black frames. Repeat with the microphone on, at 720p, at 60 frames, and with Pause.
+    Note what happens when the screen locks or the phone is turned while recording.
+39. Video recorder: allow the camera; record with the rear and the front camera, upright
+    and sideways; try zoom, tap to focus, brightness, the light, pause and resume. Check
+    the saved video is upright and has sound. Press home while recording: what was recorded
+    should be saved.
+40. From each recorder press "Edit in the Video Editor" and check the recording opens as a
+    project; from text-to-speech press "Edit this sound".
+41. Start a screen recording and force-stop Drifter; reopen: the recorder should say that a
+    recording cut short was removed.

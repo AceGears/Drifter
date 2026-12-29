@@ -99,6 +99,15 @@ is always one MP4 in one format. What decides whether a mix works is each clip's
 and the one encoder; nothing has been measured. HDR clips are converted to the standard
 range when joined (Android 10 and later).
 
+## Recording (what Drifter records)
+
+| Source | File | Notes |
+|---|---|---|
+| Voice recorder | WAV (16-bit) or M4A (AAC) | 16, 44.1 or 48 kHz as chosen, mono or stereo |
+| Text-to-speech | WAV (16-bit) or M4A (AAC, 128 kbit/s) | Sample rate and channels are the speech engine's, usually 22 or 24 kHz mono |
+| Screen recorder | MP4: H.264 picture; AAC sound (mono, 44.1 kHz, 128 kbit/s) when the microphone is on | Size, frame rate and bitrate as chosen, within what the phone's encoder accepts |
+| Video recorder | MP4: H.264 picture, AAC sound | Size as chosen from what the camera supports; other settings are CameraX's defaults |
+
 ## Video Editor input
 
 Any video the Video Player can play (the video table above) can be a clip, from the

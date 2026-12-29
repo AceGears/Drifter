@@ -46,14 +46,15 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController`, `ProjectPreview` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
@@ -61,15 +62,15 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `TimelineStrip`, `VideoSources` and their view models |
+| `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 
-Modules for screen and camera recording and visualizers are added in the phase that fills
-them. There are no empty modules.
+Modules for visualizers are added in the phase that fills them. There are no empty modules.
 
 ## 5. Technology stack
 
 Kotlin 2.2.20 · AGP 8.13.2 · Gradle 8.14.3 · compileSdk/targetSdk 36 · minSdk 26 ·
 Jetpack Compose (BOM 2025.08.00, Material 3) · Media3 1.8.0 (ExoPlayer, session, transformer, effect) ·
-Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
+Room 2.8.0 · DataStore 1.1.7 · Glance appwidget 1.1.1 · CameraX 1.4.2 · Hilt 2.57.2 with KSP 2.2.20-2.0.4 · Coil 3.3.0 ·
 coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 6. Dependency management
@@ -108,7 +109,8 @@ coroutines 1.10.2 · JUnit 4.13.2.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
 - Now Playing, Settings, Equalizer, Lyrics, Exports, the Video Editor, export setup, the
-  voice recorder, the sound editor and the video player are overlays above the pager, kept
+  voice recorder, text-to-speech, the screen recorder, the video recorder, the sound editor
+  and the video player are overlays above the pager, kept
   as a stack so one can open over another. They are drawn in the order written in
   `DrifterRoot`, so an overlay that opens from another must be declared after it (the
   Video Editor opens from Exports and opens export setup). While any is open, swiping
@@ -117,6 +119,9 @@ coroutines 1.10.2 · JUnit 4.13.2.
   so does the Video Editor (it closes its own panels first).
 - Starting an export from export setup also closes the Video Editor beneath it, because the
   exports list it leads to is drawn below the editor.
+- The recorders and text-to-speech (`RecordingOverlays`) close themselves before opening an
+  editor with what they made. The video recorder also closes before the video player opens:
+  the camera's picture and the player's are both window surfaces and must not be stacked.
 - Messages (the snackbar) are drawn above the overlays, not inside the scaffold.
 - The activity handles orientation and size changes itself (`configChanges`), so rotating
   or entering picture-in-picture does not rebuild it.
@@ -248,7 +253,36 @@ coroutines 1.10.2 · JUnit 4.13.2.
 - `RecorderService` (foreground, type microphone, not exported) exists only to keep the
   microphone while Drifter is in the background; it stops when the recorder is idle.
 - The microphone permission is asked for when Record is pressed.
-- Screen and camera recording: not started (phase 11): CameraX, `MediaProjection`.
+- `RecordingSaver` (`:media:export`) is the one way a recording reaches the user: a WAV to
+  Music/Drifter (as it is or encoded to M4A), an MP4 to Movies/Drifter, through
+  `MediaOutput`; before Android 10 to Drifter's own folder on shared storage. The private
+  copy is deleted only after that succeeded.
+- Screen: `ScreenRecorder` (`@Singleton`, `:media:capture`) holds the state and drives
+  `MediaProjection` → `VirtualDisplay` → `MediaRecorder` (surface source, H.264, optional
+  microphone as AAC). The order Android demands: the screen launches the system consent
+  dialog; with its result `ScreenRecorder.start` starts `ScreenRecorderService`; the service
+  calls `startForeground` (type `mediaProjection`, plus `microphone` when used) and only
+  then `ScreenRecorder.begin`, which obtains the projection, registers its callback and
+  creates the display. The consent result is kept in memory, never in an intent extra.
+  Countdown, pause, resume and the clock (`RecordingClock`, pure) are in `ScreenRecorder`;
+  the notification's Stop and the projection's own `onStop` both end in `stop()`.
+- Camera: CameraX in `CameraRecorderViewModel` (`:feature:capture`): `Preview` +
+  `VideoCapture<Recorder>` bound to the activity's lifecycle while the screen shows, so no
+  service and no camera foreground-service permission. Leaving the screen or the app ends
+  the recording, which CameraX still finalises into a playable file.
+- Video recordings are written to `filesDir/captures`. An MP4 cut short by a kill has no
+  index and cannot be repaired: `RecordingSaver.clearLeftovers` removes such files at start
+  and the recorder screen reports the count.
+- Text-to-speech: `SpeechMaker` (`@Singleton`, `:media:capture`) wraps Android's
+  `TextToSpeech`, connected while its screen is open. `SpeechVoices` (pure) offers only
+  voices that need no network and are installed; an online voice is never selected, so
+  text does not leave the phone through Drifter's doing. `SpeechText` (pure) cuts the text
+  into pieces; for a file each piece is synthesised to `cacheDir/tts`, then the pieces,
+  the paragraph pauses and the loudness are combined into one WAV and saved through
+  `RecordingSaver`. The manifest's `<queries>` entry for `TTS_SERVICE` is what lets Android
+  11+ show Drifter the installed engines.
+- Not built: internal (app) sound capture, floating controls, touch marks, following
+  rotation while screen recording; frame rate, bitrate and stabilisation for the camera.
 
 ## 15. Rendering architecture
 
@@ -323,13 +357,14 @@ Not started. Compose draws all current UI; no custom GPU rendering yet.
   broad storage permission.
 - A subtitle file is opened through the system picker; Drifter keeps read access to that
   one document (persistable URI permission) so it can be reopened with the video.
-- Writing: only new files, only from an export. Either a new MediaStore entry in
+- Writing: only new files, from an export or a recording. Either a new MediaStore entry in
   `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
   the user created with the system picker. No write-storage permission is requested.
-- Private storage: `filesDir/projects` (project files), `filesDir/recordings` (a recording
-  in progress), `cacheDir/export-tmp` (the export being written) and `cacheDir/pcm` (sounds
-  decoded for editing). The two cache folders are "working files" on the Exports screen and
-  can be removed there.
+- Private storage: `filesDir/projects` (project files), `filesDir/recordings` (a voice
+  recording in progress), `filesDir/captures` (a screen or camera recording in progress),
+  `cacheDir/export-tmp` (the export being written), `cacheDir/pcm` (sounds decoded for
+  editing) and `cacheDir/tts` (speech being made, removed when done). `export-tmp` and
+  `pcm` are "working files" on the Exports screen and can be removed there.
 - Files are never copied; a `Track` carries the content URI of the original.
 - Playlist import/export uses the Storage Access Framework, so no extra permission.
 - System backup and device transfer are switched off: rows are keyed by this device's
@@ -347,11 +382,18 @@ conflated.
 - No network permission.
 - Exported components, each because the system must reach it: the launcher activity; the
   media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
-  widget provider and the widget settings activity. The export service is not exported.
+  widget provider and the widget settings activity. The export, recorder and screen
+  recorder services are not exported.
 - Permissions beyond reading media: foreground service (playback; data sync / media
-  processing for exports; microphone for recording), wake lock, notifications (asked when
-  the first export starts; an export runs without it) and the microphone (asked when
-  Record is first pressed).
+  processing for exports; microphone for recording; media projection for the screen
+  recorder), wake lock, notifications (asked when the first export or screen recording
+  starts; both run without it), the microphone (asked when a recording with sound is
+  started) and the camera (asked when the video recorder is opened).
+- The screen is captured only after the user agrees in Android's own dialog, every time,
+  and only while the foreground service's notification is showing. Protected windows are
+  left black by Android. Captures, camera recordings and speech stay on the phone.
+- The app can see one kind of other app: installed speech engines (`<queries>` for
+  `TTS_SERVICE`). Text is given only to an engine voice that works without a network.
 - Every `PendingIntent` Drifter creates is immutable. The picture-in-picture button's
   broadcast is limited to this package and received by a receiver that is not exported.
   Widget buttons use Glance's own pending intents, which name this app's components.
@@ -400,8 +442,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–10 are implemented and build in CI; pure logic is verified
-(169 tests). Nothing has run on a device. Phases 11–15 are pending.
+As of 2026-12-29 (UTC): phases 1–11 are implemented and build in CI; pure logic is verified
+(185 tests). Nothing has run on a device. Phases 12–15 are pending.
 
 ## 26. Known limitations
 
@@ -444,6 +486,10 @@ See `documentation/known-limitations.md`.
 | One canvas for joined clips, clips fitted with bars | An encoder has one picture size; fitting whole is the only choice that never loses picture |
 | Picture shape added to the project file without a new format number | A new optional field with a default; no existing field changed meaning |
 | Export settings stay on the export setup screen, also for editor projects | One place for sizes, codecs and names; the editor hands the project over and takes the settings back |
+| CameraX for the video recorder | Preview, recording, pause, focus, zoom and rotation handled by a maintained library; a hand-written Camera2 recorder would be several times the code with more device-specific failure modes |
+| `MediaRecorder` for the screen recorder | The simplest reliable path for picture plus microphone; app sound needs `AudioRecord` capture and own muxing, left for later |
+| Only on-phone voices for text-to-speech | An online voice would send the user's text to the engine maker's servers; local-first is a rule that does not bend |
+| Screen-capture consent kept in memory, not passed in an intent | The token is single-use and sensitive; the service and the recorder share a process |
 
 ## 28. Remaining development tasks
 
@@ -470,6 +516,10 @@ See `documentation/known-limitations.md`.
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
    background music and voice-over, colour, stabilisation, keyframes, frame stepping, pinch
    zoom, drag-and-drop arranging, timeline waveforms, proxies, project thumbnails.
-10. Next: phase 11, screen and camera recording and text-to-speech. Then 12–15 as in the spec.
-11. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+10. Phase 11 leftovers: app (internal) sound in screen recordings, floating controls,
+   touch marks, following rotation, save-folder choice; camera frame rate, bitrate,
+   stabilisation, pinch zoom, switching while recording; speech on a video timeline,
+   per-sentence pauses.
+11. Next: phase 12, themes, visualizers, animation and ambience. Then 13–15 as in the spec.
+12. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

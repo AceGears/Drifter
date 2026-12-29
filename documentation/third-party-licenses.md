@@ -1,6 +1,6 @@
 # Third-party dependencies and licences
 
-Updated 2026-12-28. Versions are those in `gradle/libs.versions.toml`. Licences are as the
+Updated 2026-12-29. Versions are those in `gradle/libs.versions.toml`. Licences are as the
 projects publish them; re-check each before a public release, and add the generated notices
 to the app (an in-app licences screen does not exist yet).
 
@@ -14,9 +14,10 @@ to the app (an in-app licences screen does not exist yet).
 | AndroidX Room | Library database | Apache-2.0 |
 | AndroidX DataStore | Settings, per-widget settings | Apache-2.0 |
 | AndroidX Glance (appwidget) | Home-screen widget | Apache-2.0 |
+| AndroidX CameraX (core, camera2, lifecycle, video, view) | Video recorder: preview and recording | Apache-2.0 |
 | Dagger / Hilt | Dependency injection | Apache-2.0 |
 | Coil 3 | Artwork loading | Apache-2.0 |
-| Guava (transitive, via Media3) | `ListenableFuture` | Apache-2.0 |
+| Guava (via Media3 and kotlinx-coroutines-guava) | `ListenableFuture`, which Media3 and CameraX return | Apache-2.0 |
 | JUnit 4 (tests only) | Unit tests | EPL-1.0 |
 
 Build tools (not shipped in the app): Android Gradle Plugin, Kotlin Gradle plugin, KSP —
