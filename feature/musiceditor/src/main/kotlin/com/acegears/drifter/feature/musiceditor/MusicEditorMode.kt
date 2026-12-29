@@ -97,7 +97,7 @@ class MusicEditorHomeViewModel @Inject constructor(
         } catch (_: SecurityException) {
             // Access lasts for this session only; the project will say the file is unavailable later.
         }
-        try {
+        val name = try {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
             }
@@ -105,7 +105,8 @@ class MusicEditorHomeViewModel @Inject constructor(
             null
         } catch (_: IllegalArgumentException) {
             null
-        } ?: uri.lastPathSegment ?: "Sound"
+        }
+        name ?: uri.lastPathSegment ?: "Sound"
     }
 }
 

@@ -74,7 +74,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
         if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
         stopRequested = false
         _isPlaying.value = true
-        worker = thread(name = "drifter-edit-preview") { run(audio, edit, start, end, loopFrom) }
+        worker = thread(name = "drifter-edit-preview") { playLoop(audio, edit, start, end, loopFrom) }
     }
 
     fun pause() {
@@ -86,12 +86,12 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
 
     fun release() = pause()
 
-    private fun run(audio: DecodedAudio, edit: AudioEdit, start: Long, end: Long, loopFrom: Long) {
+    private fun playLoop(audio: DecodedAudio, edit: AudioEdit, start: Long, end: Long, loopFrom: Long) {
         val channelMask = if (edit.channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
         val minBuffer = AudioTrack.getMinBufferSize(edit.sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
-        var track: AudioTrack? = null
+        var opened: AudioTrack? = null
         try {
-            track = AudioTrack.Builder()
+            val track = AudioTrack.Builder()
                 .setAudioAttributes(attributes)
                 .setAudioFormat(
                     AudioFormat.Builder()
@@ -103,6 +103,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                 .setBufferSizeInBytes(maxOf(minBuffer, BLOCK_FRAMES * edit.channels * 2 * 2))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
+            opened = track
             audio.openSource().use { source ->
                 val renderer = AudioRenderer(edit, source)
                 val block = ShortArray(BLOCK_FRAMES * edit.channels)
@@ -146,12 +147,12 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
             // Asked to end while waiting for the last of the sound.
         } finally {
             try {
-                track?.pause()
-                track?.flush()
+                opened?.pause()
+                opened?.flush()
             } catch (_: IllegalStateException) {
                 // Already stopped.
             }
-            track?.release()
+            opened?.release()
             _isPlaying.value = false
         }
     }
