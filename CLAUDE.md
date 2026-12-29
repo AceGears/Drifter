@@ -199,7 +199,8 @@ is honoured, plus in-app reduced-motion and animations-off settings.
 
 See `documentation/build-and-release.md`. Short form: open in Android Studio, or
 `./gradlew :app:assembleDebug`. `.github/workflows/build.yml` builds the debug APK on every
-push and uploads it as an artifact.
+push and uploads it as an artifact; pushes to `main` also publish it as the public
+`latest-debug` pre-release (direct download link in the build document).
 
 ## 24. Release procedures
 

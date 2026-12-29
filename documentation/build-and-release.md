@@ -15,9 +15,20 @@
 2. Builds `app-debug.apk`.
 3. Uploads it as the artifact **drifter-debug-apk**.
 
-To get the APK on a phone: open the repository on GitHub → Actions → the latest "Build"
-run → Artifacts → download `drifter-debug-apk`, unzip, open the APK. Android asks once for
-permission to install from that source.
+4. On a push to `main`, publishes the APK as the public pre-release **latest-debug**,
+   replacing the previous one.
+
+To get the APK on a phone, open this link and then open the downloaded file:
+`https://github.com/AceGears/Drifter/releases/download/latest-debug/drifter-debug.apk`
+Android asks once for permission to install from that source.
+
+Builds of other branches are not published; their APK is under Actions → the run →
+Artifacts → `drifter-debug-apk` (needs a GitHub sign-in, and unzipping).
+
+**Updating:** each CI build is signed with a freshly generated debug key, so Android
+refuses to install a new build over an old one. Uninstall the previous Drifter first
+(this clears its settings, playlists and favourites). A stable debug key would remove
+this; none is configured yet.
 
 ## Build in Android Studio
 
