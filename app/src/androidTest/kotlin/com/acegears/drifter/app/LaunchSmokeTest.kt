@@ -1,0 +1,83 @@
+package com.acegears.drifter.app
+
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.shortLabel
+import com.acegears.drifter.core.model.AppMode
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Starts the real application and its one activity, as tapping the icon would, and walks
+ * the four modes. Before this test existed no line of Drifter had ever run on Android.
+ */
+@RunWith(AndroidJUnit4::class)
+class LaunchSmokeTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private val labels = AppMode.entries.map { it.shortLabel }
+
+    /** What each mode shows first on a phone where nothing has been allowed yet. */
+    private val firstScreens = listOf(
+        "Allow access to your music",
+        "Music Editor",
+        "Allow access to your videos",
+        "Video Editor",
+    )
+
+    private fun tab(index: Int) = compose.onNode(hasText(labels[index]) and isSelectable())
+
+    private fun waitForTabs() {
+        compose.waitUntil(30_000) { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= labels.size }
+    }
+
+    private fun waitForText(text: String) {
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun theFourModesAreThereInTheirFixedOrder() {
+        waitForTabs()
+        val lefts = labels.indices.map { tab(it).fetchSemanticsNode().boundsInRoot.left }
+        assertEquals("tabs are not laid out left to right in mode order", lefts.sorted(), lefts)
+        assertEquals(listOf("Music", "Audio edit", "Video", "Video edit"), labels)
+    }
+
+    @Test
+    fun everyModeOpensAndShowsItsFirstScreen() {
+        waitForTabs()
+        for (index in labels.indices) {
+            tab(index).performClick()
+            compose.waitForIdle()
+            tab(index).assertIsSelected()
+            waitForText(firstScreens[index])
+        }
+        // And back to the first, so the pager goes both ways.
+        tab(0).performClick()
+        compose.waitForIdle()
+        tab(0).assertIsSelected()
+        waitForText(firstScreens[0])
+    }
+
+    @Test
+    fun theOpenModeSurvivesTheActivityBeingRebuilt() {
+        waitForTabs()
+        tab(3).performClick()
+        compose.waitForIdle()
+        waitForText(firstScreens[3])
+
+        compose.activityRule.scenario.recreate()
+
+        waitForTabs()
+        tab(3).assertIsSelected()
+        waitForText(firstScreens[3])
+    }
+}

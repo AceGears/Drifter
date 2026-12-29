@@ -1,0 +1,170 @@
+package com.acegears.drifter.media.export
+
+import android.media.MediaFormat
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.common.AudioEditor
+import com.acegears.drifter.core.common.AudioExportSettings
+import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.Project
+import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.Wav
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The Music Editor's path through Android itself: a sound file is decoded by the platform's
+ * extractor and codec, edited, and written out again as WAV and as M4A by the platform's AAC
+ * encoder; each result is opened again and measured.
+ */
+@RunWith(AndroidJUnit4::class)
+class SoundExportTest {
+    private val rate = 44_100
+    private val channels = 2
+    private val frames = rate // one second
+    private val samples = TestMedia.toneSamples(frames, rate, channels)
+    private val pcm = PcmStore(TestMedia.context)
+    private lateinit var source: File
+
+    @Before
+    fun makeTheSource() = runBlocking {
+        pcm.clear()
+        source = TestMedia.scratch("tone.wav")
+        TestMedia.writeWav(source, samples, rate, channels)
+    }
+
+    private fun decoded(): DecodedAudio = runBlocking {
+        when (val result = pcm.open(Uri.fromFile(source).toString())) {
+            is DecodeResult.Ok -> result.audio
+            is DecodeResult.Failed -> throw AssertionError("decode failed: ${result.message}")
+        }
+    }
+
+    /** The second half of the tone, as a Music Editor project. */
+    private fun secondHalf(format: AudioFormat) = Project(
+        id = "sound-test",
+        name = "Second half",
+        kind = ProjectKind.AUDIO,
+        createdAtMs = 0,
+        updatedAtMs = 0,
+        clips = listOf(Clip("source", Uri.fromFile(source).toString(), "tone.wav", 1_000, 0, 1_000)),
+        audio = AudioExportSettings(bitrateKbps = 128, format = format),
+        audioEdit = AudioEditor.delete(AudioEditor.initial(rate, channels, frames.toLong()), 0, frames / 2L),
+    )
+
+    @Test
+    fun aWavFileIsDecodedToExactlyItsSamples() {
+        val audio = decoded()
+        assertEquals(rate, audio.sampleRate)
+        assertEquals(channels, audio.channels)
+        assertEquals(frames.toLong(), audio.frames)
+        val read = ShortArray(samples.size)
+        audio.openSource().use { it.read(0, frames, read) }
+        assertArrayEquals(samples, read)
+        // The waveform outline covers the whole sound and reaches the tone's level.
+        val whole = frames / audio.peaks.framesPerBucket
+        assertTrue("buckets ${audio.peaks.buckets}", audio.peaks.buckets in whole..whole + 1)
+        assertTrue(audio.peaks.max.max().toInt() in 15_000..16_000)
+        assertTrue(audio.peaks.min.min().toInt() in -16_000..-15_000)
+    }
+
+    @Test
+    fun decodingTwiceUsesTheWorkingCopy() {
+        val first = decoded()
+        val stamp = first.file.lastModified()
+        val second = decoded()
+        assertEquals(first.file, second.file)
+        assertEquals(stamp, second.file.lastModified())
+    }
+
+    @Test
+    fun anEditExportedAsWavIsSampleExact() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch("half.wav")
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        val bytes = output.readBytes()
+        val info = Wav.parse(bytes.copyOfRange(0, Wav.HEADER_BYTES))
+        assertNotNull(info)
+        assertEquals(rate, info!!.sampleRate)
+        assertEquals(channels, info.channels)
+        assertEquals(frames / 2 * channels * 2L, info.dataBytes)
+        val written = ShortArray(frames / 2 * channels)
+        ByteBuffer.wrap(bytes, Wav.HEADER_BYTES, written.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(written)
+        assertArrayEquals(samples.copyOfRange(frames / 2 * channels, samples.size), written)
+
+        // And a player sees the same thing.
+        val sound = TestMedia.describe(output).format("audio/")
+        assertNotNull(sound)
+        assertEquals(rate, sound!!.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+        assertEquals(channels, sound.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+        assertTrue(sound.getLong(MediaFormat.KEY_DURATION) in 499_000L..501_000L)
+        assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    @Test
+    fun anEditExportedAsM4aOpensWithTheRightShape() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch("half.m4a")
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.M4A), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        val sound = TestMedia.describe(output).format("audio/")
+        assertNotNull(sound)
+        assertEquals(MediaFormat.MIMETYPE_AUDIO_AAC, sound!!.getString(MediaFormat.KEY_MIME))
+        assertEquals(rate, sound.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+        assertEquals(channels, sound.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
+        // AAC works in blocks of 1024 frames and adds a little at each end.
+        val length = sound.getLong(MediaFormat.KEY_DURATION)
+        assertTrue("length $length", length in 450_000L..600_000L)
+        assertNull(ExportCheck.problem(output, expectPicture = false))
+        assertNotNull(ExportCheck.problem(output, expectPicture = true))
+    }
+
+    @Test
+    fun aSourceThatChangedSinceTheProjectWasMadeIsRefused() = runBlocking {
+        decoded()
+        val project = secondHalf(AudioFormat.WAV)
+        // The same address now holds a longer sound.
+        TestMedia.writeWav(source, TestMedia.toneSamples(frames * 2, rate, channels), rate, channels)
+        val output = TestMedia.scratch("changed.wav")
+        when (val outcome = AudioEditExporter(pcm).run(project, output) {}) {
+            is ExportOutcome.Failed -> assertTrue(outcome.message, outcome.message.contains("changed"))
+            is ExportOutcome.Done -> fail("an edit was applied to a file it was not made from")
+        }
+    }
+
+    @Test
+    fun aFileThatIsNotSoundIsReportedNotCrashedOn() = runBlocking {
+        val junk = TestMedia.scratch("junk.mp3").apply { writeBytes(ByteArray(4_096) { (it * 31).toByte() }) }
+        val result = pcm.open(Uri.fromFile(junk).toString())
+        assertTrue("$result", result is DecodeResult.Failed)
+        val missing = pcm.open(Uri.fromFile(File(junk.parentFile, "nothing-here.wav")).toString())
+        assertTrue("$missing", missing is DecodeResult.Failed)
+    }
+
+    @Test
+    fun theExportCheckRejectsEmptyAndBrokenFiles() {
+        val empty = TestMedia.scratch("empty.mp4").apply { writeBytes(ByteArray(0)) }
+        val junk = TestMedia.scratch("junk.mp4").apply { writeBytes(ByteArray(10_000) { (it * 7).toByte() }) }
+        assertNotNull(ExportCheck.problem(empty, expectPicture = true))
+        assertNotNull(ExportCheck.problem(junk, expectPicture = true))
+        assertNotNull(ExportCheck.problem(File(empty.parentFile, "never-written.mp4"), expectPicture = false))
+        // A sound file is not a video.
+        assertNotNull(ExportCheck.problem(source, expectPicture = true))
+        assertNull(ExportCheck.problem(source, expectPicture = false))
+    }
+}

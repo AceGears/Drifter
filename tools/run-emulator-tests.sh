@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Starts an Android emulator and runs the instrumentation tests on it.
+#
+# Used by the "emulator" job in .github/workflows/build.yml, and usable on any Linux machine
+# with the Android SDK, KVM and no emulator already running:
+#
+#     tools/run-emulator-tests.sh
+#
+# Only the Android SDK's own tools are used (sdkmanager, avdmanager, emulator, adb).
+# EMULATOR_API chooses the Android version (default 34).
+set -euo pipefail
+
+API="${EMULATOR_API:-34}"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+[ -n "$SDK" ] || { echo "ANDROID_HOME is not set"; exit 2; }
+TOOLS="$SDK/cmdline-tools/latest/bin"
+[ -x "$TOOLS/sdkmanager" ] || TOOLS="$(dirname "$(find "$SDK/cmdline-tools" -name sdkmanager | head -1)")"
+ADB="$SDK/platform-tools/adb"
+AVD="drifter-test"
+
+# sdkmanager asks to accept licences; `yes` answers. `yes` ends with a broken pipe, which
+# is not a failure, so only the tool's own result is passed on.
+answering_yes() {
+    set +o pipefail
+    yes | "$@"
+    local status=${PIPESTATUS[1]}
+    set -o pipefail
+    return "$status"
+}
+
+echo "::group::Install the emulator and a system image"
+answering_yes "$TOOLS/sdkmanager" --licenses > /dev/null || true
+answering_yes "$TOOLS/sdkmanager" --install emulator platform-tools > /dev/null
+IMAGE=""
+# The test image first (small, made for this), then the plain ones.
+for flavour in aosp_atd default google_apis; do
+    candidate="system-images;android-$API;$flavour;x86_64"
+    if answering_yes "$TOOLS/sdkmanager" --install "$candidate" > /dev/null 2>&1; then
+        IMAGE="$candidate"
+        break
+    fi
+done
+[ -n "$IMAGE" ] || { echo "no x86_64 system image for API $API could be installed"; exit 2; }
+echo "System image: $IMAGE"
+echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE" > /dev/null
+echo "::endgroup::"
+
+echo "::group::Start the emulator"
+"$SDK/emulator/emulator" -accel-check || true
+"$SDK/emulator/emulator" -avd "$AVD" -no-window -gpu swiftshader_indirect -no-snapshot -noaudio \
+    -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 2 > emulator.log 2>&1 &
+EMULATOR_PID=$!
+stop_emulator() {
+    "$ADB" emu kill > /dev/null 2>&1 || true
+    sleep 2
+    kill "$EMULATOR_PID" > /dev/null 2>&1 || true
+}
+trap stop_emulator EXIT
+
+deadline=$((SECONDS + 900))
+until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = "1" ]; do
+    if ! kill -0 "$EMULATOR_PID" 2> /dev/null; then
+        echo "The emulator stopped before Android started:"
+        tail -n 60 emulator.log
+        exit 1
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+        echo "Android did not start within 15 minutes:"
+        tail -n 60 emulator.log
+        exit 1
+    fi
+    sleep 5
+done
+echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')) started after ${SECONDS}s"
+"$ADB" shell input keyevent 82 || true
+# Tests wait for the interface to be idle; animations only make that slower and less certain.
+for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+    "$ADB" shell settings put global "$scale" 0
+done
+"$ADB" logcat -c || true
+echo "::endgroup::"
+
+status=0
+./gradlew :app:connectedDebugAndroidTest :media:export:connectedDebugAndroidTest --continue --stacktrace || status=$?
+
+echo "===== INSTRUMENTATION TEST RESULTS ====="
+python3 tools/summarize-android-tests.py || true
+
+"$ADB" logcat -d > logcat.txt 2> /dev/null || true
+if [ "$status" -ne 0 ]; then
+    echo "===== LOGCAT: crashes and the test runner ====="
+    grep -E "AndroidRuntime|FATAL EXCEPTION|TestRunner|Process: com\.acegears|com\.acegears\.drifter.*(Exception|Error)" logcat.txt | tail -n 300 || true
+fi
+exit "$status"
