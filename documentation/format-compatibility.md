@@ -1,12 +1,12 @@
 # Media format compatibility
 
-Updated 2026-12-28. **Nothing in this table has been tested on a device.** It records what
+Updated 2026-12-29. **Nothing in this table has been tested on a device.** It records what
 this build is expected to do, based on what Media3 ExoPlayer 1.8.0 supports without
 optional extensions and on which decoders Android itself provides.
 
 Terms: a *container* is the file wrapper, a *codec* is the audio encoding inside it. A file
 plays only if ExoPlayer can read the container **and** a decoder for the codec exists.
-Drifter currently only plays audio; there are no editable or export formats yet.
+There are no editable or export formats yet.
 
 ## Audio playback
 
@@ -30,15 +30,65 @@ Drifter currently only plays audio; there are no editable or export formats yet.
 | DSD (DSF/DFF) | No | — | Does not play | |
 | MIDI | Only with the Media3 MIDI module | Software synth | Does not play | Module not included yet |
 
+## Video playback
+
+Containers (the file type):
+
+| Container | Read by ExoPlayer | Expected | Notes |
+|---|---|---|---|
+| MP4, M4V, MOV, 3GP | Yes | Plays, by codec | |
+| MKV, WebM | Yes | Plays, by codec | |
+| AVI | Yes | Plays, by codec | Old MPEG-4 and MP3 content usually plays; unusual codecs do not |
+| TS, MTS, M2TS | Yes | Plays, by codec | |
+| MPEG, MPG, VOB (MPEG program stream) | Yes | Device-dependent | Needs an MPEG-2 video decoder, which many phones lack |
+| FLV | Yes | Plays, by codec | |
+| WMV / ASF | No | Does not play | No extractor |
+| OGV | Container yes, Theora video no | Does not play | |
+
+Video codecs (what is inside):
+
+| Codec | Decoder | Expected |
+|---|---|---|
+| H.264 / AVC | Every Android device | Plays |
+| H.265 / HEVC | Nearly all current phones (hardware) | Plays; 10-bit and very high resolutions are device-dependent |
+| VP8, VP9 | Android | Plays |
+| AV1 | Newer phones and Android versions | Device-dependent |
+| MPEG-4 Part 2 (DivX/Xvid style) | Most devices | Usually plays |
+| MPEG-2 | Some devices | Device-dependent |
+| VC-1 / WMV, Theora | Not in Android | Does not play |
+
+Resolution, frame rate and HDR: 4K is device-dependent, 8K rarely works on a phone. HDR10,
+HDR10+ and Dolby Vision need both a decoder and a screen that support them; where they do
+not, the video may play with wrong-looking colours or not at all. Drifter does no tone
+mapping of its own.
+
+Decoding: the device's preferred decoder (normally hardware) is used; if it fails to start,
+the next decoder the device offers is tried. There is no bundled software decoder.
+
+Sound inside a video follows the audio table above. When the picture is playable and the
+sound is not, the video plays silently and the player says why.
+
+## Subtitles
+
+| Kind | Shown | Notes |
+|---|---|---|
+| Text tracks inside the video (SubRip, ASS/SSA, WebVTT, MP4 timed text, TTML) | Yes, as plain text | In Drifter's style; cannot be delayed |
+| Closed captions (CEA-608/708) inside the video | Expected | Listed as a subtitle track when ExoPlayer reports one |
+| Picture tracks inside the video (PGS, VobSub, DVB) | No | |
+| `.srt`, `.vtt`, `.ass`, `.ssa` files | Yes | Read on the device; ASS/SSA text only |
+| MicroDVD `.sub` (frame-numbered text) | Yes | Uses the video's frame rate, or a `{1}{1}fps` first line |
+| VobSub `.sub`/`.idx`, `.sup` | No | Picture formats |
+
 ## How unsupported files behave
 
 They may still appear in the library if Android's media scanner lists them. Playing one
 produces a "Could not play …" message and playback moves to the next track; after five
-failures in a row it stops.
+failures in a row it stops. An unplayable video shows the reason on the player with
+"Try again", "Next video" and "Close"; nothing is skipped automatically.
 
 ## Planned
 
 Evaluate an FFmpeg-based decoder module (ALAC, WMA, APE, AC-3, DTS, AIFF) once licensing
-and distribution terms are checked; add the Media3 MIDI module; fill in the video, edit
-and export tables as those modes are built; replace "expected" with measured results from
+and distribution terms are checked; add the Media3 MIDI module; fill in the edit and export
+tables as those modes are built; replace "expected" with measured results from
 a test set of real files.

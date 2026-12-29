@@ -8,8 +8,8 @@ Updated 2026-12-29 (UTC).
   Android SDK; GitHub Actions compiled it and produced the debug APK. Nothing has run on a
   device or emulator, so every behaviour that depends on Android is unverified. Expect
   runtime bugs on first use.
-- **Three of the four modes are not built.** Music Editor, Video Player and Video Editor
-  show a "Not built yet" screen and contain no controls.
+- **Two of the four modes are not built.** Music Editor and Video Editor show a "Not built
+  yet" screen and contain no controls.
 - **The toolchain is one generation behind** on purpose (see `CLAUDE.md` §6).
 - No performance, battery, memory or thermal figure has been measured.
 
@@ -47,6 +47,35 @@ Updated 2026-12-29 (UTC).
   are not implemented.
 - Settings are not searchable yet.
 - The system is told not to back up or transfer Drifter's data (see `CLAUDE.md` §18).
+
+## Video Player
+
+- Never run on a device: the layout of the controls, every gesture and picture-in-picture
+  are untried.
+- A video does not keep playing with the screen off or the app in the background; it pauses.
+  Picture-in-picture is the way to keep it going while using another app.
+- When Android offers "Select photos and videos" and you choose only some, Drifter treats
+  that as no access. It needs access to all videos.
+- "Movies" is every video of 40 minutes or more; Drifter has no way to know what a film is.
+- Continue-watching applies to the video you open. Videos reached with next/previous, or
+  that follow automatically, start from their beginning.
+- The seek bar and the sideways swipe move the picture when you let go, not while dragging,
+  and there is no thumbnail preview.
+- Subtitle timing follows the player's position, which is refreshed five times a second, so
+  a line can appear up to 0.2 s late.
+- Built-in subtitles are shown as plain text in Drifter's style. Picture subtitles (PGS,
+  VobSub) are not shown, and built-in subtitles cannot be delayed.
+- A subtitle file has to be chosen by hand once per video: Android does not let an app look
+  for it beside the video. Its timing delay is not remembered. ASS/SSA files lose their
+  styling and positioning.
+- If a video's sound is in a format the phone cannot decode (AC-3 and DTS are common in
+  MKV files), the picture plays silently and the player says so.
+- The brightness gesture starts from 50% the first time, because an app cannot read the
+  system brightness reliably. Brightness returns to the system's setting on leaving.
+- Thumbnails are the system's, fetched as you scroll and kept in memory only.
+- No picture adjustments (brightness, contrast, colour), no screenshots, chapters,
+  frame-by-frame stepping, sleep timer, video playlists or audio delay yet.
+- Formats: see `documentation/format-compatibility.md`. WMV and OGV (Theora) do not play.
 
 ## Widget and Android Auto
 

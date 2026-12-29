@@ -98,15 +98,17 @@ fun VideoMode(
         var details by remember { mutableStateOf<VideoItem?>(null) }
 
         // Playing a video plays the list it was chosen from, so next and previous follow that list.
+        fun play(list: List<VideoItem>, item: VideoItem, fromStart: Boolean) {
+            // Found by id: the item's remembered state may have changed since it was drawn.
+            val index = list.indexOfFirst { it.video.id == item.video.id }
+            if (index < 0) return
+            player.open(list.map { it.video }, index, fromStart)
+            onOpenPlayer()
+        }
+
         fun actionsFor(list: List<VideoItem>) = VideoActions(
-            onPlay = { item ->
-                player.open(list.map { it.video }, list.indexOf(item).coerceAtLeast(0))
-                onOpenPlayer()
-            },
-            onPlayFromStart = { item ->
-                player.open(list.map { it.video }, list.indexOf(item).coerceAtLeast(0), fromStart = true)
-                onOpenPlayer()
-            },
+            onPlay = { item -> play(list, item, fromStart = false) },
+            onPlayFromStart = { item -> play(list, item, fromStart = true) },
             onToggleFavorite = { item -> viewModel.setFavorite(item.video.id, !item.isFavorite) },
             onHide = { item -> viewModel.setHidden(item.video.id, true) },
             onDetails = { item -> details = item },

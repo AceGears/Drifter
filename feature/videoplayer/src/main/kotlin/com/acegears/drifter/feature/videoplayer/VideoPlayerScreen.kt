@@ -248,8 +248,13 @@ fun VideoPlayerScreen(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 DragKind.VOLUME -> {
                     val level = VideoGestures.levelAfterDrag(dragStartLevel, travel, extent)
                     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * max).roundToInt(), 0)
-                    feedback = GestureFeedback(DrifterIcons.Volume, "Volume ${(level * 100).roundToInt()}%", level)
+                    feedback = try {
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * max).roundToInt(), 0)
+                        GestureFeedback(DrifterIcons.Volume, "Volume ${(level * 100).roundToInt()}%", level)
+                    } catch (_: SecurityException) {
+                        // Some phones refuse volume changes from apps while Do Not Disturb is on.
+                        GestureFeedback(DrifterIcons.Volume, "Volume is locked by the phone right now")
+                    }
                 }
             }
         },

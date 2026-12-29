@@ -46,18 +46,19 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
-| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser` |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
+| `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 
-Modules for the editors, video, recording, export and visualizers are added in the
+Modules for the editors, recording, export and visualizers are added in the
 phase that fills them. There are no empty modules.
 
 ## 5. Technology stack
@@ -102,9 +103,13 @@ coroutines 1.10.2 · JUnit 4.13.2.
   `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
-- Now Playing, Settings, Equalizer and Lyrics are overlays above the pager, kept as a
-  stack so one can open over another. While any is open, swiping between modes is disabled
-  and the system back gesture closes the top one.
+- Now Playing, Settings, Equalizer, Lyrics and the video player are overlays above the
+  pager, kept as a stack so one can open over another. While any is open, swiping between
+  modes is disabled and the system back gesture closes the top one. The video player takes
+  back itself (it has a screen lock and must save and release on leaving).
+- Messages (the snackbar) are drawn above the overlays, not inside the scaffold.
+- The activity handles orientation and size changes itself (`configChanges`), so rotating
+  or entering picture-in-picture does not rebuild it.
 - Inside the Music Player: home (carousel) → library (opened at a tab) → collection; search.
 - Navigation-Compose is not used: nested `NavHost`s inside a pager compete for the back
   gesture.
@@ -135,8 +140,30 @@ coroutines 1.10.2 · JUnit 4.13.2.
 
 ## 11. Video playback architecture
 
-Not started (phase 7). Planned: the same service pattern with a video-capable player and a
-`SurfaceView` host; subtitle rendering through Media3; decoder choice by capability.
+- `VideoPlayerController` (`@Singleton`, in `:media:playback`) owns a second ExoPlayer,
+  separate from the music service. It is created when a video is opened and released when
+  the player closes. There is **no service**: video pauses when the activity stops, and
+  picture-in-picture is how it keeps playing alongside other apps.
+- Screens never see ExoPlayer. They read `state`, `positionMs` (5 Hz while playing, 20 Hz
+  during an A–B loop), `cues` and `abRepeat`, call the controller's functions through
+  `VideoPlayerViewModel`, and hand over a `SurfaceView` with `attach`/`detach`.
+- The video list is **not** in Room. `VideoRepository` reads MediaStore into memory and
+  re-reads on change; Room's `video_state` table holds only what the user did (position,
+  completed, last played, favourite, hidden, chosen subtitle file), keyed by video id.
+- Progress is saved by the controller: on pause, on moving to another video, at the end,
+  on close and every 5 s. `VideoResume` (pure, tested) decides where to start and what
+  "finished" means.
+- Picture size, zoom and pan are one calculation, `VideoFrame.place` (pure, tested); the
+  `SurfaceView` is laid out at the resulting rectangle. Never use `graphicsLayer` on it.
+- Gestures: `Modifier.videoGestures` (taps, then drags and pinch, in that order so a drag
+  cancels a pending tap). The arithmetic is in `VideoGestures` (pure, tested).
+- Subtitles are always drawn by Drifter in the user's style (`SubtitleOverlay`): text cues
+  from the file's own track arrive through `onCues`; a picked file is parsed by
+  `SubtitleParser` and looked up by `SubtitleTrack.activeAt`. Media3's `SubtitleView` is
+  not used. Subtitle text never leaves the device.
+- Picture-in-picture: `VideoPip` builds the params; `MainActivity` reports the mode through
+  `PictureInPictureState` and enters on leave for Android 8–11 (12+ auto-enters).
+- Decoder: device default with `setEnableDecoderFallback(true)`; no bundled decoders.
 
 ## 12. Audio editing architecture
 
@@ -189,8 +216,11 @@ the user picks.
 
 ## 18. Storage management
 
-- Read access only, through MediaStore (`READ_MEDIA_AUDIO`, or `READ_EXTERNAL_STORAGE` up
-  to Android 12). No broad storage permission.
+- Read access only, through MediaStore (`READ_MEDIA_AUDIO` and `READ_MEDIA_VIDEO`, or
+  `READ_EXTERNAL_STORAGE` up to Android 12), each asked for by the mode that needs it. No
+  broad storage permission.
+- A subtitle file is opened through the system picker; Drifter keeps read access to that
+  one document (persistable URI permission) so it can be reopened with the video.
 - Files are never copied; a `Track` carries the content URI of the original.
 - Playlist import/export uses the Storage Access Framework, so no extra permission.
 - System backup and device transfer are switched off: rows are keyed by this device's
@@ -205,10 +235,17 @@ conflated.
 
 ## 20. Security requirements
 
-No network permission. One exported component (the media service) with a controller
-allow-list. Immutable `PendingIntent`. SQL parameters always bound; `LIKE` input escaped.
-Imported playlist files are size-capped (4 MB) and parsed leniently. Release build is
-minified.
+- No network permission.
+- Exported components, each because the system must reach it: the launcher activity; the
+  media service (controller allow-list in `onConnect`); Media3's media-button receiver; the
+  widget provider and the widget settings activity.
+- Every `PendingIntent` Drifter creates is immutable. The picture-in-picture button's
+  broadcast is limited to this package and received by a receiver that is not exported.
+  Widget buttons use Glance's own pending intents, which name this app's components.
+- SQL parameters always bound; `LIKE` input escaped.
+- Imported playlist and subtitle files are size-capped (4 MB) and parsed leniently; a file
+  that cannot be read is reported, never guessed at.
+- Release build is minified.
 
 ## 21. Accessibility requirements
 
@@ -250,8 +287,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): phases 1–6 are implemented and build in CI; pure logic is verified
-(66 tests). Nothing has run on a device. Phases 7–15 are pending.
+As of 2026-12-29 (UTC): phases 1–7 are implemented and build in CI; pure logic is verified
+(99 tests). Nothing has run on a device. Phases 8–15 are pending.
 
 ## 26. Known limitations
 
@@ -277,6 +314,10 @@ See `documentation/known-limitations.md`.
 | One resizable widget with five layouts, not five widgets | One entry in the launcher's list; resizing switches layout; one settings model |
 | Widget buttons use the media controller, not media-button broadcasts | Media3's receiver ignores next/previous on Android 8+; one playback path for screens and widgets |
 | Widget state from a saved snapshot, not a live controller | A widget must draw instantly in a cold process without starting the player |
+| Video on its own ExoPlayer, without a service | Music and video have different lifetimes; a video that plays unseen is a later feature, not a default |
+| Video list read from MediaStore each time, not mirrored in Room | Far fewer files than music; no sync to get wrong |
+| Subtitles parsed and drawn by Drifter, not Media3's `SubtitleView` | One style for every source, a timing delay, encoding choice, and parsers that are unit-tested |
+| Database version 3 with a hand-written migration | Adds `video_state` without touching existing rows |
 
 ## 28. Remaining development tasks
 
@@ -289,6 +330,10 @@ See `documentation/known-limitations.md`.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
    corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real
    launchers.
-6. Next: phase 7, the Video Player. Then phases 8–15 as in the spec.
-7. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+6. Phase 7 leftovers: picture enhancement (spec §7.7), video playlists and collections,
+   multi-select, background audio for video, screenshots, chapters, frame stepping,
+   thumbnail seek preview, audio delay, sleep timer, saved subtitle delay, subtitle fonts,
+   partial media access on Android 14+.
+7. Next: phase 8, shared editing, project and export infrastructure. Then 9–15 as in the spec.
+8. A stable debug signing key for CI (offered, deferred by the owner): until then each new
    build must be installed after uninstalling the previous one.

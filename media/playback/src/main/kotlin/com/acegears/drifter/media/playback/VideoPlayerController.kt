@@ -117,9 +117,10 @@ class VideoPlayerController @Inject constructor(
         _abRepeat.value = null
         _cues.value = emptyList()
         _positionMs.value = 0
-        lastVideoId = videos[index].id
+        // Nothing is known about the new video's progress until it has actually started.
+        lastVideoId = -1
         lastPositionMs = 0
-        lastDurationMs = videos[index].durationMs
+        lastDurationMs = 0
         _state.value = VideoPlayerState(video = videos[index], index = index, count = videos.size, durationMs = videos[index].durationMs)
         scope.launch {
             val saved = if (resume) repository.stateOf(videos[index].id) else null
@@ -301,8 +302,9 @@ class VideoPlayerController @Inject constructor(
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            // Called before onEvents: what is remembered here still describes the video left behind.
-            saveProgress()
+            // Called before onEvents: what is remembered here still describes the video left
+            // behind. A new list being loaded leaves nothing behind (open() saved already).
+            if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) saveProgress()
             lastVideoId = mediaItem?.mediaId?.toLongOrNull() ?: -1
             lastPositionMs = 0
             lastDurationMs = 0
@@ -416,6 +418,8 @@ class VideoPlayerController @Inject constructor(
 
     private fun noteProgress() {
         val exo = player ?: return
+        // Before the list is loaded the player's position belongs to nothing.
+        if (exo.mediaItemCount == 0) return
         val video = queue.getOrNull(exo.currentMediaItemIndex) ?: return
         lastVideoId = video.id
         lastPositionMs = exo.currentPosition

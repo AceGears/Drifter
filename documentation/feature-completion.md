@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 6. Phases 1–6 are written; phases 7–15 are not.
+Updated 2026-12-29 (UTC), after spec phase 7. Phases 1–7 are written; phases 8–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214).
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -17,7 +17,7 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 |---|---|---|---|
 | Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
 | Music editing | Pending | — | — |
-| Video playback | Pending | — | — |
+| Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing | That logic verified; nothing verified on a device |
 | Video editing | Pending | — | — |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state only | Unverified: never placed on a home screen |
 | Recording systems | Pending | — | — |
@@ -26,7 +26,7 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (66 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (99 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -47,6 +47,14 @@ under Gradle with Kotlin 2.2.20 in CI on every push.
 | Artwork accent colour: picking, contrast, readability adjustment | 7 |
 | Now-playing snapshot (what widgets show): encode/decode, bad input, progress, paused copy | 4 |
 | Android Auto browse ids: build, parse, reject unknown | 3 |
+| Video resume rules: where to start, when a video counts as finished, progress | 4 |
+| Video labels: resolution names, file sizes | 2 |
+| Video library: sorting by five keys, folders, search, movie rule | 4 |
+| Picture placement: fit, fill, stretch, original, forced ratios, zoom and pan limits | 7 |
+| Player gesture maths: tap zones, swipe-to-seek distance, brightness/volume levels | 4 |
+| Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD, format detection, ordering | 7 |
+| Subtitle timing: which cues show at a position, with a delay | 2 |
+| Subtitle text encodings: byte-order marks, UTF-8 detection, chosen encoding | 3 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
 (`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
@@ -175,9 +183,84 @@ from the space the launcher gives it.
 | Background playback, notification, lock screen | From phase 4, unchanged | None | Device-dependent |
 | Testing on One UI Home and stock launchers (spec §21.5) | Not done: needs a device | — | — |
 
-## Phases 7–15
+## Phase 7 — Video Player
 
-All pending: the whole Video Player, shared
+The Video tab lists the videos on the device; choosing one opens a full-screen player.
+Everything below is **implemented, builds** and unverified on a device unless it says
+otherwise.
+
+### Library (spec §7.1)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| All videos, Continue watching, Folders, Favorites, Recently added, Recently played, Completed | Implemented, builds | Sorting, folders: unit tests |
+| Movies | Partial: Drifter cannot tell what a film is; the tab lists videos of 40 minutes or more | Rule tested |
+| Search by title, file name, folder name | Implemented, builds. No advanced filters | Unit tests |
+| Sort by name, date added, duration, resolution, size, either direction | Implemented, builds | Unit tests |
+| Grid and list layouts; folder view | Implemented, builds | None |
+| Thumbnails | Implemented, builds: the system's thumbnail for each video, kept in memory only | None |
+| Hidden videos (hide, list, show again) | Implemented, builds | None |
+| Folders left out of the library (exclude from a folder's menu, re-include in Settings) | Implemented, builds | Folder matching tested in phase 3 |
+| Video details | Implemented, builds | None |
+| Library follows changes on the device | Implemented, builds | None |
+| Recorded and edited videos, custom collections, video playlists, choosing specific folders to include, custom thumbnails, multi-select and batch actions | Pending | — |
+
+### Player (spec §7.3, §7.5)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Play/pause, previous/next within the list the video was chosen from | Implemented, builds | None |
+| Skip back/forward by 5–30 s (setting) | Implemented, builds | None |
+| Seek bar | Implemented, builds. The picture jumps when the thumb is released, not while dragging; no thumbnail preview | None |
+| Continue from where a video was left; "finished" near the end | Implemented, builds | Rules: unit tests |
+| Speed 0.25×–3× with pitch kept | Implemented, builds (ExoPlayer's own time-stretching) | None |
+| A–B repeat, loop one video | Implemented, builds | None |
+| Audio track selection; subtitle track selection | Implemented, builds | None |
+| Picture size: Fit, Fill, Stretch, Original size, 16:9, 4:3; pinch to zoom up to 4× and pan | Implemented, builds | Placement: unit tests |
+| Rotation: automatic, landscape, portrait | Implemented, builds | None |
+| Screen lock against touches | Implemented, builds | None |
+| Controls fade in and out, hide after 2–10 s (setting), return on touch | Implemented, builds | None |
+| System bars and the app's bottom bar hidden while playing; screen kept on | Implemented, builds | None |
+| Picture in picture, with a play/pause button on the window; automatic on leaving (setting) | Implemented, builds | Device-dependent |
+| Hardware decoding with fallback to another decoder if one fails to start | Implemented, builds (Media3 decoder fallback) | Device-dependent |
+| Clear messages for unplayable files and for sound the device cannot decode | Implemented, builds | None |
+| Music pauses when a video starts | By audio focus | Device-dependent |
+| Favorite from the player | Implemented, builds | None |
+| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, video playlists, draggable floating controls, mouse hover, link to the Video Editor | Pending | — |
+
+### Gestures (spec §7.4)
+
+| Gesture | Implementation | Testing |
+|---|---|---|
+| Tap shows/hides controls; double tap left/right skips, centre plays/pauses | Implemented, builds | Zones: unit test |
+| Sideways swipe seeks (a full-width swipe is 90 s) | Implemented, builds | Distance: unit tests |
+| Up/down on the left: brightness; on the right: volume | Implemented, builds | Level maths: unit test |
+| Pinch zooms; press and hold plays at 2× | Implemented, builds | None |
+| Feedback shown for each gesture; each can be switched off in Settings | Implemented, builds | None |
+| Assigning a different action to a gesture | Pending | — |
+
+### Subtitles (spec §7.6)
+
+| Feature | Implementation | Testing |
+|---|---|---|
+| Subtitle tracks inside the video, when they are text | Implemented, builds | None |
+| Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD `.sub` | Implemented, builds. ASS/SSA styling and positions are dropped; text only | Parsers: 7 unit tests |
+| The file chosen for a video is remembered for that video | Implemented, builds | None |
+| Timing delay (±, in 0.1 s and 0.5 s steps) | Implemented, builds, for subtitle files only; not saved | Unit test |
+| Text encoding: automatic, or one of 13 chosen by hand | Implemented, builds | Unit tests |
+| Appearance: size, four colours, dark outline, background darkness, height above the bottom | Implemented, builds | None |
+| Finding a subtitle file next to the video automatically | Blocked by Android storage rules without all-files access; choose the file once instead | — |
+| Picture subtitles (PGS, VobSub, DVB) | Not shown | — |
+| Font choice, outline colour, two subtitles at once, export, translation | Pending. Nothing is ever sent off the device | — |
+
+### Picture enhancement (spec §7.7)
+
+All pending: brightness, contrast, saturation, sharpness, hue, gamma, colour temperature,
+noise reduction, upscaling, presets.
+
+## Phases 8–15
+
+All pending: shared
 editing/project/export infrastructure, the whole Music Editor and voice recorder, the whole
 Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
 visualizers, performance measurement, instrumentation and UI tests, release build
@@ -209,6 +292,18 @@ Once an APK exists, these are the first things to try, in order:
     first press of play is the one most likely to fail.
 16. Add a second widget with different settings; restart the phone; both should still
     show the last track.
-17. Android Auto, if available: Drifter in the media apps, the six categories, play an
+17. Video tab → Allow access → the videos appear with thumbnails. Try the tabs, sort, grid
+    and list, search, a folder, hide a video and show it again.
+18. Play a video: sound and picture, the seek bar, skip buttons, speed, picture size, rotate,
+    lock. Close it part-way and reopen: it should continue from there.
+19. Gestures: double tap left/right/centre, swipe sideways, swipe up/down on each side,
+    pinch, press and hold. Say which feel wrong; none has been tried on a screen.
+20. Subtitles: a video with built-in subtitles; then choose an .srt file. Change the delay
+    and, in Settings, the size and colour.
+21. Press home while a video plays: it should shrink to a floating window with a play/pause
+    button. Tap it to return.
+22. Try the largest and oddest files you have (4K, HEVC, MKV with AC-3 sound, AVI). Note
+    which fail and what the message says.
+23. Android Auto, if available: Drifter in the media apps, the six categories, play an
     album. A sideloaded build appears only after "Unknown sources" is switched on in
     Android Auto's developer settings.
