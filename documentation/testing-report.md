@@ -4,7 +4,7 @@ Updated 2026-12-29 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 253 unit tests of its
+Drifter is tested in three ways, all automatic, all on every push: 274 unit tests of its
 pure logic; 42 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 253, all passing
+## 1. Unit tests: 274, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no

@@ -284,8 +284,18 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   (two at a time, 12 MB cache). Picked files are kept by persistable read permission.
 - The editor's view model keeps the open project's id in `SavedStateHandle`, so the project
   is reopened after process death.
-- Not built: more tracks, images, text, overlays, effects, transitions, speed, transforms,
-  clip volume, colour, stabilisation, keyframes, proxies. Effects need a real preview
+- **Clip tools, rules only so far (stage C1).** A `Clip` carries volume, sound fades,
+  speed, quarter turns, flips and a crop; `ProjectEditor` sets each within its range
+  (`sanitize` repairs a clip on every edit and on load), `ClipSound.gainAt` is the loudness
+  at a moment, `ClipLook.shownSize` the picture's size after crop and turn, and
+  `ExportPlan.canvas` uses that size. All pure and tested. **No screen sets them and
+  neither preview nor export applies them yet**: do not add the controls before
+  `ExportEngine` and `ProjectPreview` honour every one. `Clip.durationMs` is the length on
+  the timeline (speed applied); `sourceSpanMs` is how much of the file is used. Code that
+  means the latter must say so: `ProjectPreview` (lines using a clip's length against the
+  player's position) and `ExportEngine.addGap` are the places to change with speed.
+- Not built: more tracks, images, text, overlays, effects, transitions, colour,
+  stabilisation, keyframes, proxies. Effects need a real preview
   (`CompositionPlayer`), and more tracks need the `Project` model extended: `clips` is one
   sequence.
 
@@ -662,7 +672,7 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (253 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (274 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 42
 instrumentation tests pass (35 on Android 8.0 and 9, seven skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.

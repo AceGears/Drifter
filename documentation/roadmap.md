@@ -40,6 +40,16 @@ Every limitation falls into one of three kinds:
 | A3 | Widget buttons at 48 dp | not done: needs a launcher to look at (see `known-limitations.md`) |
 | A3 | Performance modes that reach preview quality and export effort, once there is a cheaper way to offer | with C1 |
 
+### Stage C1 in steps (Video Editor tools)
+
+| Step | What | State |
+|---|---|---|
+| C1.1 | Rules for clip volume, sound fades, speed, turn, flip and crop: model, editing functions, timeline arithmetic, project file, export canvas | done: 21 unit tests |
+| C1.2 | Export applies them (Transformer effects and audio processing), with emulator tests that measure the result | next |
+| C1.3 | Preview applies them; the editor's controls for them | after C1.2, never before it |
+| C1.4 | Transitions between clips | pending |
+| C1.5 | Text on the picture | pending |
+
 ## Stage B — cannot be done from here
 
 Kept in `known-limitations.md`, each with the reason: everything under "needs a phone or a

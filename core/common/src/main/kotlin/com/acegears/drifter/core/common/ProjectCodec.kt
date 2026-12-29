@@ -57,6 +57,14 @@ object ProjectCodec {
                     "muted" to clip.muted,
                     "width" to clip.width.toLong(),
                     "height" to clip.height.toLong(),
+                    "volume" to clip.volume,
+                    "fadeIn" to clip.fadeInMs,
+                    "fadeOut" to clip.fadeOutMs,
+                    "speed" to clip.speed,
+                    "turns" to clip.quarterTurns.toLong(),
+                    "flipH" to clip.flipHorizontal,
+                    "flipV" to clip.flipVertical,
+                    "crop" to listOf(clip.crop.left, clip.crop.top, clip.crop.right, clip.crop.bottom),
                 )
             },
         ),
@@ -86,6 +94,15 @@ object ProjectCodec {
                     muted = clip["muted"] as? Boolean ?: false,
                     width = clip.long("width")?.toInt() ?: 0,
                     height = clip.long("height")?.toInt() ?: 0,
+                    // The clip tools came later; a file without them has every tool at rest.
+                    volume = number(clip["volume"]) ?: 1f,
+                    fadeInMs = clip.long("fadeIn") ?: 0,
+                    fadeOutMs = clip.long("fadeOut") ?: 0,
+                    speed = number(clip["speed"]) ?: 1f,
+                    quarterTurns = clip.long("turns")?.toInt() ?: 0,
+                    flipHorizontal = clip["flipH"] as? Boolean ?: false,
+                    flipVertical = clip["flipV"] as? Boolean ?: false,
+                    crop = crop(clip["crop"]),
                 ),
             )
         }
@@ -145,6 +162,12 @@ object ProjectCodec {
             )
         }
         return AudioEdit(rate, channels, frames, segments)
+    }
+
+    /** A crop is four numbers; anything else is no crop. */
+    private fun crop(raw: Any?): CropRect {
+        val cells = (raw as? List<*>)?.map { number(it) ?: return CropRect.FULL } ?: return CropRect.FULL
+        return if (cells.size == 4) CropRect(cells[0], cells[1], cells[2], cells[3]) else CropRect.FULL
     }
 
     private fun number(value: Any?): Float? = when (value) {

@@ -63,10 +63,13 @@ object ExportPlan {
      */
     fun canvas(project: Project): FrameSize? {
         val shape = project.video.shape
-        if (project.clips.isEmpty() || (project.clips.size == 1 && shape == CanvasShape.ORIGINAL)) return null
-        val known = project.clips.filter { it.width > 0 && it.height > 0 }
+        // One clip shown as it is in its file needs no canvas: it can be handed over untouched.
+        val lone = project.clips.size == 1 && shape == CanvasShape.ORIGINAL
+        if (project.clips.isEmpty() || (lone && ClipLook.isUntouched(project.clips[0]))) return null
+        // A clip counts at the size it is shown at: cropped and turned.
+        val known = project.clips.mapNotNull(ClipLook::shownSize)
         // Clips whose picture size is not known are treated as full HD rather than as nothing.
-        val first = known.firstOrNull()?.let { FrameSize(it.width, it.height) } ?: FrameSize(1920, 1080)
+        val first = known.firstOrNull() ?: FrameSize(1920, 1080)
         val largest = known.maxOfOrNull { min(it.width, it.height) } ?: 1080
         val chosen = project.video.shortSide
         val short = if (chosen in 1 until largest) chosen else largest
@@ -88,7 +91,7 @@ object ExportPlan {
      * anyway (treated as full HD); a lone clip of unknown size can only be kept as it is.
      */
     fun shortSides(project: Project): List<Int> {
-        val known = project.clips.filter { it.width > 0 && it.height > 0 }
+        val known = project.clips.mapNotNull(ClipLook::shownSize)
         val largest = known.maxByOrNull { min(it.width, it.height) }
             ?: return if (canvas(project) != null) shortSides(1920, 1080) else listOf(0)
         return shortSides(largest.width, largest.height)
@@ -99,8 +102,8 @@ object ExportPlan {
         canvas(project)?.let { return videoBitrate(it.width, it.height, project.video.codec, project.video.quality) }
         val first = project.clips.firstOrNull() ?: return MIN_VIDEO_BITRATE
         // A source whose picture size is not known is budgeted as 1080p rather than as nothing.
-        val known = first.width > 0 && first.height > 0
-        val (width, height) = outputSize(if (known) first.width else 1920, if (known) first.height else 1080, project.video.shortSide)
+        val shown = ClipLook.shownSize(first) ?: FrameSize(1920, 1080)
+        val (width, height) = outputSize(shown.width, shown.height, project.video.shortSide)
         return videoBitrate(width, height, project.video.codec, project.video.quality)
     }
 

@@ -21,7 +21,9 @@ object Timeline {
     /** The timeline time of [sourceMs] in the clip at [clipIndex], held inside the part that clip uses. */
     fun toTimeline(project: Project, clipIndex: Int, sourceMs: Long): Long {
         val clip = project.clips.getOrNull(clipIndex) ?: return 0
-        return starts(project)[clipIndex] + (sourceMs.coerceIn(clip.startMs, clip.endMs) - clip.startMs)
+        val inSource = sourceMs.coerceIn(clip.startMs, clip.endMs) - clip.startMs
+        val inClip = if (clip.speed == 1f) inSource else (inSource / clip.speed.toDouble()).toLong()
+        return starts(project)[clipIndex] + inClip.coerceAtMost(clip.durationMs)
     }
 
     /** The clip playing at [timelineMs]; the very end belongs to the last clip. -1 for an empty project. */

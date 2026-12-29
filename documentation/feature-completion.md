@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (253 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (274 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -884,3 +884,9 @@ is all that is known.
 Found and left open: on the Android 10 emulator, Back does not close the subtitle options
 over a video. Found and noted: a queued track whose file is deleted stays queued until it
 is skipped.
+
+## Stage C1: Video Editor tools (begun 2026-12-29)
+
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Clip volume, sound fades, speed, turn, flip, crop: the rules | `Clip`, `ProjectEditor`, `ClipSound`, `ClipLook`, `Timeline`, `ProjectCodec`, `ExportPlan` (all pure) | 21 unit tests: ranges, fades that never overlap and are refitted when a clip shortens, no fade left at a split, timeline times under speed, shown size after crop and turn, the export canvas, saving and loading, old files, repair of bad values | **Verified** as rules. **Partial** as a feature: nothing on screen sets them, and preview and export do not apply them yet |

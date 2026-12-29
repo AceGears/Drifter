@@ -1,5 +1,9 @@
 package com.acegears.drifter.core.common
 
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
 /** What a project produces. An audio project has no picture. */
 enum class ProjectKind { AUDIO, VIDEO }
 
@@ -46,6 +50,22 @@ enum class AudioFormat(val label: String, val extension: String, val mimeType: S
 data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A)
 
 /**
+ * The part of a clip's picture that is kept, as fractions of the source picture measured
+ * from its top left corner. The crop is taken before the picture is turned or flipped.
+ */
+data class CropRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+
+    companion object {
+        val FULL = CropRect(0f, 0f, 1f, 1f)
+
+        /** The smallest part of a side that a crop may keep. */
+        const val MIN_SIDE = 0.1f
+    }
+}
+
+/**
  * A piece of one source file: which file, and the part of it that is used. A clip only points
  * at its source; editing a clip never changes the file.
  */
@@ -62,8 +82,59 @@ data class Clip(
     /** Picture size of the source; 0 for audio or when unknown. */
     val width: Int = 0,
     val height: Int = 0,
+    /** Loudness: 1 is as recorded, 0 silent, up to [ProjectEditor.MAX_VOLUME]. */
+    val volume: Float = 1f,
+    /** How long the sound takes to rise at the clip's start and to fall at its end, in the clip's own time. */
+    val fadeInMs: Long = 0,
+    val fadeOutMs: Long = 0,
+    /** How fast the clip plays: 2 is twice as fast and half as long. */
+    val speed: Float = 1f,
+    /** Quarter turns clockwise, 0 to 3. */
+    val quarterTurns: Int = 0,
+    val flipHorizontal: Boolean = false,
+    val flipVertical: Boolean = false,
+    val crop: CropRect = CropRect.FULL,
 ) {
-    val durationMs: Long get() = endMs - startMs
+    /** How much of the source is used. */
+    val sourceSpanMs: Long get() = endMs - startMs
+
+    /** How long the clip lasts on the timeline, which its speed decides. */
+    val durationMs: Long
+        get() = if (speed == 1f) sourceSpanMs else max(1L, (sourceSpanMs / speed.toDouble()).roundToLong())
+}
+
+/** What a clip's sound settings do to its loudness. */
+object ClipSound {
+    /**
+     * The factor the sound is multiplied by [intoClipMs] after the clip starts on the
+     * timeline: its volume, lowered in a straight line through the fades. Nothing outside it.
+     */
+    fun gainAt(clip: Clip, intoClipMs: Long): Float {
+        val length = clip.durationMs
+        if (clip.muted || intoClipMs < 0 || intoClipMs > length) return 0f
+        var gain = clip.volume
+        if (clip.fadeInMs > 0 && intoClipMs < clip.fadeInMs) gain *= intoClipMs.toFloat() / clip.fadeInMs
+        if (clip.fadeOutMs > 0 && intoClipMs > length - clip.fadeOutMs) gain *= (length - intoClipMs).toFloat() / clip.fadeOutMs
+        return gain
+    }
+
+    /** True when the sound is exactly the source's, so that it need not be processed. */
+    fun isUntouched(clip: Clip): Boolean = !clip.muted && clip.volume == 1f && clip.fadeInMs == 0L && clip.fadeOutMs == 0L
+}
+
+/** What a clip's crop, turn and flips do to its picture. */
+object ClipLook {
+    /** The size of the picture as it is shown: cropped, then turned. Null when the source's size is not known. */
+    fun shownSize(clip: Clip): FrameSize? {
+        if (clip.width <= 0 || clip.height <= 0) return null
+        val width = max(1, (clip.width * clip.crop.width).roundToInt())
+        val height = max(1, (clip.height * clip.crop.height).roundToInt())
+        return if (clip.quarterTurns % 2 == 0) FrameSize(width, height) else FrameSize(height, width)
+    }
+
+    /** True when the picture is exactly the source's. */
+    fun isUntouched(clip: Clip): Boolean =
+        clip.quarterTurns == 0 && !clip.flipHorizontal && !clip.flipVertical && clip.crop == CropRect.FULL
 }
 
 /** An editing project: an ordered list of clips and how to export them. Sources are only referenced. */
@@ -89,7 +160,7 @@ data class Project(
         get() = if (audioEdit != null) {
             clips.isNotEmpty() && audioEdit.frames > 0
         } else {
-            clips.isNotEmpty() && clips.all { it.durationMs >= ProjectEditor.MIN_CLIP_MS }
+            clips.isNotEmpty() && clips.all { it.sourceSpanMs >= ProjectEditor.MIN_CLIP_MS }
         }
 }
 
@@ -103,6 +174,9 @@ data class ClipPosition(val clipIndex: Int, val sourceMs: Long)
  */
 object ProjectEditor {
     const val MIN_CLIP_MS = 100L
+    const val MAX_VOLUME = 2f
+    const val MIN_SPEED = 0.25f
+    const val MAX_SPEED = 4f
     private const val MAX_NAME_LENGTH = 80
 
     fun rename(project: Project, name: String): Project {
@@ -145,6 +219,36 @@ object ProjectEditor {
     fun setMuted(project: Project, clipId: String, muted: Boolean): Project =
         update(project, clipId) { it.copy(muted = muted) }
 
+    /** Sets a clip's loudness, held between silent and [MAX_VOLUME]. */
+    fun setVolume(project: Project, clipId: String, volume: Float): Project =
+        if (volume.isNaN()) project else update(project, clipId) { sanitize(it.copy(volume = volume)) }
+
+    /**
+     * Sets how long a clip's sound rises at its start and falls at its end. The two never
+     * overlap: the fade in is kept and the fade out gets what is left of the clip.
+     */
+    fun setFades(project: Project, clipId: String, fadeInMs: Long, fadeOutMs: Long): Project =
+        update(project, clipId) { sanitize(it.copy(fadeInMs = fadeInMs, fadeOutMs = fadeOutMs)) }
+
+    /** Sets how fast a clip plays, between [MIN_SPEED] and [MAX_SPEED]. Its fades are refitted to its new length. */
+    fun setSpeed(project: Project, clipId: String, speed: Float): Project =
+        if (speed.isNaN()) project else update(project, clipId) { sanitize(it.copy(speed = speed)) }
+
+    /** Turns a clip's picture by [quarterTurns] quarter turns clockwise (negative for the other way). */
+    fun rotate(project: Project, clipId: String, quarterTurns: Int): Project =
+        update(project, clipId) { sanitize(it.copy(quarterTurns = it.quarterTurns + quarterTurns % 4)) }
+
+    fun setFlip(project: Project, clipId: String, horizontal: Boolean, vertical: Boolean): Project =
+        update(project, clipId) { it.copy(flipHorizontal = horizontal, flipVertical = vertical) }
+
+    /** Sets the part of the picture that is kept, held inside the picture and no smaller than [CropRect.MIN_SIDE]. */
+    fun setCrop(project: Project, clipId: String, crop: CropRect): Project =
+        update(project, clipId) { sanitize(it.copy(crop = crop)) }
+
+    /** Puts a clip's picture back as it is in the file: no crop, turn or flip. Sound and speed are kept. */
+    fun resetLook(project: Project, clipId: String): Project =
+        update(project, clipId) { it.copy(quarterTurns = 0, flipHorizontal = false, flipVertical = false, crop = CropRect.FULL) }
+
     /** Cuts a clip in two at [atSourceMs], a time in its source. Nothing changes unless the cut is inside the clip. */
     fun splitClip(project: Project, clipId: String, atSourceMs: Long, newId: String): Project {
         val index = project.clips.indexOfFirst { it.id == clipId }
@@ -152,8 +256,9 @@ object ProjectEditor {
         val clip = project.clips[index]
         if (atSourceMs < clip.startMs + MIN_CLIP_MS || atSourceMs > clip.endMs - MIN_CLIP_MS) return project
         val clips = project.clips.toMutableList()
-        clips[index] = clip.copy(endMs = atSourceMs)
-        clips.add(index + 1, clip.copy(id = newId, startMs = atSourceMs))
+        // A fade belongs to an end of the clip, so none is left at the cut.
+        clips[index] = sanitize(clip.copy(endMs = atSourceMs, fadeOutMs = 0))
+        clips.add(index + 1, sanitize(clip.copy(id = newId, startMs = atSourceMs, fadeInMs = 0)))
         return project.copy(clips = clips)
     }
 
@@ -162,18 +267,56 @@ object ProjectEditor {
         if (timelineMs < 0) return null
         var clipStart = 0L
         project.clips.forEachIndexed { index, clip ->
-            if (timelineMs < clipStart + clip.durationMs) return ClipPosition(index, clip.startMs + (timelineMs - clipStart))
+            if (timelineMs < clipStart + clip.durationMs) {
+                val into = timelineMs - clipStart
+                val inSource = if (clip.speed == 1f) into else (into * clip.speed.toDouble()).toLong()
+                return ClipPosition(index, (clip.startMs + inSource).coerceAtMost(clip.endMs))
+            }
             clipStart += clip.durationMs
         }
         return null
     }
 
-    /** Brings a clip's times back inside its source. Used on every edit and when a file is loaded. */
+    /**
+     * Brings a clip's times back inside its source and every setting back inside its range.
+     * Used on every edit and when a file is loaded.
+     */
     fun sanitize(clip: Clip): Clip {
         val source = clip.sourceDurationMs.coerceAtLeast(MIN_CLIP_MS)
         val start = clip.startMs.coerceIn(0, source - MIN_CLIP_MS)
         val end = clip.endMs.coerceIn(start + MIN_CLIP_MS, source)
-        return if (start == clip.startMs && end == clip.endMs) clip else clip.copy(startMs = start, endMs = end)
+        val speed = if (clip.speed.isNaN()) 1f else clip.speed.coerceIn(MIN_SPEED, MAX_SPEED)
+        val timed = clip.copy(startMs = start, endMs = end, speed = speed)
+        val length = timed.durationMs
+        val fadeIn = clip.fadeInMs.coerceIn(0, length)
+        val repaired = timed.copy(
+            volume = if (clip.volume.isNaN()) 1f else clip.volume.coerceIn(0f, MAX_VOLUME),
+            fadeInMs = fadeIn,
+            fadeOutMs = clip.fadeOutMs.coerceIn(0, length - fadeIn),
+            quarterTurns = ((clip.quarterTurns % 4) + 4) % 4,
+            crop = sanitize(clip.crop),
+        )
+        return if (repaired == clip) clip else repaired
+    }
+
+    /** Holds a crop inside the picture; one that is too small is widened, moving in from an edge if it must. */
+    fun sanitize(crop: CropRect): CropRect {
+        fun side(from: Float, to: Float): Pair<Float, Float> {
+            if (from.isNaN() || to.isNaN()) return 0f to 1f
+            var low = from.coerceIn(0f, 1f)
+            var high = to.coerceIn(0f, 1f)
+            if (high - low < CropRect.MIN_SIDE) {
+                high = low + CropRect.MIN_SIDE
+                if (high > 1f) {
+                    high = 1f
+                    low = 1f - CropRect.MIN_SIDE
+                }
+            }
+            return low to high
+        }
+        val (left, right) = side(crop.left, crop.right)
+        val (top, bottom) = side(crop.top, crop.bottom)
+        return if (left == crop.left && right == crop.right && top == crop.top && bottom == crop.bottom) crop else CropRect(left, top, right, bottom)
     }
 
     private fun update(project: Project, clipId: String, change: (Clip) -> Clip): Project {
