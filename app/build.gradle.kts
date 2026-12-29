@@ -34,6 +34,16 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // One report for the whole app, every module included, written as text so that it
+        // can be read in the CI log.
+        checkDependencies = true
+        textReport = true
+        explainIssues = false
+        // Media3's APIs are marked unstable throughout; using them is a deliberate,
+        // version-pinned choice (see the media modules).
+        disable += "UnsafeOptInUsageError"
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
