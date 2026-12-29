@@ -1,0 +1,360 @@
+package com.acegears.drifter.feature.musiceditor
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.acegears.drifter.core.common.AudioAnalysis
+import com.acegears.drifter.core.common.AudioEdit
+import com.acegears.drifter.core.common.AudioEditor
+import com.acegears.drifter.core.common.AudioExportSettings
+import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioRenderer
+import com.acegears.drifter.core.common.AudioSegment
+import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.EditHistory
+import com.acegears.drifter.core.common.FileNames
+import com.acegears.drifter.core.common.Project
+import com.acegears.drifter.core.common.ProjectEditor
+import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.WaveformPeaks
+import com.acegears.drifter.media.export.DecodeResult
+import com.acegears.drifter.media.export.DecodedAudio
+import com.acegears.drifter.media.export.EditPlayer
+import com.acegears.drifter.media.export.ExportRepository
+import com.acegears.drifter.media.export.PcmStore
+import com.acegears.drifter.media.export.ProjectStore
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class AudioEditorUi(
+    /** A sound is being decoded; [loadProgress] runs from 0 to 1. */
+    val loading: Boolean = false,
+    val loadProgress: Float = 0f,
+    val problem: String? = null,
+    val project: Project? = null,
+    val peaks: WaveformPeaks? = null,
+    /** The selected range in frames of the edited sound; there is a selection when the end is past the start. */
+    val selectionStart: Long = 0,
+    val selectionEnd: Long = 0,
+    val loop: Boolean = false,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    /** Length of what was last copied, in frames; 0 when nothing has been. */
+    val clipboardFrames: Long = 0,
+    /** A longer job in progress ("Measuring loudness"), or null. */
+    val busy: String? = null,
+) {
+    val edit: AudioEdit? get() = project?.audioEdit
+    val hasSelection: Boolean get() = selectionEnd > selectionStart
+}
+
+/**
+ * The Music Editor's workspace. The sound is decoded once into working storage; every edit
+ * changes only the project's list of pieces, is saved automatically and can be undone. The
+ * original file is read, never written.
+ */
+@HiltViewModel
+class AudioEditorViewModel @Inject constructor(
+    private val store: ProjectStore,
+    private val pcm: PcmStore,
+    private val player: EditPlayer,
+    private val exports: ExportRepository,
+) : ViewModel() {
+
+    private var history: EditHistory<AudioEdit>? = null
+    private var audio: DecodedAudio? = null
+    private var clipboard: List<AudioSegment> = emptyList()
+    private var loadJob: Job? = null
+
+    private val _ui = MutableStateFlow(AudioEditorUi())
+    val ui: StateFlow<AudioEditorUi> = _ui.asStateFlow()
+
+    val isPlaying: StateFlow<Boolean> = player.isPlaying
+    val position: StateFlow<Long> = player.position
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    /** Starts a new project from a sound file. */
+    fun openSource(uri: String, name: String) = open {
+        val decoded = decode(uri) ?: return@open
+        val edit = AudioEditor.initial(decoded.sampleRate, decoded.channels, decoded.frames)
+        val now = System.currentTimeMillis()
+        val durationMs = edit.durationMs.coerceAtLeast(ProjectEditor.MIN_CLIP_MS)
+        val project = Project(
+            id = store.newId(),
+            name = name.substringBeforeLast('.').take(80).ifBlank { "Untitled" },
+            kind = ProjectKind.AUDIO,
+            createdAtMs = now,
+            updatedAtMs = now,
+            clips = listOf(Clip(store.newId(), uri, name, durationMs, 0, durationMs)),
+            audioEdit = edit,
+        )
+        show(project, decoded)
+    }
+
+    /** Reopens a saved Music Editor project. */
+    fun openProject(id: String) = open {
+        val entry = store.load(id)
+        val project = entry.project
+        val edit = project?.audioEdit
+        val source = project?.clips?.firstOrNull()?.sourceUri
+        if (project == null || edit == null || source == null) {
+            _ui.value = AudioEditorUi(problem = entry.problem ?: "This is not a Music Editor project.")
+            return@open
+        }
+        val decoded = decode(source) ?: return@open
+        if (decoded.frames != edit.sourceFrames || decoded.channels != edit.channels || decoded.sampleRate != edit.sampleRate) {
+            _ui.value = AudioEditorUi(problem = "The sound file has changed since this project was made, so its edits no longer fit it.")
+            return@open
+        }
+        show(project, decoded)
+        if (entry.recovered) _messages.tryEmit("This project's last save was damaged; the save before it was opened.")
+    }
+
+    /** Stops the preview and writes any save still waiting. Call when the editor is left. */
+    fun close() {
+        player.pause()
+        viewModelScope.launch { store.flush() }
+    }
+
+    fun select(from: Long, to: Long) {
+        val frames = _ui.value.edit?.frames ?: return
+        val a = minOf(from, to).coerceIn(0, frames)
+        val b = maxOf(from, to).coerceIn(0, frames)
+        _ui.update { it.copy(selectionStart = a, selectionEnd = b) }
+    }
+
+    fun selectAll() = select(0, Long.MAX_VALUE)
+
+    fun clearSelection() = _ui.update { it.copy(selectionStart = 0, selectionEnd = 0) }
+
+    fun setLoop(on: Boolean) {
+        val wasPlaying = isPlaying.value
+        _ui.update { it.copy(loop = on) }
+        if (wasPlaying) play()
+    }
+
+    fun seek(frame: Long) {
+        val wasPlaying = isPlaying.value
+        player.seek(frame)
+        if (wasPlaying) play()
+    }
+
+    fun togglePlay() {
+        if (isPlaying.value) player.pause() else play()
+    }
+
+    fun undo() = step { it.undo() }
+
+    fun redo() = step { it.redo() }
+
+    // Edits. Those that need a part to act on say so when nothing is selected; the rest act on everything.
+
+    fun trimToSelection() = onSelection { edit, a, b -> AudioEditor.keep(edit, a, b) to null }
+
+    fun cutSelection() = onSelection { edit, a, b -> AudioEditor.delete(edit, a, b) to null }
+
+    fun silenceSelection() = onSelection { edit, a, b -> AudioEditor.silence(edit, a, b) to (a to b) }
+
+    fun duplicateSelection() = onSelection { edit, a, b -> AudioEditor.duplicate(edit, a, b) to (b to b + (b - a)) }
+
+    fun copySelection() {
+        val state = _ui.value
+        val edit = state.edit ?: return
+        if (!state.hasSelection) {
+            _messages.tryEmit("Select a part of the sound first.")
+            return
+        }
+        clipboard = AudioEditor.copy(edit, state.selectionStart, state.selectionEnd)
+        _ui.update { it.copy(clipboardFrames = clipboard.sumOf { piece -> piece.frames }) }
+    }
+
+    /** Inserts what was copied at the playhead. */
+    fun paste() {
+        if (clipboard.isEmpty()) return
+        val at = position.value
+        val length = clipboard.sumOf { it.frames }
+        apply({ AudioEditor.paste(it, clipboard, at) }, selection = at to at + length)
+    }
+
+    fun insertSilence(seconds: Float) {
+        val edit = _ui.value.edit ?: return
+        val frames = (seconds * edit.sampleRate).toLong()
+        val at = position.value
+        apply({ AudioEditor.insertSilence(it, at, frames) }, selection = at to at + frames)
+    }
+
+    fun changeVolume(decibels: Float) = onRange { edit, a, b -> AudioEditor.amplify(edit, a, b, AudioEditor.factor(decibels)) }
+
+    fun fadeIn() = onRange { edit, a, b -> AudioEditor.fadeIn(edit, a, b) }
+
+    fun fadeOut() = onRange { edit, a, b -> AudioEditor.fadeOut(edit, a, b) }
+
+    fun reverse() = onRange { edit, a, b -> AudioEditor.reverse(edit, a, b) }
+
+    /** Raises or lowers the selection (or everything) so that its loudest moment is just under full scale. */
+    fun normalize() {
+        val state = _ui.value
+        val edit = state.edit ?: return
+        val decoded = audio ?: return
+        val (a, b) = if (state.hasSelection) state.selectionStart to state.selectionEnd else 0L to edit.frames
+        player.pause()
+        _ui.update { it.copy(busy = "Measuring loudness") }
+        viewModelScope.launch {
+            val peak = withContext(Dispatchers.Default) {
+                decoded.openSource().use { source -> AudioAnalysis.peak(AudioRenderer(edit, source), a, b, edit.channels) }
+            }
+            _ui.update { it.copy(busy = null) }
+            if (peak <= 0f) {
+                _messages.tryEmit("That part is silent, so there is nothing to normalize.")
+            } else {
+                apply({ AudioEditor.amplify(it, a, b, NORMALIZE_TARGET / peak) }, selection = null, keepSelection = true)
+            }
+        }
+    }
+
+    fun rename(name: String) {
+        val project = _ui.value.project ?: return
+        val renamed = ProjectEditor.rename(project, name)
+        if (renamed == project) return
+        val saved = renamed.copy(updatedAtMs = System.currentTimeMillis())
+        _ui.update { it.copy(project = saved) }
+        store.autosave(saved)
+    }
+
+    /** Queues the edited sound for export. False when there is nothing to export. */
+    suspend fun export(fileName: String, format: AudioFormat, bitrateKbps: Int): Boolean {
+        val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format)) ?: return false
+        if (!project.isExportable) return false
+        player.pause()
+        store.flush()
+        store.save(project)
+        _ui.update { it.copy(project = project) }
+        exports.enqueue(project, FileNames.sanitize(fileName), destination = null)
+        return true
+    }
+
+    val canExportToMusicFolder: Boolean get() = exports.hasDefaultLocation
+
+    override fun onCleared() {
+        player.release()
+    }
+
+    private fun open(block: suspend () -> Unit) {
+        loadJob?.cancel()
+        player.pause()
+        history = null
+        audio = null
+        _ui.value = AudioEditorUi(loading = true)
+        loadJob = viewModelScope.launch { block() }
+    }
+
+    private suspend fun decode(uri: String): DecodedAudio? =
+        when (val result = pcm.open(uri) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }) {
+            is DecodeResult.Ok -> result.audio
+            is DecodeResult.Failed -> {
+                _ui.value = AudioEditorUi(problem = result.message)
+                null
+            }
+        }
+
+    private fun show(project: Project, decoded: DecodedAudio) {
+        val edit = project.audioEdit ?: return
+        audio = decoded
+        history = EditHistory(edit)
+        player.load(decoded, edit)
+        player.seek(0)
+        _ui.value = AudioEditorUi(project = project, peaks = decoded.peaks)
+    }
+
+    private fun onSelection(change: (AudioEdit, Long, Long) -> Pair<AudioEdit, Pair<Long, Long>?>) {
+        val state = _ui.value
+        val edit = state.edit ?: return
+        if (!state.hasSelection) {
+            _messages.tryEmit("Select a part of the sound first.")
+            return
+        }
+        val (changed, selection) = change(edit, state.selectionStart, state.selectionEnd)
+        if (changed.frames <= 0) {
+            _messages.tryEmit("That would leave nothing. Select less.")
+            return
+        }
+        apply({ changed }, selection, playhead = state.selectionStart)
+    }
+
+    private fun onRange(change: (AudioEdit, Long, Long) -> AudioEdit) {
+        val state = _ui.value
+        val edit = state.edit ?: return
+        val (a, b) = if (state.hasSelection) state.selectionStart to state.selectionEnd else 0L to edit.frames
+        apply({ change(it, a, b) }, selection = null, keepSelection = true)
+    }
+
+    /** Makes one edit: records it for undo, loads it into the preview player and saves it. */
+    private fun apply(change: (AudioEdit) -> AudioEdit, selection: Pair<Long, Long>?, keepSelection: Boolean = false, playhead: Long? = null) {
+        val changes = history ?: return
+        val decoded = audio ?: return
+        val project = _ui.value.project ?: return
+        val edited = change(changes.current)
+        if (edited == changes.current) return
+        changes.push(edited)
+        publish(project, edited, decoded, selection, keepSelection, playhead)
+    }
+
+    private fun step(move: (EditHistory<AudioEdit>) -> AudioEdit?) {
+        val changes = history ?: return
+        val decoded = audio ?: return
+        val project = _ui.value.project ?: return
+        val edit = move(changes) ?: return
+        publish(project, edit, decoded, selection = null, keepSelection = false, playhead = null)
+    }
+
+    private fun publish(project: Project, edit: AudioEdit, decoded: DecodedAudio, selection: Pair<Long, Long>?, keepSelection: Boolean, playhead: Long?) {
+        val at = (playhead ?: position.value).coerceIn(0, edit.frames)
+        player.load(decoded, edit)
+        player.seek(at)
+        val saved = project.copy(audioEdit = edit, updatedAtMs = System.currentTimeMillis())
+        _ui.update { old ->
+            val (a, b) = when {
+                selection != null -> selection
+                keepSelection -> old.selectionStart to old.selectionEnd
+                else -> 0L to 0L
+            }
+            old.copy(
+                project = saved,
+                selectionStart = a.coerceIn(0, edit.frames),
+                selectionEnd = b.coerceIn(0, edit.frames),
+                canUndo = history?.canUndo == true,
+                canRedo = history?.canRedo == true,
+            )
+        }
+        store.autosave(saved)
+    }
+
+    private fun play() {
+        val state = _ui.value
+        if (state.hasSelection) {
+            val at = position.value
+            // Outside the selection, or at its end: start from its beginning.
+            if (at < state.selectionStart || at >= state.selectionEnd) player.seek(state.selectionStart)
+            player.play(until = state.selectionEnd, loopFrom = if (state.loop) state.selectionStart else -1)
+        } else {
+            player.play(loopFrom = if (state.loop) 0 else -1)
+        }
+    }
+
+    private companion object {
+        /** One decibel under full scale. */
+        const val NORMALIZE_TARGET = 0.891f
+    }
+}

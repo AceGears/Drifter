@@ -15,6 +15,7 @@ import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioRenderer
 import com.acegears.drifter.core.common.FileNames
 import com.acegears.drifter.core.common.Wav
+import com.acegears.drifter.core.common.WavInfo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -26,7 +27,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.concurrent.thread
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,8 +87,20 @@ class VoiceRecorder @Inject constructor(
     @Volatile private var stopRequested = false
     @Volatile private var paused = false
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val _state = MutableStateFlow(RecorderState())
     val state: StateFlow<RecorderState> = _state.asStateFlow()
+
+    private val _recovered = MutableStateFlow(0)
+
+    /** How many interrupted recordings were finished and saved when the app started. */
+    val recovered: StateFlow<Int> = _recovered.asStateFlow()
+
+    /** Call once when the app starts. */
+    fun recoverAfterRestart() {
+        scope.launch { _recovered.value = recoverInterrupted() }
+    }
 
     val noiseSuppressionAvailable: Boolean get() = NoiseSuppressor.isAvailable()
 
@@ -161,11 +178,8 @@ class VoiceRecorder @Inject constructor(
         if (_state.value.status == RecorderStatus.IDLE) _state.value = RecorderState()
     }
 
-    /**
-     * Finishes recordings that were cut short (the app was killed, the phone died) and saves
-     * them. Call once when the app starts. Returns how many were saved.
-     */
-    suspend fun recoverInterrupted(): Int = withContext(Dispatchers.IO) {
+    /** Finishes recordings that were cut short (the app was killed, the phone died) and saves them. */
+    private suspend fun recoverInterrupted(): Int = withContext(Dispatchers.IO) {
         if (_state.value.status != RecorderStatus.IDLE) return@withContext 0
         var recovered = 0
         for (leftover in directory.listFiles().orEmpty()) {
@@ -285,7 +299,12 @@ class VoiceRecorder @Inject constructor(
                         encoder.writeM4a(renderer, info.sampleRate, info.channels, settings.bitrateKbps * 1000, encoded) {}
                     }
                     true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: IOException) {
+                    false
+                } catch (_: IllegalStateException) {
+                    // The phone's AAC encoder failed.
                     false
                 } catch (_: IllegalArgumentException) {
                     false
@@ -318,7 +337,7 @@ class VoiceRecorder @Inject constructor(
                         null
                     } else {
                         toPublish.copyTo(destination)
-                        SavedRecording(android.net.Uri.fromFile(destination).toString(), destination.name, folder.path, durationMs, inLibrary = false)
+                        SavedRecording(android.net.Uri.fromFile(destination).toString(), destination.name, destination.parent.orEmpty(), durationMs, inLibrary = false)
                     }
                 } catch (_: IOException) {
                     null
@@ -334,22 +353,24 @@ class VoiceRecorder @Inject constructor(
     }
 
     /** Makes a recording's header agree with its real length (it does not, if recording was cut short). */
-    private fun repair(recorded: File): com.acegears.drifter.core.common.WavInfo? = try {
-        RandomAccessFile(recorded, "rw").use { access ->
-            val header = ByteArray(Wav.HEADER_BYTES)
-            access.readFully(header)
-            val info = Wav.parse(header) ?: return null
-            val frameBytes = info.channels * 2
-            val data = (access.length() - Wav.HEADER_BYTES) / frameBytes * frameBytes
-            if (data <= 0) return null
-            if (data != info.dataBytes) {
-                access.seek(0)
-                access.write(Wav.header(info.sampleRate, info.channels, data))
+    private fun repair(recorded: File): WavInfo? {
+        try {
+            RandomAccessFile(recorded, "rw").use { access ->
+                val header = ByteArray(Wav.HEADER_BYTES)
+                access.readFully(header)
+                val info = Wav.parse(header) ?: return null
+                val frameBytes = info.channels * 2
+                val data = (access.length() - Wav.HEADER_BYTES) / frameBytes * frameBytes
+                if (data <= 0) return null
+                if (data != info.dataBytes) {
+                    access.seek(0)
+                    access.write(Wav.header(info.sampleRate, info.channels, data))
+                }
+                return info.copy(dataBytes = data)
             }
-            info.copy(dataBytes = data)
+        } catch (_: IOException) {
+            return null
         }
-    } catch (_: IOException) {
-        null
     }
 
     private fun mask(stereo: Boolean): Int = if (stereo) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO

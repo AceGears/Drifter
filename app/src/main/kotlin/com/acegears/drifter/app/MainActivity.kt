@@ -38,6 +38,7 @@ import com.acegears.drifter.feature.videoplayer.PictureInPictureState
 import com.acegears.drifter.feature.videoplayer.VideoPip
 import com.acegears.drifter.feature.widgets.WidgetUpdater
 import com.acegears.drifter.media.export.ExportRepository
+import com.acegears.drifter.media.export.VoiceRecorder
 import com.acegears.drifter.media.playback.VideoPlayerController
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
@@ -54,6 +55,7 @@ class DrifterApplication : Application() {
 
     @Inject lateinit var widgetUpdater: WidgetUpdater
     @Inject lateinit var exports: ExportRepository
+    @Inject lateinit var voiceRecorder: VoiceRecorder
 
     override fun onCreate() {
         super.onCreate()
@@ -61,6 +63,8 @@ class DrifterApplication : Application() {
         widgetUpdater.start()
         // Exports cut short when the app was last killed are marked as such, not left "running".
         exports.recoverAfterRestart()
+        // A recording cut short by the app being killed is finished and saved, not lost.
+        voiceRecorder.recoverAfterRestart()
     }
 }
 
