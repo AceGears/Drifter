@@ -140,6 +140,15 @@ internal fun EditorControls(
                 onAddFiles = onAddFiles,
             )
         }
+        // Below whichever tools are open: which clip they act on and what has been done to it,
+        // in words, because the picture alone does not say that a clip is quieter or faster.
+        if (selected == null) {
+            Note("Tap a clip to select it. Split cuts the clip under the playhead in two.", error = false)
+        } else {
+            val size = if (selected.width > 0 && selected.height > 0) " · ${selected.width} × ${selected.height}" else ""
+            val changes = ClipLook.summary(selected).let { if (it.isEmpty()) "" else " · $it" }
+            Note("${selected.sourceName.ifEmpty { "Unnamed video" }} · ${precise(selected.startMs)} to ${precise(selected.endMs)}$size$changes", error = false)
+        }
     }
 }
 
@@ -259,14 +268,6 @@ private fun ClipTools(
             TextButton(onClick = { viewModel.move(selected.id, 1) }) { Text("Move later") }
             TextButton(onClick = { viewModel.remove(selected.id) }) { Text("Remove") }
         }
-    }
-    if (selected == null) {
-        Note("Tap a clip to select it. Split cuts the clip under the playhead in two.", error = false)
-    } else {
-        val size = if (selected.width > 0 && selected.height > 0) " · ${selected.width} × ${selected.height}" else ""
-        // What has been done to the clip, in words: the picture alone does not say that a clip is quieter.
-        val changes = ClipLook.summary(selected).let { if (it.isEmpty()) "" else " · $it" }
-        Note("${selected.sourceName.ifEmpty { "Unnamed video" }} · ${precise(selected.startMs)} to ${precise(selected.endMs)}$size$changes", error = false)
     }
 }
 
