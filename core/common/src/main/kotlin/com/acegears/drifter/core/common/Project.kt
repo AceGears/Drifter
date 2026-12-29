@@ -96,6 +96,8 @@ data class Clip(
     val crop: CropRect = CropRect.FULL,
     /** How the picture gets from this clip to the next; after the last clip, how the project ends. */
     val transitionAfter: Transition = Transition.CUT,
+    /** Words drawn over this clip's picture. They belong to the clip: they move, are cut and are removed with it. */
+    val texts: List<ClipText> = emptyList(),
 ) {
     /** How much of the source is used. */
     val sourceSpanMs: Long get() = endMs - startMs
@@ -193,6 +195,7 @@ object ClipLook {
         if (clip.quarterTurns != 0) parts += "turned"
         if (clip.flipHorizontal || clip.flipVertical) parts += "mirrored"
         if (clip.crop != CropRect.FULL) parts += "cropped"
+        if (clip.texts.isNotEmpty()) parts += if (clip.texts.size == 1) "1 text" else "${clip.texts.size} texts"
         when (clip.transitionAfter.kind) {
             TransitionKind.CUT -> Unit
             TransitionKind.FADE_BLACK -> parts += "then fades through black"
@@ -293,7 +296,12 @@ object ProjectEditor {
 
     /** Sets the used part of a clip, kept inside its source and never shorter than [MIN_CLIP_MS]. */
     fun trimClip(project: Project, clipId: String, startMs: Long, endMs: Long): Project =
-        update(project, clipId) { sanitize(it.copy(startMs = startMs, endMs = endMs)) }
+        update(project, clipId) { clip ->
+            val timed = sanitize(clip.copy(startMs = startMs, endMs = endMs, texts = emptyList()))
+            // A text stays over the picture it was put on: when the clip's start moves, its times move the other way.
+            val shift = ((timed.startMs - clip.startMs) / clip.speed.toDouble()).roundToLong()
+            sanitize(timed.copy(texts = clip.texts.map { it.copy(fromMs = it.fromMs - shift, toMs = it.toMs - shift) }))
+        }
 
     fun setMuted(project: Project, clipId: String, muted: Boolean): Project =
         update(project, clipId) { it.copy(muted = muted) }
@@ -311,7 +319,17 @@ object ProjectEditor {
 
     /** Sets how fast a clip plays, between [MIN_SPEED] and [MAX_SPEED]. Its fades are refitted to its new length. */
     fun setSpeed(project: Project, clipId: String, speed: Float): Project =
-        if (speed.isNaN()) project else update(project, clipId) { sanitize(it.copy(speed = speed)) }
+        if (speed.isNaN()) {
+            project
+        } else {
+            update(project, clipId) { clip ->
+                val before = clip.durationMs
+                val sped = sanitize(clip.copy(speed = speed, texts = emptyList()))
+                val after = sped.durationMs
+                // A text keeps to the same part of the clip, which is now shorter or longer.
+                sanitize(sped.copy(texts = clip.texts.map { it.copy(fromMs = it.fromMs * after / before, toMs = it.toMs.coerceAtMost(before) * after / before) }))
+            }
+        }
 
     /** Turns a clip's picture by [quarterTurns] quarter turns clockwise (negative for the other way). */
     fun rotate(project: Project, clipId: String, quarterTurns: Int): Project =
@@ -346,6 +364,31 @@ object ProjectEditor {
     fun setTransitionAfter(project: Project, clipId: String, kind: TransitionKind, durationMs: Long): Project =
         update(project, clipId) { it.copy(transitionAfter = sanitize(Transition(kind, durationMs))) }
 
+    /** Puts new words on a clip, shown for the whole of it until changed. Nothing happens for empty words or a full clip. */
+    fun addText(project: Project, clipId: String, textId: String, words: String): Project =
+        if (words.isBlank()) {
+            project
+        } else {
+            update(project, clipId) {
+                if (it.texts.size >= ClipText.MAX_PER_CLIP) it else sanitize(it.copy(texts = it.texts + ClipText(id = textId, words = words)))
+            }
+        }
+
+    /** Changes one text of a clip. A change that would empty its words is not made; removing is [removeText]. */
+    fun changeText(project: Project, clipId: String, textId: String, change: (ClipText) -> ClipText): Project =
+        update(project, clipId) { clip ->
+            val index = clip.texts.indexOfFirst { it.id == textId }
+            val changed = if (index < 0) null else change(clip.texts[index]).copy(id = textId)
+            if (changed == null || changed.words.isBlank()) {
+                clip
+            } else {
+                sanitize(clip.copy(texts = clip.texts.toMutableList().also { it[index] = changed }))
+            }
+        }
+
+    fun removeText(project: Project, clipId: String, textId: String): Project =
+        update(project, clipId) { clip -> clip.copy(texts = clip.texts.filterNot { it.id == textId }) }
+
     /** Puts a clip's picture back as it is in the file: no crop, turn or flip. Sound and speed are kept. */
     fun resetLook(project: Project, clipId: String): Project =
         update(project, clipId) { it.copy(quarterTurns = 0, flipHorizontal = false, flipVertical = false, crop = CropRect.FULL) }
@@ -358,9 +401,17 @@ object ProjectEditor {
         if (atSourceMs < clip.startMs + MIN_CLIP_MS || atSourceMs > clip.endMs - MIN_CLIP_MS) return project
         val clips = project.clips.toMutableList()
         // A fade belongs to an end of the clip, so none is left at the cut.
+        // A text goes with the piece it starts in, and ends at the cut if it ran past it.
+        val cutAt = ((atSourceMs - clip.startMs) / clip.speed.toDouble()).roundToLong()
+        val (inFirst, inSecond) = clip.texts.partition { it.fromMs < cutAt }
         // The new join is a straight cut; the clip's transition stays at its end, with the second piece.
-        clips[index] = sanitize(clip.copy(endMs = atSourceMs, fadeOutMs = 0, transitionAfter = Transition.CUT))
-        clips.add(index + 1, sanitize(clip.copy(id = newId, startMs = atSourceMs, fadeInMs = 0)))
+        clips[index] = sanitize(
+            clip.copy(endMs = atSourceMs, fadeOutMs = 0, transitionAfter = Transition.CUT, texts = inFirst.map { it.copy(toMs = it.toMs.coerceAtMost(cutAt)) }),
+        )
+        clips.add(
+            index + 1,
+            sanitize(clip.copy(id = newId, startMs = atSourceMs, fadeInMs = 0, texts = inSecond.map { it.copy(fromMs = it.fromMs - cutAt, toMs = it.toMs - cutAt) })),
+        )
         return project.copy(clips = clips)
     }
 
@@ -398,6 +449,7 @@ object ProjectEditor {
             quarterTurns = ((clip.quarterTurns % 4) + 4) % 4,
             crop = sanitize(clip.crop),
             transitionAfter = sanitize(clip.transitionAfter),
+            texts = clip.texts.filter { it.words.isNotBlank() }.take(ClipText.MAX_PER_CLIP).map { ClipTexts.sanitize(it, length) },
         )
         return if (repaired == clip) clip else repaired
     }

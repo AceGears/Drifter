@@ -259,6 +259,41 @@ object TestMedia {
         }
     }
 
+    /**
+     * The mean brightness (0 to 255) of a part of the frame nearest [atMs]: the rectangle
+     * whose middle is at ([x], [y]) and which reaches [reach] of the frame's width and
+     * height to each side, all as fractions of the frame. Null when the device gives no frame.
+     */
+    fun areaBrightness(file: File, atMs: Long, x: Float, y: Float, reach: Float): Int? {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.path)
+            val frame = retriever.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+            val left = ((x - reach) * frame.width).toInt().coerceIn(0, frame.width - 1)
+            val right = ((x + reach) * frame.width).toInt().coerceIn(left + 1, frame.width)
+            val top = ((y - reach) * frame.height).toInt().coerceIn(0, frame.height - 1)
+            val bottom = ((y + reach) * frame.height).toInt().coerceIn(top + 1, frame.height)
+            var sum = 0L
+            for (row in top until bottom) {
+                for (column in left until right) {
+                    val pixel = frame.getPixel(column, row)
+                    sum += (((pixel shr 16) and 0xFF) + ((pixel shr 8) and 0xFF) + (pixel and 0xFF)) / 3
+                }
+            }
+            val count = (right - left) * (bottom - top)
+            frame.recycle()
+            return (sum / count).toInt()
+        } catch (_: RuntimeException) {
+            return null
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: java.io.IOException) {
+                // Newer Android declares this; there is nothing left to do with the retriever.
+            }
+        }
+    }
+
     /** The size a player shows [format]'s picture at: a quarter turn recorded in the file swaps the sides. */
     fun shownSize(format: MediaFormat): Pair<Int, Int> {
         val width = format.getInteger(MediaFormat.KEY_WIDTH)

@@ -66,6 +66,18 @@ object ProjectCodec {
                     "flipV" to clip.flipVertical,
                     "crop" to listOf(clip.crop.left, clip.crop.top, clip.crop.right, clip.crop.bottom),
                     "transition" to listOf(clip.transitionAfter.kind.name, clip.transitionAfter.durationMs),
+                    "texts" to clip.texts.map { text ->
+                        linkedMapOf(
+                            "id" to text.id,
+                            "words" to text.words,
+                            "from" to text.fromMs,
+                            "to" to text.toMs,
+                            "x" to text.x,
+                            "y" to text.y,
+                            "size" to text.size,
+                            "colour" to text.colour.toLong(),
+                        )
+                    },
                 )
             },
         ),
@@ -105,6 +117,7 @@ object ProjectCodec {
                     flipVertical = clip["flipV"] as? Boolean ?: false,
                     crop = crop(clip["crop"]),
                     transitionAfter = transition(clip["transition"]),
+                    texts = texts(clip["texts"]),
                 ),
             )
         }
@@ -164,6 +177,23 @@ object ProjectCodec {
             )
         }
         return AudioEdit(rate, channels, frames, segments)
+    }
+
+    /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */
+    private fun texts(raw: Any?): List<ClipText> = (raw as? List<*>).orEmpty().mapNotNull { row ->
+        val map = row as? Map<*, *> ?: return@mapNotNull null
+        val id = map.string("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val words = map.string("words")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        ClipText(
+            id = id,
+            words = words,
+            fromMs = map.long("from") ?: 0,
+            toMs = map.long("to") ?: Long.MAX_VALUE,
+            x = number(map["x"]) ?: 0.5f,
+            y = number(map["y"]) ?: ClipText.DEFAULT_Y,
+            size = number(map["size"]) ?: ClipText.DEFAULT_SIZE,
+            colour = map.long("colour")?.toInt() ?: ClipText.WHITE,
+        )
     }
 
     /** A transition is its kind and its length; a kind this build does not know is a cut. */

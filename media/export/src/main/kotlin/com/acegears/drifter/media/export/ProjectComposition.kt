@@ -6,9 +6,11 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.effect.Crop
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -16,6 +18,7 @@ import androidx.media3.transformer.Effects
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.ClipLook
 import com.acegears.drifter.core.common.ClipSound
+import com.acegears.drifter.core.common.ClipText
 import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.FrameSize
 import com.acegears.drifter.core.common.PictureFade
@@ -78,6 +81,10 @@ internal object ProjectComposition {
             }
             // Last, so that the bars round a fitted picture go into the colour with it.
             if (!fade.isNone) picture += PictureFadeEffect(fade, startMs * 1000, clip.durationMs * 1000)
+            // Over everything else, in the frame's own measure: a text is not faded by a transition.
+            if (clip.texts.isNotEmpty()) {
+                picture += OverlayEffect(clip.texts.map<ClipText, TextureOverlay> { ClipTextOverlay(it, startMs * 1000) })
+            }
         }
         if (sound.isNotEmpty() || picture.isNotEmpty()) edited.setEffects(Effects(sound, picture))
         return edited.build()
