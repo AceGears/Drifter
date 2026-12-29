@@ -86,7 +86,7 @@ for path in gradle_files:
         continue
     module = ":" + str(path.parent.relative_to(ROOT)).replace("/", ":")
     text = path.read_text()
-    deps[module] = set(re.findall(r'(?:implementation|api)\(project\("(:[^"]+)"\)\)', text))
+    deps[module] = set(re.findall(r'(?:implementation|api|androidTestImplementation|testImplementation)\(project\("(:[^"]+)"\)\)', text))
     api_deps[module] = set(re.findall(r'api\(project\("(:[^"]+)"\)\)', text))
 
 

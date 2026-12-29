@@ -1,7 +1,9 @@
 package com.acegears.drifter.media.export
 
+import android.content.Context
 import android.media.MediaFormat
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
@@ -10,6 +12,7 @@ import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.Wav
+import com.acegears.drifter.core.testing.TestMedia
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -31,17 +34,18 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SoundExportTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
     private val rate = 44_100
     private val channels = 2
     private val frames = rate // one second
     private val samples = TestMedia.toneSamples(frames, rate, channels)
-    private val pcm = PcmStore(TestMedia.context)
+    private val pcm = PcmStore(context)
     private lateinit var source: File
 
     @Before
     fun makeTheSource() = runBlocking {
         pcm.clear()
-        source = TestMedia.scratch("tone.wav")
+        source = TestMedia.scratch(context, "tone.wav")
         TestMedia.writeWav(source, samples, rate, channels)
     }
 
@@ -92,7 +96,7 @@ class SoundExportTest {
     @Test
     fun anEditExportedAsWavIsSampleExact() = runBlocking {
         decoded()
-        val output = TestMedia.scratch("half.wav")
+        val output = TestMedia.scratch(context, "half.wav")
         val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV), output) {}
         assertTrue("export: $outcome", outcome is ExportOutcome.Done)
 
@@ -118,7 +122,7 @@ class SoundExportTest {
     @Test
     fun anEditExportedAsM4aOpensWithTheRightShape() = runBlocking {
         decoded()
-        val output = TestMedia.scratch("half.m4a")
+        val output = TestMedia.scratch(context, "half.m4a")
         val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.M4A), output) {}
         assertTrue("export: $outcome", outcome is ExportOutcome.Done)
 
@@ -140,7 +144,7 @@ class SoundExportTest {
         val project = secondHalf(AudioFormat.WAV)
         // The same address now holds a longer sound.
         TestMedia.writeWav(source, TestMedia.toneSamples(frames * 2, rate, channels), rate, channels)
-        val output = TestMedia.scratch("changed.wav")
+        val output = TestMedia.scratch(context, "changed.wav")
         when (val outcome = AudioEditExporter(pcm).run(project, output) {}) {
             is ExportOutcome.Failed -> assertTrue(outcome.message, outcome.message.contains("changed"))
             is ExportOutcome.Done -> fail("an edit was applied to a file it was not made from")
@@ -149,7 +153,7 @@ class SoundExportTest {
 
     @Test
     fun aFileThatIsNotSoundIsReportedNotCrashedOn() = runBlocking {
-        val junk = TestMedia.scratch("junk.mp3").apply { writeBytes(ByteArray(4_096) { (it * 31).toByte() }) }
+        val junk = TestMedia.scratch(context, "junk.mp3").apply { writeBytes(ByteArray(4_096) { (it * 31).toByte() }) }
         val result = pcm.open(Uri.fromFile(junk).toString())
         assertTrue("$result", result is DecodeResult.Failed)
         val missing = pcm.open(Uri.fromFile(File(junk.parentFile, "nothing-here.wav")).toString())
@@ -158,8 +162,8 @@ class SoundExportTest {
 
     @Test
     fun theExportCheckRejectsEmptyAndBrokenFiles() {
-        val empty = TestMedia.scratch("empty.mp4").apply { writeBytes(ByteArray(0)) }
-        val junk = TestMedia.scratch("junk.mp4").apply { writeBytes(ByteArray(10_000) { (it * 7).toByte() }) }
+        val empty = TestMedia.scratch(context, "empty.mp4").apply { writeBytes(ByteArray(0)) }
+        val junk = TestMedia.scratch(context, "junk.mp4").apply { writeBytes(ByteArray(10_000) { (it * 7).toByte() }) }
         assertNotNull(ExportCheck.problem(empty, expectPicture = true))
         assertNotNull(ExportCheck.problem(junk, expectPicture = true))
         assertNotNull(ExportCheck.problem(File(empty.parentFile, "never-written.mp4"), expectPicture = false))

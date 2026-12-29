@@ -1,12 +1,14 @@
-package com.acegears.drifter.media.export
+package com.acegears.drifter.core.testing
 
+import android.content.ContentValues
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import androidx.test.core.app.ApplicationProvider
+import android.net.Uri
+import android.provider.MediaStore
 import com.acegears.drifter.core.common.Wav
 import java.io.File
 import java.nio.ByteBuffer
@@ -15,13 +17,52 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /** Media files made on the spot for the tests, so that none has to be shipped or downloaded. */
-internal object TestMedia {
-    val context: Context get() = ApplicationProvider.getApplicationContext()
+object TestMedia {
 
-    fun scratch(name: String): File {
+    /** A fresh path in the app's cache for a file a test is about to make. */
+    fun scratch(context: Context, name: String): File {
         val directory = File(context.cacheDir, "test-media").apply { mkdirs() }
         return File(directory, name).also { it.delete() }
     }
+
+    /**
+     * Puts [file] into the phone's shared media library, as a file the user had copied there
+     * would be, and returns its address. [relativePath] is for example "Music/DrifterTest".
+     * Needs no permission: an app may always add files of its own.
+     */
+    fun addToLibrary(context: Context, file: File, displayName: String, mimeType: String, relativePath: String): Uri {
+        val resolver = context.contentResolver
+        val collection = collectionFor(mimeType)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = checkNotNull(resolver.insert(collection, values)) { "the media library refused the file" }
+        checkNotNull(resolver.openOutputStream(uri)) { "the new library entry could not be written" }.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        }
+        // Publishing the entry is what makes Android read its length and tags.
+        resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        return uri
+    }
+
+    /** Removes what [addToLibrary] put under [relativePath]. */
+    fun removeFromLibrary(context: Context, mimeType: String, relativePath: String) {
+        context.contentResolver.delete(
+            collectionFor(mimeType),
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+            arrayOf(relativePath.trimEnd('/') + "/%"),
+        )
+    }
+
+    private fun collectionFor(mimeType: String): Uri =
+        if (mimeType.startsWith("video/")) {
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        }
 
     /** One second is [sampleRate] frames; the left channel is a tone, the right the same tone at half the level. */
     fun toneSamples(frames: Int, sampleRate: Int, channels: Int, hertz: Double = 440.0): ShortArray {

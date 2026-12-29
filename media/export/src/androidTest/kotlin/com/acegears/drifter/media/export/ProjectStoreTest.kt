@@ -1,5 +1,7 @@
 package com.acegears.drifter.media.export
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.Project
@@ -17,8 +19,9 @@ import org.junit.runner.RunWith
 /** Project files on a real file system: saving, the backup, and recovery from a damaged save. */
 @RunWith(AndroidJUnit4::class)
 class ProjectStoreTest {
-    private val store = ProjectStore(TestMedia.context)
-    private val directory = File(TestMedia.context.filesDir, "projects")
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val store = ProjectStore(context)
+    private val directory = File(context.filesDir, "projects")
 
     private fun project(id: String, name: String) = Project(
         id = id,

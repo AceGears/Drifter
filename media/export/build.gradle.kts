@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.coroutines.android)
 
     // Instrumentation tests of the real decoder, encoders and Transformer; see tools/run-emulator-tests.sh.
+    androidTestImplementation(project(":core:testing"))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core)

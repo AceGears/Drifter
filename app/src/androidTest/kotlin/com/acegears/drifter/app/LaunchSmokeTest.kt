@@ -1,10 +1,10 @@
 package com.acegears.drifter.app
 
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
@@ -25,22 +25,27 @@ class LaunchSmokeTest {
 
     private val labels = AppMode.entries.map { it.shortLabel }
 
-    /** What each mode shows first on a phone where nothing has been allowed yet. */
+    /**
+     * What each mode shows first: the request for access where nothing has been allowed yet,
+     * or the library's own heading where another test has already allowed it.
+     */
     private val firstScreens = listOf(
-        "Allow access to your music",
-        "Music Editor",
-        "Allow access to your videos",
-        "Video Editor",
+        listOf("Allow access to your music", "Search music"),
+        listOf("Music Editor"),
+        listOf("Allow access to your videos", "Videos"),
+        listOf("Video Editor"),
     )
 
     private fun tab(index: Int) = compose.onNode(hasText(labels[index]) and isSelectable())
 
     private fun waitForTabs() {
-        compose.waitUntil(30_000) { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= labels.size }
+        compose.waitFor("the four tabs", timeoutMs = 30_000) { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= labels.size }
     }
 
-    private fun waitForText(text: String) {
-        compose.waitUntil(15_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitForText(anyOf: List<String>) {
+        compose.waitFor("one of $anyOf") {
+            anyOf.any { compose.onAllNodes(hasText(it) or hasContentDescription(it)).fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 
     @Test

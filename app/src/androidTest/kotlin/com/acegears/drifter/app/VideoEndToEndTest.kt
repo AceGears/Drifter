@@ -1,0 +1,71 @@
+package com.acegears.drifter.app
+
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.shortLabel
+import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.testing.TestMedia
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** From a video file on the phone to that video playing in Drifter's player, through the screen. */
+@RunWith(AndroidJUnit4::class)
+class VideoEndToEndTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val title = "Drifter test clip"
+    private val folder = "Movies/DrifterTest"
+    private val mime = "video/mp4"
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun putAVideoOnThePhoneAndOpenTheApp() {
+        allow(readVideoPermission)
+        TestMedia.removeFromLibrary(appContext, mime, folder)
+        val file = TestMedia.scratch(appContext, "clip.mp4")
+        // Eight seconds, so that it is still playing while the test looks.
+        assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 240))
+        TestMedia.addToLibrary(appContext, file, "$title.mp4", mime, folder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After
+    fun tidyUp() {
+        scenario?.close()
+        TestMedia.removeFromLibrary(appContext, mime, folder)
+    }
+
+    private fun says(description: String, substring: Boolean = false) =
+        compose.onAllNodes(hasContentDescription(description, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aVideoOnThePhoneIsListedOpensAndPlays() {
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(AppMode.VIDEO_PLAYER.shortLabel) and isSelectable()).performClick()
+
+        // Listed with its name and its length.
+        compose.waitFor("the test clip in the video library", timeoutMs = 60_000) { says(title, substring = true) }
+        compose.waitFor("the clip's length beside its name") { says("$title, 0:0", substring = true) }
+
+        compose.onAllNodes(hasContentDescription(title, substring = true)).onFirst().performClick()
+
+        // The player opens and reports that the video is playing.
+        compose.waitFor("the video to play", timeoutMs = 30_000) { says("Pause") }
+
+        // Back closes the player and returns to the library.
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitFor("the video library again") { says(title, substring = true) && !says("Pause") }
+    }
+}

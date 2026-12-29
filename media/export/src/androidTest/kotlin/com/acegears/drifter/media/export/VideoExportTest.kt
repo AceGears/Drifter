@@ -1,7 +1,9 @@
 package com.acegears.drifter.media.export
 
+import android.content.Context
 import android.media.MediaFormat
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.CanvasShape
 import com.acegears.drifter.core.common.Clip
@@ -9,6 +11,7 @@ import com.acegears.drifter.core.common.ExportOutput
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.VideoExportSettings
+import com.acegears.drifter.core.testing.TestMedia
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -28,14 +31,15 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class VideoExportTest {
-    private val engine = ExportEngine(TestMedia.context)
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val engine = ExportEngine(context)
     private lateinit var wide: File
     private lateinit var tall: File
 
     @Before
     fun makeTheSources() {
-        wide = TestMedia.scratch("wide.mp4")
-        tall = TestMedia.scratch("tall.mp4")
+        wide = TestMedia.scratch(context, "wide.mp4")
+        tall = TestMedia.scratch(context, "tall.mp4")
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(wide, 320, 240, frames = 45))
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(tall, 240, 320, frames = 30))
     }
@@ -47,7 +51,7 @@ class VideoExportTest {
         Project("video-test", "Test", ProjectKind.VIDEO, 0, 0, clips = clips, output = output, video = video)
 
     private fun export(project: Project, name: String): File = runBlocking {
-        val output = TestMedia.scratch(name)
+        val output = TestMedia.scratch(context, name)
         val outcome = withTimeout(180_000) { engine.run(project, output) {} }
         assertTrue("export: $outcome", outcome is ExportOutcome.Done)
         assertNull(ExportCheck.problem(output, expectPicture = true))
@@ -94,7 +98,7 @@ class VideoExportTest {
 
     @Test
     fun aSoundOnlyExportOfAVideoWithoutSoundFailsWithAReason() = runBlocking {
-        val output = TestMedia.scratch("sound-only.m4a")
+        val output = TestMedia.scratch(context, "sound-only.m4a")
         val outcome = withTimeout(120_000) { engine.run(project(listOf(clip(wide, 320, 240, 1_500)), output = ExportOutput.AUDIO_ONLY), output) {} }
         assertTrue("export: $outcome", outcome is ExportOutcome.Failed)
         assertTrue((outcome as ExportOutcome.Failed).message.isNotBlank())

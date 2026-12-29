@@ -45,6 +45,10 @@ jobs:
       - name: Unit tests (Android modules)
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: Compile the instrumentation tests
+        # They run in the emulator job, which is allowed to fail; that they compile is not.
+        run: ./gradlew :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest --stacktrace
+
       - name: Assemble release APK (unsigned)
         # Proves that the minified build still links: R8 with the keep rules of Hilt, Room,
         # Media3, CameraX and Glance. The result is unsigned, is not published, and has
