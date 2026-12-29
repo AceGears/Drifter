@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after spec phase 13. Phases 1–13 are written, each a
 run. "Verification" says whether there is a recorded result proving it works.
 
 **The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
-and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: PHASE13RUN). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; phase 6: 52435241214; phase 7: 52439644837; phase 8: 52443457126; phase 9: 52447336239; phase 10: 52451632088; phase 11: 52456601306; phase 12: 52459748940; phase 13: 52465899908). From phase 13 each run also builds the minified release APK, runs Android Lint and checks the merged manifests.
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -23,6 +23,7 @@ and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493; p
 | Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing verified on a device; all device-dependent |
 | Export systems | Partial (a video or several joined clips: trim, resize, picture shape, re-encode, or sound only; queue, progress, cancel, history, background service; no audio-file conversion, batch setup, MP3/FLAC output) | Unit tests for projects, the project file format, undo, export sums, file names | That logic verified; no export has been run on a device |
 | Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork, a chosen accent colour and corner roundness, eight music visualizers; no ambience such as embers or stars, no custom backgrounds, fonts or saved custom themes) | Contrast script; unit tests for colour picking, chosen accents on every theme, the sound analyser and the visualizer smoothing | Palettes and chosen accents verified for contrast; the analyser verified on test tones; nothing seen on a screen |
+| Privacy, accessibility, performance | Audited by reading the code, with fixes (phase 13); performance modes that govern decoration only; finished exports are opened before they are saved | In CI on every push: merged-manifest check, Android Lint (0 errors), minified release build, privacy guards; unit tests for the performance policy | Absence of the `INTERNET` permission verified in the built app's manifest; nothing measured; nothing tried with TalkBack or on a device |
 
 ## Verified by tests
 
