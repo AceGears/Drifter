@@ -14,6 +14,13 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    testOptions {
+        // This module's tests run as an app of their own, and must behave as Drifter does.
+        // Left alone, the build gives them the newest target (Android 17), and on an Android
+        // 17 emulator every video export then failed to decode (codec error 14) while the
+        // same export inside Drifter, which targets Android 16, worked.
+        targetSdk = 36
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
