@@ -5,10 +5,13 @@
         The screen recorder. Android asks the user for consent in its own dialog every time a
         recording is started, and requires the capture to run in a foreground service that
         says so in a notification. With microphone sound the service also holds the
-        microphone (permission declared with the voice recorder, asked for just in time).
+        microphone.
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- For a recording with microphone sound. Also declared with the voice recorder; asked for just in time. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Lets Drifter see the phone's installed speech engines (Android 11 and later hide other apps by default). -->
     <queries>

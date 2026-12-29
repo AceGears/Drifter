@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,7 +90,7 @@ private val SAMPLE_RATES = listOf(16_000 to "16 kHz (speech)", 44_100 to "44.1 k
 fun RecorderScreen(onClose: () -> Unit, onEdit: (SavedRecording) -> Unit, modifier: Modifier = Modifier) {
     val viewModel: RecorderViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var sampleRate by rememberSaveable { mutableStateOf(44_100) }
+    var sampleRate by rememberSaveable { mutableIntStateOf(44_100) }
     var stereo by rememberSaveable { mutableStateOf(false) }
     var asM4a by rememberSaveable { mutableStateOf(false) }
     var noiseSuppression by rememberSaveable { mutableStateOf(false) }

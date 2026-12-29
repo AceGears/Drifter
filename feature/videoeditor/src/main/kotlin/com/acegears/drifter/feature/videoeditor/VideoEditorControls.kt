@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +63,7 @@ internal fun EditorControls(
     modifier: Modifier = Modifier,
 ) {
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
-    var zoom by rememberSaveable { mutableStateOf(DEFAULT_ZOOM) }
+    var zoom by rememberSaveable { mutableIntStateOf(DEFAULT_ZOOM) }
     val pxPerSecond = with(LocalDensity.current) { ZOOM_STEPS[zoom.coerceIn(0, ZOOM_STEPS.lastIndex)].dp.toPx() }
     val selected = project.clips.firstOrNull { it.id == ui.selectedClipId }
 

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,7 +102,7 @@ class MusicVisualizer internal constructor() {
     /** The style in use; OFF while the visualizer is resting or switched off. */
     var style by mutableStateOf(VisualizerStyle.OFF)
         internal set
-    internal var barCount by mutableStateOf(32)
+    internal var barCount by mutableIntStateOf(32)
     internal var rainbow by mutableStateOf(false)
 
     /** Changes once per frame. */

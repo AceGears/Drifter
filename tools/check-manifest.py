@@ -7,8 +7,9 @@ manifests in this repository do not tell the whole story. This reads the merged 
 component that is not listed here with its reason. Adding to these lists is a decision:
 write down why.
 
-    tools/check-manifest.py            check app/build/intermediates/merged_manifest*/…
-    tools/check-manifest.py FILE       check that manifest
+    tools/check-manifest.py            check the debug build's merged manifest
+    tools/check-manifest.py release    check the release build's (after :app:assembleRelease)
+    tools/check-manifest.py FILE.xml   check that manifest
 """
 import glob
 import sys
@@ -64,6 +65,13 @@ EXPORTED = {
     "com.acegears.drifter.feature.widgets.DrifterWidgetReceiver": "the launcher updates the widget",
     "com.acegears.drifter.feature.widgets.WidgetConfigActivity": "the launcher opens the widget's settings",
 }
+# (component, action): the system finds the component by this intent filter.
+REQUIRED_ACTIONS = [
+    ("com.acegears.drifter.media.playback.PlaybackService", "androidx.media3.session.MediaLibraryService"),
+    ("com.acegears.drifter.media.playback.PlaybackService", "android.media.browse.MediaBrowserService"),
+    ("androidx.media3.session.MediaButtonReceiver", "android.intent.action.MEDIA_BUTTON"),
+    ("com.acegears.drifter.feature.widgets.DrifterWidgetReceiver", "android.appwidget.action.APPWIDGET_UPDATE"),
+]
 SYSTEM_ONLY_PERMISSIONS = {
     "android.permission.BIND_JOB_SERVICE",
     "android.permission.BIND_REMOTEVIEWS",
@@ -72,13 +80,14 @@ SYSTEM_ONLY_PERMISSIONS = {
 
 
 def main() -> int:
-    if len(sys.argv) > 1:
-        paths = [sys.argv[1]]
+    wanted = sys.argv[1] if len(sys.argv) > 1 else "debug"
+    if wanted.endswith(".xml"):
+        paths = [wanted]
     else:
         paths = [p for p in glob.glob("app/build/intermediates/merged_manifest*/**/AndroidManifest.xml", recursive=True)
-                 if "debug" in p.lower()]
+                 if f"/{wanted}/" in p]
     if not paths:
-        print("check-manifest: no merged manifest found; run ./gradlew :app:assembleDebug first")
+        print(f"check-manifest: no merged manifest found for '{wanted}'; build it first (./gradlew :app:assembleDebug)")
         return 2
     path = sorted(paths)[0]
     root = ET.parse(path).getroot()
@@ -122,6 +131,29 @@ def main() -> int:
                     print(f"  UNLISTED   {kind} {name} exported" + (f" (requires {guard})" if guard else ""))
             else:
                 print(f"  private    {kind} {name}")
+
+    # Things that must be there. Lint cannot see these across modules, so they are checked here.
+    def actions_of(component_name):
+        found = set()
+        for kind in ("activity", "service", "receiver"):
+            for element in ([] if application is None else application.findall(kind)):
+                if element.get(ANDROID + "name", "") == component_name:
+                    for action in element.iter("action"):
+                        found.add(action.get(ANDROID + "name"))
+        return found
+
+    for component_name, action in REQUIRED_ACTIONS:
+        if action in actions_of(component_name):
+            print(f"  required   {component_name} answers {action}")
+        else:
+            problems.append(f"{component_name} no longer answers {action}")
+    if application is not None:
+        if application.get(ANDROID + "allowBackup") != "false":
+            problems.append("allowBackup is not false")
+        if application.get(ANDROID + "usesCleartextTraffic") == "true":
+            problems.append("usesCleartextTraffic is true")
+        if application.get(ANDROID + "debuggable") == "true" and "debug" not in path.lower():
+            problems.append("a build that is not the debug build is debuggable")
 
     queries = root.find("queries")
     if queries is not None:

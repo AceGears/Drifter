@@ -109,6 +109,10 @@ sources = {}
 decl_re = re.compile(r"^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|protected|abstract|open|sealed|data|enum|annotation|inline|const|suspend|lateinit|override|fun|value)\s+)*(?:class|interface|object|typealias|fun|val|var)\s+(?:<[^>]+>\s+)?(?:[\w.<>?, ]+\.)?(\w+)", re.M)
 
 
+def strip_xml_comments(text):
+    return re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+
 def strip(text):
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     text = re.sub(r"//[^\n]*", " ", text)
@@ -188,6 +192,26 @@ for path, (package, module, text) in sorted(sources.items()):
         if match.group(1) not in imports and match.group(1) not in missing:
             missing.add(match.group(1))
             notes.append(f"{path.relative_to(ROOT)}: .{match.group(1)} used without import")
+
+# Privacy guards. Drifter writes no logs: a log line is how a file path, lyrics, subtitle text
+# or text typed for speech would leave the app. It also opens no network connections.
+FORBIDDEN_CALLS = [
+    (r"\bandroid\.util\.Log\b|\bLog\.(?:v|d|i|w|e|wtf)\(", "writes to the system log"),
+    (r"\bprintln\(|\.printStackTrace\(", "prints to the system log"),
+    (r"\bjava\.net\.(?:URL|HttpURLConnection|Socket)\b|\bHttpURLConnection\b|\bokhttp3\.", "opens a network connection"),
+    (r"\bandroid\.webkit\.", "uses a web view"),
+]
+for path in kotlin:
+    relative = str(path.relative_to(ROOT))
+    if "/src/test/" in relative:
+        continue
+    text = strip(path.read_text(encoding="utf-8"))
+    for pattern, what in FORBIDDEN_CALLS:
+        if re.search(pattern, text):
+            errors.append(f"{relative}: {what}")
+for path in files("**/AndroidManifest.xml"):
+    if "android.permission.INTERNET" in strip_xml_comments(path.read_text(encoding="utf-8")):
+        errors.append(f"{path.relative_to(ROOT)}: asks for the INTERNET permission")
 
 print(f"{xml_count} XML files, {len(gradle_files)} Gradle files, {len(kotlin)} Kotlin files, {len(included)} modules")
 for line in errors:

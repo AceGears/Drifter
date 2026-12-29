@@ -43,6 +43,21 @@ android {
         // Media3's APIs are marked unstable throughout; using them is a deliberate,
         // version-pinned choice (see the media modules).
         disable += "UnsafeOptInUsageError"
+        // The toolchain is pinned one generation back on purpose (CLAUDE.md §6); the upgrade
+        // is a task of its own, not something to be reminded of on every build.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+        // Lint reads the app's own manifest, not the merged one. The media browser service
+        // and its intent filter are in :media:playback; tools/check-manifest.py checks that
+        // they reach the merged manifest.
+        disable += "MissingMediaBrowserServiceIntentFilter"
+        // Voice search ("play … on Drifter") is not built; see known-limitations.md.
+        // Declaring the intent filter without handling it would be a button that does nothing.
+        disable += "MissingIntentFilterForMediaSearch"
+        // A free-space check that ignores clearable caches refuses a little early instead of
+        // failing halfway through an export. That is the side to err on.
+        disable += "UsableSpace"
+        // Style suggestions with no effect on behaviour.
+        disable += "UseKtx"
     }
     packaging {
         resources {

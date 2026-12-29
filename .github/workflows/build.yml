@@ -27,6 +27,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      - name: Static checks
+        # Project structure, the privacy guards (no logging, no network, no INTERNET
+        # permission in any manifest of ours) and the contrast of every theme.
+        run: |
+          python3 tools/static-check.py | grep -v '^check '
+          python3 tools/check-contrast.py
+
       - name: Unit tests (pure modules)
         # --rerun (given per task) makes the tests execute every time instead of being
         # restored from cache, so each run's log lists them.
@@ -40,21 +47,26 @@ jobs:
 
       - name: Assemble release APK (unsigned)
         # Proves that the minified build still links: R8 with the keep rules of Hilt, Room,
-        # Media3, CameraX and Glance. The result is unsigned and is not published.
-        continue-on-error: true
+        # Media3, CameraX and Glance. The result is unsigned, is not published, and has
+        # never been run.
         run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Android Lint
-        continue-on-error: true
+        # Fails on errors. The report (warnings included) is printed whatever the result.
         run: |
-          ./gradlew :app:lintDebug --stacktrace || true
+          status=0
+          ./gradlew :app:lintDebug --stacktrace > lint-gradle.log 2>&1 || status=$?
+          tail -n 25 lint-gradle.log
           echo "===== LINT REPORT ====="
           cat app/build/reports/lint-results-debug.txt || echo "no lint report was written"
+          exit $status
 
-      - name: Check the merged manifest
+      - name: Check the merged manifests
         # What the installed app really asks for and exposes, libraries included. Fails on
         # the INTERNET permission and on anything not listed, with its reason, in the script.
-        run: python3 tools/check-manifest.py
+        run: |
+          python3 tools/check-manifest.py debug
+          python3 tools/check-manifest.py release
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v5

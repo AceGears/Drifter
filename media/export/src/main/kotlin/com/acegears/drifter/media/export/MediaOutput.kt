@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -27,6 +29,7 @@ sealed interface PublishResult {
 class MediaOutput @Inject constructor(@param:ApplicationContext private val context: Context) {
 
     /** True when Drifter can save into its own Movies/Music folder without the user choosing a place. */
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.Q)
     val hasDefaultLocation: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
     /** "Movies/Drifter" or "Music/Drifter", for showing to the user. */
@@ -62,6 +65,7 @@ class MediaOutput @Inject constructor(@param:ApplicationContext private val cont
         PublishResult.Failed("Drifter no longer has access to the place chosen for the file.")
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun toMediaStore(file: File, fileName: String, isVideo: Boolean, mimeType: String): PublishResult {
         val resolver = context.contentResolver
         val collection = if (isVideo) {
