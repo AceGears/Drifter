@@ -61,8 +61,11 @@ stable debug key are the owner's to create or approve.
 ## Stage C — building, in the owner's order
 
 1. **Video Editor tools**: clip volume and fades, speed, crop/rotate/flip, transitions,
-   text, then the rest of `CLAUDE.md` §28 item 9. Needs A2 first (`CompositionPlayer` for a
-   true preview).
+   text. **Done as named** (the five steps in the table above, 2026-12-29), each in the
+   rules, the export, the preview and on screen, each measured on exported files. What
+   the specification lists beyond them is still not built and stays in `CLAUDE.md` §28
+   item 9: more tracks, pictures and slideshows, overlapping transitions, effects and
+   colour, keyframes, stabilisation, background music and voice-over, proxies.
 2. **Music Editor tools**: joining files, crossfades and smoothing at cuts, effects and
    equalizer, speed and pitch, multi-track mixing, more output formats.
 3. **Player features**: crossfade, ReplayGain, video playlists, tag editing, and the
