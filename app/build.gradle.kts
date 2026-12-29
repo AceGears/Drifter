@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":feature:musiceditor"))
     implementation(project(":feature:videoeditor"))
     implementation(project(":feature:capture"))
+    implementation(project(":feature:visualizer"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

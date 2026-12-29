@@ -51,6 +51,14 @@ class SettingsViewModel @Inject constructor(
     fun setAnimationsEnabled(on: Boolean) = save { preferences.setAnimationsEnabled(on) }
     fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
     fun setHapticsEnabled(on: Boolean) = save { preferences.setHapticsEnabled(on) }
+    fun setAccentColor(rgb: Int) = save { preferences.setAccentColor(rgb) }
+    fun setCornerRadiusDp(dp: Int) = save { preferences.setCornerRadiusDp(dp) }
+    fun setVisualizerStyle(key: String) = save { preferences.setVisualizerStyle(key) }
+    fun setVisualizerSensitivity(value: Float) = save { preferences.setVisualizerSensitivity(value) }
+    fun setVisualizerSmoothing(value: Float) = save { preferences.setVisualizerSmoothing(value) }
+    fun setVisualizerBars(count: Int) = save { preferences.setVisualizerBars(count) }
+    fun setVisualizerRainbow(on: Boolean) = save { preferences.setVisualizerRainbow(on) }
+    fun setVisualizerDelayMs(ms: Int) = save { preferences.setVisualizerDelayMs(ms) }
 
     // Music home
     fun setCarouselStyle(style: CarouselStyle) = save { preferences.setCarouselStyle(style.key) }

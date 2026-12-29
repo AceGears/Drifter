@@ -141,7 +141,8 @@ object AccentColors {
         return (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
     }
 
-    private fun textOn(accent: Int): Int =
+    /** Whichever of dark and light text reads better on [accent]. */
+    fun textOn(accent: Int): Int =
         if (DominantColor.contrast(DARK_TEXT, accent) >= DominantColor.contrast(LIGHT_TEXT, accent)) DARK_TEXT else LIGHT_TEXT
 
     private fun bestTextContrast(accent: Int): Double =

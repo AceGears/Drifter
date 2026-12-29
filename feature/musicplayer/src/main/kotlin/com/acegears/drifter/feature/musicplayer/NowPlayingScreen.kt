@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +62,9 @@ import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.contentColorOn
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.Spacing
+import com.acegears.drifter.feature.visualizer.VisualizerSurface
+import com.acegears.drifter.feature.visualizer.rememberMusicVisualizer
+import com.acegears.drifter.media.dsp.VisualizerPlacement
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.media.playback.PlaybackUiState
@@ -99,6 +104,10 @@ fun NowPlayingScreen(
         if (artworkAccent == null) scheme else scheme.copy(primary = accent, onPrimary = contentColorOn(accent))
     }
 
+    // Drawn from the sound being played; resting (and then absent) when motion is off.
+    val visualizer = rememberMusicVisualizer(isPlaying = state.isPlaying)
+    val aroundArtwork = visualizer.placement == VisualizerPlacement.BACKDROP
+
     MaterialTheme(colorScheme = adapted) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
         Column(
@@ -122,11 +131,33 @@ fun NowPlayingScreen(
                     .padding(horizontal = Spacing.xl, vertical = Spacing.md),
                 contentAlignment = Alignment.Center,
             ) {
+                // A visualizer that goes round the artwork is drawn behind it, and the
+                // artwork steps in to leave it room.
+                if (aroundArtwork) {
+                    VisualizerSurface(visualizer, modifier = Modifier.fillMaxSize(), artworkInset = VISUALIZER_ROOM)
+                }
                 Artwork(
                     uri = state.artworkUri,
                     contentDescription = "Artwork for ${state.title}",
                     shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.aspectRatio(1f),
+                    modifier = Modifier
+                        .padding(if (aroundArtwork) VISUALIZER_ROOM else 0.dp)
+                        .aspectRatio(1f)
+                        .graphicsLayer {
+                            // Read here, in the draw phase: the artwork pulses without recomposing.
+                            val scale = visualizer.artworkScale()
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                )
+            }
+            if (visualizer.placement == VisualizerPlacement.STRIP) {
+                VisualizerSurface(
+                    visualizer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(VISUALIZER_STRIP_HEIGHT)
+                        .padding(horizontal = Spacing.xl),
                 )
             }
 
@@ -471,3 +502,8 @@ private fun QueueRow(
         DrifterIconButton(DrifterIcons.Close, "Remove ${item.title} from queue", onClick = onRemove)
     }
 }
+
+/** How far the artwork steps in when a visualizer is drawn round it. */
+private val VISUALIZER_ROOM = 44.dp
+
+private val VISUALIZER_STRIP_HEIGHT = 56.dp

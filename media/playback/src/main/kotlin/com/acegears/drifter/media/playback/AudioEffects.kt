@@ -4,10 +4,13 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.media.dsp.AnalysisFrame
+import com.acegears.drifter.media.dsp.AudioAnalyzer
 import com.acegears.drifter.media.dsp.EffectChain
 import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.dsp.EqPreset
 import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -83,14 +86,22 @@ class AudioEffectsController @Inject constructor(
 }
 
 /**
- * Runs [EffectChain] inside ExoPlayer's audio pipeline. It handles 16-bit PCM in mono or
- * stereo; any other format passes through untouched (the processor reports itself inactive),
- * so surround and high-resolution output keep playing, without effects.
+ * Runs [EffectChain] inside ExoPlayer's audio pipeline, and lets the visualizers listen to
+ * what comes out. It handles 16-bit PCM in mono or stereo; any other format passes through
+ * untouched (the processor reports itself inactive), so surround and high-resolution output
+ * keep playing, without effects and without visualizers.
+ *
+ * [queueInput] runs on the audio thread: it must not allocate (beyond growing its scratch
+ * buffer once) and must not wait for anything.
  */
-internal class EffectsAudioProcessor(private val controller: AudioEffectsController) : BaseAudioProcessor() {
+internal class EffectsAudioProcessor(
+    private val controller: AudioEffectsController,
+    private val tap: VisualizerTap,
+) : BaseAudioProcessor() {
 
     private var chain: EffectChain? = null
     private var applied: EffectSettings? = null
+    private var analyzer: AudioAnalyzer? = null
     private var channels = 2
     private var scratch = FloatArray(0)
 
@@ -98,10 +109,13 @@ internal class EffectsAudioProcessor(private val controller: AudioEffectsControl
         val supported = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount in 1..2
         if (!supported) {
             chain = null
+            analyzer = null
+            tap.detach()
             return AudioProcessor.AudioFormat.NOT_SET
         }
         channels = inputAudioFormat.channelCount
         chain = EffectChain(inputAudioFormat.sampleRate, channels)
+        analyzer = tap.attach(inputAudioFormat.sampleRate, channels)
         applied = null
         return inputAudioFormat
     }
@@ -112,7 +126,9 @@ internal class EffectsAudioProcessor(private val controller: AudioEffectsControl
         val output = replaceOutputBuffer(byteCount)
         val settings = controller.current
         val effects = chain
+        val frames = byteCount / 2 / channels
         if (effects == null || !settings.enabled) {
+            listenTo(inputBuffer, frames)
             output.put(inputBuffer)
             output.flip()
             return
@@ -125,18 +141,103 @@ internal class EffectsAudioProcessor(private val controller: AudioEffectsControl
         if (scratch.size < sampleCount) scratch = FloatArray(sampleCount)
         for (i in 0 until sampleCount) scratch[i] = inputBuffer.getShort() / 32768f
         effects.process(scratch, sampleCount / channels)
+        // After the effects: the visualizers show what is heard.
+        val listener = analyzer
+        if (listener != null) {
+            val now = System.nanoTime()
+            if (tap.wanted) listener.feed(scratch, frames, now, tap.speed) else listener.skip(frames, now, tap.speed)
+        }
         for (i in 0 until sampleCount) {
             output.putShort((scratch[i] * 32767f).roundToInt().coerceIn(-32768, 32767).toShort())
         }
         output.flip()
     }
 
+    /** Shows the samples in [buffer] to the visualizers without taking them out of it. */
+    private fun listenTo(buffer: ByteBuffer, frames: Int) {
+        val listener = analyzer ?: return
+        val now = System.nanoTime()
+        if (!tap.wanted) {
+            // Only the clock is kept, so that it is right the moment someone looks.
+            listener.skip(frames, now, tap.speed)
+            return
+        }
+        listener.beginBlock(now, tap.speed)
+        var at = buffer.position()
+        if (channels == 1) {
+            for (i in 0 until frames) {
+                listener.push(buffer.getShort(at) / 32768f)
+                at += 2
+            }
+        } else {
+            for (i in 0 until frames) {
+                listener.push((buffer.getShort(at) + buffer.getShort(at + 2)) / 65536f)
+                at += 4
+            }
+        }
+        listener.endBlock(now)
+    }
+
     override fun onFlush() {
         chain?.reset()
+        analyzer?.reset()
     }
 
     override fun onReset() {
         chain = null
         applied = null
+        analyzer = null
+        tap.detach()
+    }
+}
+
+/**
+ * Where the visualizers get their picture of the sound. The audio processor attaches an
+ * analyser for the format being played; screens say when they are looking ([acquire] and
+ * [release]) and read the frame for the moment now being heard. While nobody looks, no
+ * analysis is done.
+ */
+@Singleton
+class VisualizerTap @Inject constructor() {
+    private val watchers = AtomicInteger()
+
+    /** Read by the audio thread: whether anyone is looking. */
+    @Volatile
+    internal var wanted = false
+        private set
+
+    /** Read by the audio thread: the playback speed, which decides how long a sample lasts. */
+    @Volatile
+    internal var speed = 1f
+
+    @Volatile
+    private var analyzer: AudioAnalyzer? = null
+
+    private val _available = MutableStateFlow(false)
+
+    /** False while the sound being played is in a format that cannot be analysed (more than two channels, or high resolution). */
+    val available: StateFlow<Boolean> = _available.asStateFlow()
+
+    fun acquire() {
+        wanted = watchers.incrementAndGet() > 0
+    }
+
+    fun release() {
+        wanted = watchers.decrementAndGet() > 0
+    }
+
+    /** Copies the frame being heard at [atNanos] (on the `System.nanoTime` clock) into [into]; false when there is none. */
+    fun read(atNanos: Long, into: AnalysisFrame): Boolean = analyzer?.read(atNanos, into) ?: false
+
+    internal fun attach(sampleRate: Int, channels: Int): AudioAnalyzer {
+        val created = AudioAnalyzer(sampleRate, channels)
+        analyzer = created
+        _available.value = true
+        return created
+    }
+
+    internal fun detach() {
+        analyzer = null
+        _available.value = false
     }
 }

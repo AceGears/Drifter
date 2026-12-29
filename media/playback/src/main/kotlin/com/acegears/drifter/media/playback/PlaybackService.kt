@@ -63,6 +63,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var audioEffects: AudioEffectsController
     @Inject lateinit var lyrics: LyricsRepository
     @Inject lateinit var nowPlaying: NowPlayingStore
+    @Inject lateinit var visualizerTap: VisualizerTap
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -87,7 +88,7 @@ class PlaybackService : MediaLibraryService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessors(arrayOf<AudioProcessor>(EffectsAudioProcessor(audioEffects)))
+                .setAudioProcessors(arrayOf<AudioProcessor>(EffectsAudioProcessor(audioEffects, visualizerTap)))
                 .build()
         }
         player = ExoPlayer.Builder(this, renderers)
@@ -291,6 +292,8 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            // The visualizers time each moment of sound by how long a sample lasts at this speed.
+            visualizerTap.speed = playbackParameters.speed
             if (restored) scope.launch { preferences.setPlaybackSpeed(playbackParameters.speed) }
         }
 

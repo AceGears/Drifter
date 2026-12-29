@@ -67,6 +67,25 @@ class AccentColorsTest {
         }
     }
 
+    @Test fun anAccentMadeForAThemesRaisedSurfaceReadsOnAllItsSurfaces() {
+        // Background, surface and raised surface of each of the twelve themes.
+        val themes = listOf(
+            Triple(0x121315, 0x1A1C1F, 0x24272B), Triple(0x000000, 0x0A0A0C, 0x141418), Triple(0xFAFAF8, 0xFFFFFF, 0xF0F0EC),
+            Triple(0x0B0D10, 0x14181D, 0x1D232A), Triple(0x05080D, 0x0B111A, 0x111A27), Triple(0x0A1014, 0x101A1E, 0x172429),
+            Triple(0x0D0607, 0x170B0D, 0x221113), Triple(0x04101C, 0x081A2B, 0x0E2540), Triple(0x100A07, 0x1A110C, 0x261912),
+            Triple(0x07071A, 0x0E0E29, 0x17173A), Triple(0x1C1611, 0x272019, 0x332A21), Triple(0x101012, 0x18181B, 0x222226),
+        )
+        for ((background, surface, raised) in themes) {
+            for (hue in 0 until 360 step 5) {
+                val pair = AccentColors.derive(AccentColors.fromHue(hue.toFloat()), raised)
+                for (behind in listOf(background, surface, raised)) {
+                    assertTrue("hue $hue on %06X".format(behind), DominantColor.contrast(pair.accent, behind) >= 4.5)
+                }
+                assertTrue(DominantColor.contrast(pair.onAccent, pair.accent) >= 4.5)
+            }
+        }
+    }
+
     @Test fun anAccentThatAlreadyReadsIsLeftAlone() {
         // A clear blue on black with dark text on it needs no change.
         val pair = AccentColors.derive(0x5AA9FF, 0x000000)

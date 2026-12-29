@@ -34,6 +34,21 @@ data class UserPreferences(
     val animationsEnabled: Boolean = true,
     val reducedMotion: Boolean = false,
     val hapticsEnabled: Boolean = true,
+    /** The accent colour chosen instead of the theme's own, as RGB; -1 keeps the theme's. */
+    val accentColor: Int = -1,
+    /** Corner roundness in dp chosen instead of the theme's own; -1 keeps the theme's. */
+    val cornerRadiusDp: Int = -1,
+    // Visualizer
+    /** Saved as `VisualizerStyle.key`. */
+    val visualizerStyle: String = "spectrum",
+    val visualizerSensitivity: Float = 1f,
+    /** 0 is lively, 1 is calm. */
+    val visualizerSmoothing: Float = 0.4f,
+    val visualizerBars: Int = 32,
+    /** Colour the bars across the spectrum instead of in the accent colour. */
+    val visualizerRainbow: Boolean = false,
+    /** How long after a sound is handed to the phone's audio output it is drawn. */
+    val visualizerDelayMs: Int = 120,
     // General
     val openLastMode: Boolean = true,
     val defaultMode: AppMode = AppMode.MUSIC_PLAYER,
@@ -130,6 +145,15 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setCarouselSingleStep(on: Boolean) = store.edit { it[Keys.CAROUSEL_SINGLE_STEP] = on }.unit()
     suspend fun setLyricsTextScale(scale: Float) = store.edit { it[Keys.LYRICS_SCALE] = scale.coerceIn(0.8f, 1.6f) }.unit()
 
+    suspend fun setAccentColor(rgb: Int) = store.edit { it[Keys.ACCENT] = if (rgb < 0) -1 else rgb and 0xFFFFFF }.unit()
+    suspend fun setCornerRadiusDp(dp: Int) = store.edit { it[Keys.CORNERS] = dp.coerceIn(-1, 28) }.unit()
+    suspend fun setVisualizerStyle(key: String) = store.edit { it[Keys.VIS_STYLE] = key }.unit()
+    suspend fun setVisualizerSensitivity(value: Float) = store.edit { it[Keys.VIS_SENSITIVITY] = value.coerceIn(0.5f, 2.5f) }.unit()
+    suspend fun setVisualizerSmoothing(value: Float) = store.edit { it[Keys.VIS_SMOOTHING] = value.coerceIn(0f, 1f) }.unit()
+    suspend fun setVisualizerBars(count: Int) = store.edit { it[Keys.VIS_BARS] = count.coerceIn(8, 48) }.unit()
+    suspend fun setVisualizerRainbow(on: Boolean) = store.edit { it[Keys.VIS_RAINBOW] = on }.unit()
+    suspend fun setVisualizerDelayMs(ms: Int) = store.edit { it[Keys.VIS_DELAY] = ms.coerceIn(0, 600) }.unit()
+
     suspend fun setNowPlayingSnapshot(encoded: String) = store.edit { it[Keys.NOW_PLAYING] = encoded }.unit()
 
     suspend fun setVideoSort(sort: VideoSort, descending: Boolean) = store.edit {
@@ -187,6 +211,14 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             animationsEnabled = prefs[Keys.ANIMATIONS] ?: defaults.animationsEnabled,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
+            accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
+            cornerRadiusDp = prefs[Keys.CORNERS] ?: defaults.cornerRadiusDp,
+            visualizerStyle = prefs[Keys.VIS_STYLE] ?: defaults.visualizerStyle,
+            visualizerSensitivity = prefs[Keys.VIS_SENSITIVITY] ?: defaults.visualizerSensitivity,
+            visualizerSmoothing = prefs[Keys.VIS_SMOOTHING] ?: defaults.visualizerSmoothing,
+            visualizerBars = prefs[Keys.VIS_BARS] ?: defaults.visualizerBars,
+            visualizerRainbow = prefs[Keys.VIS_RAINBOW] ?: defaults.visualizerRainbow,
+            visualizerDelayMs = prefs[Keys.VIS_DELAY] ?: defaults.visualizerDelayMs,
             openLastMode = prefs[Keys.OPEN_LAST_MODE] ?: defaults.openLastMode,
             defaultMode = enumOr(prefs[Keys.DEFAULT_MODE], defaults.defaultMode),
             lastMode = enumOr(prefs[Keys.LAST_MODE], defaults.lastMode),
@@ -241,6 +273,14 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val ANIMATIONS = booleanPreferencesKey("animations_enabled")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
+        val ACCENT = intPreferencesKey("accent_color")
+        val CORNERS = intPreferencesKey("corner_radius_dp")
+        val VIS_STYLE = stringPreferencesKey("visualizer_style")
+        val VIS_SENSITIVITY = floatPreferencesKey("visualizer_sensitivity")
+        val VIS_SMOOTHING = floatPreferencesKey("visualizer_smoothing")
+        val VIS_BARS = intPreferencesKey("visualizer_bars")
+        val VIS_RAINBOW = booleanPreferencesKey("visualizer_rainbow")
+        val VIS_DELAY = intPreferencesKey("visualizer_delay_ms")
         val OPEN_LAST_MODE = booleanPreferencesKey("open_last_mode")
         val DEFAULT_MODE = stringPreferencesKey("default_mode")
         val LAST_MODE = stringPreferencesKey("last_mode")

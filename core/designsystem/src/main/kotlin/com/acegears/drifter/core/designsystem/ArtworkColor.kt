@@ -13,6 +13,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.acegears.drifter.core.common.AccentColors
 import com.acegears.drifter.core.common.DominantColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,3 +54,13 @@ fun contentColorOn(accent: Color): Color = if (accent.luminance() > 0.35f) Color
 fun ThemeSpec.withAccent(accent: Color): ThemeSpec = copy(accent = accent, onAccent = contentColorOn(accent))
 
 private const val SAMPLE_SIZE = 48
+
+/**
+ * This theme with an accent colour the user chose ([rgb], without alpha). The colour is
+ * adjusted only as far as needed to read on the theme's surfaces and to carry readable text;
+ * the raised surface is the hardest of them, so what reads there reads everywhere.
+ */
+fun ThemeSpec.withChosenAccent(rgb: Int): ThemeSpec {
+    val pair = AccentColors.derive(rgb, surfaceRaised.toArgb() and 0xFFFFFF)
+    return copy(accent = Color(0xFF000000.toInt() or pair.accent), onAccent = Color(0xFF000000.toInt() or pair.onAccent))
+}

@@ -129,6 +129,9 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
     private val between = FloatArray(BANDS)
     private val tiltDb = FloatArray(BANDS)
 
+    /** 0 for a bass band, 1 for the middle, 2 for treble. */
+    private val region = IntArray(BANDS)
+
     private val ring = Array(RING) { AnalysisFrame() }
 
     @Volatile
@@ -161,6 +164,11 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
             }
             // Music carries less energy the higher it goes; this brings the top up to match the eye's expectation.
             tiltDb[band] = TILT_DB_PER_OCTAVE * log2(sqrt(low * high) / 1000f)
+            region[band] = when {
+                bandCentreHz(band) < BASS_TOP_HZ -> 0
+                bandCentreHz(band) < MID_TOP_HZ -> 1
+                else -> 2
+            }
         }
     }
 
@@ -206,6 +214,17 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
         if (lead > MAX_LEAD_NANOS) playNanos = wallNanos.toDouble() + MAX_LEAD_NANOS
         if (lead < 0) playNanos = wallNanos.toDouble()
         leadNanos = (playNanos - wallNanos).toLong()
+    }
+
+    /**
+     * Notes that [frames] samples arrived without looking at them. The clock stays right, so
+     * the first frame analysed when someone starts looking is stamped correctly.
+     */
+    fun skip(frames: Int, wallNanos: Long, speed: Float) {
+        beginBlock(wallNanos, speed)
+        playNanos += stepNanos * frames
+        filled = 0
+        endBlock(wallNanos)
     }
 
     /** After a seek or a new track: what was queued is gone, and the next sound is heard at once. */
@@ -299,10 +318,9 @@ class AudioAnalyzer(val sampleRate: Int, val channels: Int) {
             val rise = value - previous[band]
             if (rise > 0f) flux += rise
             previous[band] = value
-            val centre = bandCentreHz(band)
-            when {
-                centre < BASS_TOP_HZ -> if (value > bass) bass = value
-                centre < MID_TOP_HZ -> if (value > mid) mid = value
+            when (region[band]) {
+                0 -> if (value > bass) bass = value
+                1 -> if (value > mid) mid = value
                 else -> if (value > treble) treble = value
             }
         }

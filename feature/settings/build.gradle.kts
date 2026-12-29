@@ -24,6 +24,8 @@ android {
 
 dependencies {
     implementation(project(":core:model"))
+    implementation(project(":core:common"))
+    implementation(project(":media:dsp"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:datastore"))
     implementation(project(":media:library"))

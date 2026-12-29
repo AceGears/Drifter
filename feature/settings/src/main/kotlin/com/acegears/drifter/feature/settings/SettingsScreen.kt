@@ -99,6 +99,8 @@ fun SettingsScreen(
             if (loaded != null) {
                 LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xxl)) {
                     appearance(loaded, viewModel)
+                    personalise(loaded, viewModel)
+                    visualizer(loaded, viewModel)
                     general(loaded, viewModel)
                     carousel(loaded, viewModel)
                     item(key = "player-header") { SectionHeader("Music player") }

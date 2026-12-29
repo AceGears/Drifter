@@ -32,6 +32,7 @@ import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
+import com.acegears.drifter.core.designsystem.withChosenAccent
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import com.acegears.drifter.feature.videoplayer.PictureInPictureState
@@ -141,8 +142,16 @@ class MainActivity : ComponentActivity() {
                 uri = if (baseSpec.id == ThemeId.ADAPTIVE_ARTWORK) playing.artworkUri else "",
                 background = baseSpec.background,
             )
-            val spec = remember(baseSpec, artworkAccent) {
-                if (artworkAccent != null) baseSpec.withAccent(artworkAccent) else baseSpec
+            val chosenAccent = loaded?.accentColor ?: -1
+            val chosenCorners = loaded?.cornerRadiusDp ?: -1
+            val spec = remember(baseSpec, artworkAccent, chosenAccent, chosenCorners) {
+                val coloured = when {
+                    artworkAccent != null -> baseSpec.withAccent(artworkAccent)
+                    // The Adaptive Artwork theme exists to take its colour from the artwork.
+                    chosenAccent >= 0 && baseSpec.id != ThemeId.ADAPTIVE_ARTWORK -> baseSpec.withChosenAccent(chosenAccent)
+                    else -> baseSpec
+                }
+                if (chosenCorners >= 0) coloured.copy(cornerRadiusDp = chosenCorners) else coloured
             }
 
             // Status and navigation bar icons must contrast with the theme behind them.

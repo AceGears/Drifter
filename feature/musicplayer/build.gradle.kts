@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":media:library"))
     implementation(project(":media:playback"))
+    implementation(project(":feature:visualizer"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
