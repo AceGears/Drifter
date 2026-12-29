@@ -152,6 +152,58 @@ object ClipLook {
         return if (clip.quarterTurns % 2 == 0) FrameSize(width, height) else FrameSize(height, width)
     }
 
+    /**
+     * The clip's crop as it lies on the picture the user sees (flipped and turned): the part
+     * kept, as fractions of that picture before cropping.
+     */
+    fun cropAsSeen(clip: Clip): CropRect = toSeen(clip.crop, clip)
+
+    /** The crop to store for a clip so that [seen], measured on the picture as shown, is what is kept. */
+    fun cropInFile(seen: CropRect, clip: Clip): CropRect {
+        var rect = seen
+        // Back through the turn, anticlockwise: a point (x, y) came from (y, 1 - x).
+        repeat(clip.quarterTurns % 4) { rect = rect(rect.top, 1 - rect.right, rect.bottom, 1 - rect.left) }
+        return flipped(rect, clip)
+    }
+
+    private fun toSeen(crop: CropRect, clip: Clip): CropRect {
+        var rect = flipped(crop, clip)
+        // One quarter turn clockwise takes a point (x, y) to (1 - y, x).
+        repeat(clip.quarterTurns % 4) { rect = rect(1 - rect.bottom, rect.left, 1 - rect.top, rect.right) }
+        return rect
+    }
+
+    private fun flipped(crop: CropRect, clip: Clip): CropRect = rect(
+        if (clip.flipHorizontal) 1 - crop.right else crop.left,
+        if (clip.flipVertical) 1 - crop.bottom else crop.top,
+        if (clip.flipHorizontal) 1 - crop.left else crop.right,
+        if (clip.flipVertical) 1 - crop.top else crop.bottom,
+    )
+
+    private fun rect(left: Float, top: Float, right: Float, bottom: Float) = CropRect(left, top, right, bottom)
+
+    /** What has been done to a clip, in a few words for a list; empty for a clip as it is in its file. */
+    fun summary(clip: Clip): String {
+        val parts = ArrayList<String>()
+        if (clip.speed != 1f) parts += "${number(clip.speed)}× speed"
+        if (clip.volume != 1f) parts += "volume ${(clip.volume * 100).roundToInt()} %"
+        if (clip.fadeInMs > 0 || clip.fadeOutMs > 0) parts += "fades"
+        if (clip.quarterTurns != 0) parts += "turned"
+        if (clip.flipHorizontal || clip.flipVertical) parts += "mirrored"
+        if (clip.crop != CropRect.FULL) parts += "cropped"
+        return parts.joinToString(" · ")
+    }
+
+    /** 2, 1.5 or 0.25: a factor without needless zeros. */
+    fun number(value: Float): String {
+        val hundredths = (value * 100).roundToInt()
+        return when {
+            hundredths % 100 == 0 -> (hundredths / 100).toString()
+            hundredths % 10 == 0 -> "${hundredths / 100}.${hundredths % 100 / 10}"
+            else -> "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}"
+        }
+    }
+
     /** True when the picture is exactly the source's. */
     fun isUntouched(clip: Clip): Boolean =
         clip.quarterTurns == 0 && !clip.flipHorizontal && !clip.flipVertical && clip.crop == CropRect.FULL
@@ -275,6 +327,10 @@ object ProjectEditor {
     /** Sets the part of the picture that is kept, held inside the picture and no smaller than [CropRect.MIN_SIDE]. */
     fun setCrop(project: Project, clipId: String, crop: CropRect): Project =
         update(project, clipId) { sanitize(it.copy(crop = crop)) }
+
+    /** Sets the crop from [seen], the part to keep measured on the picture as it is shown (flipped and turned). */
+    fun setCropAsSeen(project: Project, clipId: String, seen: CropRect): Project =
+        update(project, clipId) { sanitize(it.copy(crop = ClipLook.cropInFile(sanitize(seen), it))) }
 
     /** Puts a clip's picture back as it is in the file: no crop, turn or flip. Sound and speed are kept. */
     fun resetLook(project: Project, clipId: String): Project =

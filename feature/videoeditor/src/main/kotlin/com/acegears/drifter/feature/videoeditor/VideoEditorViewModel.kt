@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.CanvasShape
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.EditHistory
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectEditor
@@ -142,6 +143,38 @@ class VideoEditorViewModel @Inject constructor(
             val clip = project.clips.firstOrNull { it.id == clipId } ?: return@edit project
             ProjectEditor.setMuted(project, clipId, !clip.muted)
         }
+    }
+
+    fun setVolume(clipId: String, volume: Float) {
+        edit { ProjectEditor.setVolume(it, clipId, volume) }
+    }
+
+    fun setFades(clipId: String, fadeInMs: Long, fadeOutMs: Long) {
+        edit { ProjectEditor.setFades(it, clipId, fadeInMs, fadeOutMs) }
+    }
+
+    /** Changes how fast a clip plays. The clip changes length, so the playhead goes to its start. */
+    fun setSpeed(clipId: String, speed: Float) {
+        edit(positionAfter = { Timeline.startOf(it, clipId) ?: 0 }) { ProjectEditor.setSpeed(it, clipId, speed) }
+    }
+
+    /** Turns a clip's picture a quarter: clockwise for 1, the other way for -1. */
+    fun turn(clipId: String, quarterTurns: Int) {
+        edit { ProjectEditor.rotate(it, clipId, quarterTurns) }
+    }
+
+    /** Mirrors a clip's picture as it is seen: left to right, or top to bottom. */
+    fun flip(clipId: String, horizontal: Boolean) {
+        edit { ProjectEditor.flipAsSeen(it, clipId, horizontal) }
+    }
+
+    /** Keeps [seen] of a clip's picture, measured on the picture as it is shown. */
+    fun setCrop(clipId: String, seen: CropRect) {
+        edit { ProjectEditor.setCropAsSeen(it, clipId, seen) }
+    }
+
+    fun resetLook(clipId: String) {
+        edit { ProjectEditor.resetLook(it, clipId) }
     }
 
     fun duplicate(clipId: String) {

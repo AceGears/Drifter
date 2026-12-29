@@ -79,7 +79,7 @@ fun VideoEditorScreen(
     val preview by viewModel.previewState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var picking by rememberSaveable { mutableStateOf(false) }
-    var trimming by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf(ClipPanel.NONE) }
     var renaming by rememberSaveable { mutableStateOf(false) }
 
     // Nothing open, for example after the project failed to load and was dismissed: nothing to show.
@@ -99,7 +99,7 @@ fun VideoEditorScreen(
     BackHandler(enabled = !isCovered) {
         when {
             picking -> picking = false
-            trimming -> trimming = false
+            panel != ClipPanel.NONE -> panel = ClipPanel.NONE
             else -> onClose()
         }
     }
@@ -169,8 +169,8 @@ fun VideoEditorScreen(
                         project = project,
                         preview = preview,
                         viewModel = viewModel,
-                        trimming = trimming,
-                        onTrimming = { trimming = it },
+                        panel = panel,
+                        onPanel = { panel = it },
                         onAddFromLibrary = { picking = true },
                         onAddFiles = { addFiles.launch(arrayOf("video/*")) },
                         modifier = controlsModifier,

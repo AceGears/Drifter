@@ -229,6 +229,76 @@ class ClipToolsForExportTest {
     }
 }
 
+class CropAsSeenTest {
+    private val one = project(clip("a", width = 1920, height = 1080))
+    private fun assertRect(expected: CropRect, actual: CropRect) {
+        val text = "expected $expected, got $actual"
+        assertEquals(text, expected.left, actual.left, 1e-5f)
+        assertEquals(text, expected.top, actual.top, 1e-5f)
+        assertEquals(text, expected.right, actual.right, 1e-5f)
+        assertEquals(text, expected.bottom, actual.bottom, 1e-5f)
+    }
+
+    @Test fun onAnUprightPictureWhatIsSeenIsWhatIsInTheFile() {
+        val leftHalf = CropRect(0f, 0f, 0.5f, 1f)
+        val cropped = ProjectEditor.setCropAsSeen(one, "a", leftHalf).clip("a")
+        assertRect(leftHalf, cropped.crop)
+        assertRect(leftHalf, ClipLook.cropAsSeen(cropped))
+    }
+
+    @Test fun onATurnedPictureTheLeftHalfSeenIsTheBottomHalfOfTheFile() {
+        // Turned clockwise, the file's bottom edge stands on the left.
+        val turned = ProjectEditor.rotate(one, "a", 1)
+        val cropped = ProjectEditor.setCropAsSeen(turned, "a", CropRect(0f, 0f, 0.5f, 1f)).clip("a")
+        assertRect(CropRect(0f, 0.5f, 1f, 1f), cropped.crop)
+        assertRect(CropRect(0f, 0f, 0.5f, 1f), ClipLook.cropAsSeen(cropped))
+    }
+
+    @Test fun onAMirroredPictureTheLeftSeenIsTheRightOfTheFile() {
+        val flipped = ProjectEditor.setFlip(one, "a", horizontal = true, vertical = false)
+        val cropped = ProjectEditor.setCropAsSeen(flipped, "a", CropRect(0f, 0f, 0.25f, 1f)).clip("a")
+        assertRect(CropRect(0.75f, 0f, 1f, 1f), cropped.crop)
+    }
+
+    @Test fun whatIsSeenAndWhatIsStoredAgreeForEveryTurnAndFlip() {
+        val seen = CropRect(0.1f, 0.2f, 0.7f, 0.9f)
+        for (turns in 0..3) for (horizontal in listOf(false, true)) for (vertical in listOf(false, true)) {
+            var changed = ProjectEditor.rotate(one, "a", turns)
+            changed = ProjectEditor.setFlip(changed, "a", horizontal, vertical)
+            val cropped = ProjectEditor.setCropAsSeen(changed, "a", seen).clip("a")
+            assertRect(seen, ClipLook.cropAsSeen(cropped))
+        }
+    }
+
+    @Test fun turningACroppedPictureKeepsTheSamePartOfIt() {
+        // The crop belongs to the file, so a turn afterwards shows the same part, turned.
+        val cropped = ProjectEditor.setCropAsSeen(one, "a", CropRect(0f, 0f, 0.5f, 1f))
+        val turned = ProjectEditor.rotate(cropped, "a", 1).clip("a")
+        assertRect(CropRect(0f, 0f, 0.5f, 1f), turned.crop)
+        assertRect(CropRect(0f, 0f, 1f, 0.5f), ClipLook.cropAsSeen(turned))
+    }
+}
+
+class ClipSummaryTest {
+    private val one = project(clip("a", 0, 10_000))
+
+    @Test fun anUntouchedClipHasNothingToSay() {
+        assertEquals("", ClipLook.summary(one.clip("a")))
+    }
+
+    @Test fun everyChangeIsNamedInWords() {
+        var changed = ProjectEditor.setSpeed(one, "a", 2f)
+        changed = ProjectEditor.setVolume(changed, "a", 0.5f)
+        changed = ProjectEditor.setFades(changed, "a", 1_000, 0)
+        changed = ProjectEditor.rotate(changed, "a", 1)
+        changed = ProjectEditor.setFlip(changed, "a", horizontal = true, vertical = false)
+        changed = ProjectEditor.setCrop(changed, "a", CropRect(0f, 0f, 0.5f, 1f))
+        assertEquals("2× speed · volume 50 % · fades · turned · mirrored · cropped", ClipLook.summary(changed.clip("a")))
+        assertEquals("0.25× speed", ClipLook.summary(ProjectEditor.setSpeed(one, "a", 0.25f).clip("a")))
+        assertEquals("1.5× speed", ClipLook.summary(ProjectEditor.setSpeed(one, "a", 1.5f).clip("a")))
+    }
+}
+
 class PreviewFrameTest {
     @Test fun thePreviewsFrameIsTheExportsShapeAtAModestSize() {
         // Several clips: the export's canvas, 1920 x 1080, brought down to the preview's limit.

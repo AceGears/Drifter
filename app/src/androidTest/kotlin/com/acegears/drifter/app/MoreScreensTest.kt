@@ -1,5 +1,6 @@
 package com.acegears.drifter.app
 
+import android.Manifest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -24,6 +25,7 @@ import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -50,7 +52,7 @@ class MoreScreensTest {
     @Before
     fun allowWhatAUserWould() {
         assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
-        allow(readAudioPermission, readVideoPermission)
+        allow(readAudioPermission, readVideoPermission, Manifest.permission.POST_NOTIFICATIONS)
         removeEverything()
         emptyTheQueue()
     }
@@ -66,6 +68,7 @@ class MoreScreensTest {
     private fun removeEverything() {
         TestMedia.removeFromLibrary(appContext, "audio/x-wav", toneFolder, tone)
         TestMedia.removeFromLibrary(appContext, "video/mp4", clipFolder, clip)
+        TestMedia.removeFromLibrary(appContext, "video/mp4", "Movies/Drifter", clip)
     }
 
     private fun shows(text: String, substring: Boolean = false) =
@@ -162,6 +165,71 @@ class MoreScreensTest {
         assertTrue("the preview reported a failure", !shows("cannot be", substring = true))
         compose.onNode(hasContentDescription("Close the editor")).performClick()
         compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+    }
+
+    @Test
+    fun theClipToolsChangeTheClipAndWhatIsExported() {
+        openTheEditorWithOneClip()
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Speed") && shows("Sound") && shows("Picture") }
+
+        // Twice as fast: the six seconds become three, and the clip says what was done to it.
+        press("Speed")
+        compose.waitFor("the speeds") { shows("2×") && shows("0.5×") }
+        press("2×")
+        compose.waitFor("the project at half its length") { shows("0:00 / 0:03") && shows("2× speed", substring = true) }
+        press("Done")
+
+        // The picture: turned, mirrored, and put back.
+        press("Picture")
+        compose.waitFor("the picture's tools") { shows("Turn right") && shows("Mirror") && shows("Crop") }
+        press("Turn right")
+        compose.waitFor("the clip to say it is turned") { shows("turned", substring = true) }
+        press("Mirror")
+        compose.waitFor("the clip to say it is mirrored") { shows("mirrored", substring = true) }
+        press("Crop")
+        compose.waitFor("the four sides to cut") { says("Cut from the left") && says("Cut from the bottom") }
+        compose.onNode(hasContentDescription("Cut from the left")).performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        compose.waitFor("the clip to say it is cropped") { shows("cropped", substring = true) }
+        press("Done")
+        compose.waitFor("the picture's tools again") { shows("Reset picture") }
+        press("Reset picture")
+        compose.waitFor("the picture as it was") {
+            !shows("turned", substring = true) && !shows("mirrored", substring = true) && !shows("cropped", substring = true)
+        }
+        press("Done")
+
+        // The sound: half as loud.
+        press("Sound")
+        compose.waitFor("the sound's tools") { says("Clip volume") && says("Fade in") && says("Fade out") }
+        compose.onNode(hasContentDescription("Clip volume")).performSemanticsAction(SemanticsActions.SetProgress) { it(0.5f) }
+        compose.waitFor("the clip to say its volume") { shows("volume 50 %", substring = true) }
+        press("Done")
+
+        // The preview plays the changed clip.
+        compose.onNode(hasContentDescription("Preview")).performClick()
+        compose.waitFor("the preview to be playing the faster clip", timeoutMs = 90_000) {
+            !shows("0:00 / 0:03") && !shows("cannot be", substring = true)
+        }
+        compose.onNode(hasContentDescription("Preview")).performClick()
+
+        // And the export is the three seconds, as a new file; the original is as it was.
+        val original = TestMedia.findInLibrary(appContext, "video/mp4", clipFolder, clip).map { it.sizeBytes }
+        press("Export")
+        compose.waitFor("the export screen") { shows("File name") || compose.onAllNodes(hasText("Export") and hasClickAction()).fetchSemanticsNodes().size >= 2 }
+        val export = compose.onAllNodes(hasText("Export") and hasClickAction()).onLast()
+        runCatching { export.performScrollTo() }
+        export.performClick()
+        compose.waitFor("the exports list") { shows("Exports and projects") }
+        compose.waitFor("the exported file in the phone's library", timeoutMs = 180_000) {
+            TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", clip).isNotEmpty()
+        }
+        compose.waitFor("the library to know the file's length", timeoutMs = 30_000) {
+            TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", clip).all { it.durationMs > 0 }
+        }
+        val made = TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", clip).single()
+        assertTrue("length ${made.durationMs} ms", made.durationMs in 2_600L..3_400L)
+        assertEquals(original, TestMedia.findInLibrary(appContext, "video/mp4", clipFolder, clip).map { it.sizeBytes })
     }
 
     @Test

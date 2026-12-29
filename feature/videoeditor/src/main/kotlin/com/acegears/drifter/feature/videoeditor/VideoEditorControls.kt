@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.acegears.drifter.core.common.CanvasShape
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.ClipLook
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.common.Timeline
@@ -49,6 +50,9 @@ import java.util.Locale
 private val ZOOM_STEPS = listOf(2, 4, 8, 16, 32, 64, 128)
 private const val DEFAULT_ZOOM = 2
 
+/** Which of the selected clip's tools is open below the timeline; one at a time. */
+enum class ClipPanel { NONE, TRIM, SOUND, SPEED, PICTURE }
+
 /** Everything below the picture: transport, the timeline and the tools for the selected clip. */
 @Composable
 internal fun EditorControls(
@@ -56,8 +60,8 @@ internal fun EditorControls(
     project: Project,
     preview: PreviewState,
     viewModel: VideoEditorViewModel,
-    trimming: Boolean,
-    onTrimming: (Boolean) -> Unit,
+    panel: ClipPanel,
+    onPanel: (ClipPanel) -> Unit,
     onAddFromLibrary: () -> Unit,
     onAddFiles: () -> Unit,
     modifier: Modifier = Modifier,
@@ -104,19 +108,34 @@ internal fun EditorControls(
             Note("The last save of this project was damaged, so the save before it was opened. Check that the clips are as you left them.", error = true)
         }
 
-        if (trimming && selected != null) {
-            TrimPanel(
-                clip = selected,
+        val close = { onPanel(ClipPanel.NONE) }
+        when (if (selected == null) ClipPanel.NONE else panel) {
+            ClipPanel.TRIM -> TrimPanel(
+                clip = selected!!,
                 onTrim = { from, to, showEnd -> viewModel.trim(selected.id, from, to, showEnd) },
-                onDone = { onTrimming(false) },
+                onDone = close,
             )
-        } else {
-            ClipTools(
+            ClipPanel.SOUND -> SoundPanel(
+                clip = selected!!,
+                onVolume = { viewModel.setVolume(selected.id, it) },
+                onFades = { fadeIn, fadeOut -> viewModel.setFades(selected.id, fadeIn, fadeOut) },
+                onDone = close,
+            )
+            ClipPanel.SPEED -> SpeedPanel(clip = selected!!, onSpeed = { viewModel.setSpeed(selected.id, it) }, onDone = close)
+            ClipPanel.PICTURE -> PicturePanel(
+                clip = selected!!,
+                onTurn = { viewModel.turn(selected.id, it) },
+                onFlip = { viewModel.flip(selected.id, it) },
+                onCrop = { viewModel.setCrop(selected.id, it) },
+                onReset = { viewModel.resetLook(selected.id) },
+                onDone = close,
+            )
+            ClipPanel.NONE -> ClipTools(
                 selected = selected,
                 missing = selected != null && selected.sourceUri in ui.missingSources,
                 adding = ui.adding,
                 viewModel = viewModel,
-                onTrim = { onTrimming(true) },
+                onPanel = onPanel,
                 onAddFromLibrary = onAddFromLibrary,
                 onAddFiles = onAddFiles,
             )
@@ -192,7 +211,7 @@ private fun ClipTools(
     missing: Boolean,
     adding: Boolean,
     viewModel: VideoEditorViewModel,
-    onTrim: () -> Unit,
+    onPanel: (ClipPanel) -> Unit,
     onAddFromLibrary: () -> Unit,
     onAddFiles: () -> Unit,
 ) {
@@ -230,7 +249,10 @@ private fun ClipTools(
         if (selected != null) {
             if (missing) FilledTonalButton(onClick = { replace.launch(arrayOf("video/*")) }) { Text("Replace file") }
             TextButton(onClick = viewModel::splitAtPlayhead, enabled = !missing) { Text("Split") }
-            TextButton(onClick = onTrim, enabled = !missing) { Text("Trim") }
+            TextButton(onClick = { onPanel(ClipPanel.TRIM) }, enabled = !missing) { Text("Trim") }
+            TextButton(onClick = { onPanel(ClipPanel.SPEED) }) { Text("Speed") }
+            TextButton(onClick = { onPanel(ClipPanel.SOUND) }) { Text("Sound") }
+            TextButton(onClick = { onPanel(ClipPanel.PICTURE) }) { Text("Picture") }
             TextButton(onClick = { viewModel.toggleMute(selected.id) }) { Text(if (selected.muted) "Unmute" else "Mute") }
             TextButton(onClick = { viewModel.duplicate(selected.id) }) { Text("Duplicate") }
             TextButton(onClick = { viewModel.move(selected.id, -1) }) { Text("Move earlier") }
@@ -242,7 +264,9 @@ private fun ClipTools(
         Note("Tap a clip to select it. Split cuts the clip under the playhead in two.", error = false)
     } else {
         val size = if (selected.width > 0 && selected.height > 0) " · ${selected.width} × ${selected.height}" else ""
-        Note("${selected.sourceName.ifEmpty { "Unnamed video" }} · ${precise(selected.startMs)} to ${precise(selected.endMs)}$size", error = false)
+        // What has been done to the clip, in words: the picture alone does not say that a clip is quieter.
+        val changes = ClipLook.summary(selected).let { if (it.isEmpty()) "" else " · $it" }
+        Note("${selected.sourceName.ifEmpty { "Unnamed video" }} · ${precise(selected.startMs)} to ${precise(selected.endMs)}$size$changes", error = false)
     }
 }
 
@@ -305,7 +329,7 @@ private fun Nudge(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Note(text: String, error: Boolean) {
+internal fun Note(text: String, error: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
