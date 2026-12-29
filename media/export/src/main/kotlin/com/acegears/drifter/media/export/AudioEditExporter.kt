@@ -235,7 +235,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                             val bytes = ByteArray(info.size)
                             data.get(bytes)
                             // Android 8's encoder hands its opening block over as ordinary data, at the front of what it writes.
-                            if (!opened && Flac.describe(bytes) != null) opened = true
+                            if (!opened && bytes.size >= 4 && bytes[0] == 'f'.code.toByte() && bytes[1] == 'L'.code.toByte() && bytes[2] == 'a'.code.toByte() && bytes[3] == 'C'.code.toByte()) opened = true
                             // Frames before any opening block would make a file nothing can read.
                             check(opened) { "The FLAC encoder gave frames before its opening block" }
                             out.write(bytes)
