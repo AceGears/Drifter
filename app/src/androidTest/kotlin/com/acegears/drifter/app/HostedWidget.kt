@@ -4,8 +4,10 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -95,7 +97,13 @@ internal class HostedWidget private constructor(private val host: AppWidgetHost,
             var view: AppWidgetHostView? = null
             instrumentation.runOnMainSync {
                 host.startListening()
-                view = host.createView(appContext, id, provider)
+                view = host.createView(appContext, id, provider).also {
+                    // A launcher tells the widget how large its place is; without this the
+                    // smallest of the widget's layouts is the one that gets drawn.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        it.updateAppWidgetSize(size, listOf(SizeF(widthDp.toFloat(), heightDp.toFloat())))
+                    }
+                }
             }
             return HostedWidget(host, id, view!!)
         }

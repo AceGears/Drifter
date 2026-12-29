@@ -36,7 +36,10 @@ class LargeTextTest {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
     }
 
-    /** The words of every text on screen that is cut off or shortened with an ellipsis. */
+    /**
+     * Every text on screen that does not fit its place, with how: E shortened with an
+     * ellipsis, H cut off at the bottom, W cut off at the side.
+     */
     private fun cutOff(): List<String> {
         val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -44,34 +47,53 @@ class LargeTextTest {
             texts.mapNotNull { node ->
                 val layouts = ArrayList<TextLayoutResult>()
                 node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                val layout = layouts.firstOrNull() ?: return@mapNotNull null
                 val words = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
-                words.takeIf { layouts.firstOrNull()?.hasVisualOverflow == true && it.isNotBlank() }
+                val how = buildString {
+                    if ((0 until layout.lineCount).any { layout.isLineEllipsized(it) }) append('E')
+                    if (layout.multiParagraph.didExceedMaxLines || layout.multiParagraph.height - layout.size.height > 1f) append('H')
+                    if (layout.multiParagraph.width - layout.size.width > 1f) append('W')
+                }
+                if (how.isEmpty() || words.isBlank()) null else "$words [$how]"
             }
         }
     }
 
+    /** What is cut off on each mode's first screen with the phone's font size at [scale]. */
+    private fun survey(scale: String): Map<String, List<String>> {
+        shell("settings put system font_scale $scale")
+        Thread.sleep(1_500)
+        val found = LinkedHashMap<String, List<String>>()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+            for (label in labels) {
+                compose.onNode(hasText(label) and isSelectable()).performClick()
+                compose.waitForIdle()
+                found[label] = cutOff()
+            }
+        }
+        return found
+    }
+
+    private val labels = AppMode.entries.map { it.shortLabel }
+
     @Test
     fun atTheLargestFontSizeTheTabsStillFit() {
-        val labels = AppMode.entries.map { it.shortLabel }
-        val report = StringBuilder("Text that does not fit at 200 % font size, by mode (first screen only):\n")
-        val cutTabs = ArrayList<String>()
-        shell("settings put system font_scale 2.0")
-        Thread.sleep(1_500)
+        val report = StringBuilder()
+        var large: Map<String, List<String>> = emptyMap()
         try {
-            ActivityScenario.launch(MainActivity::class.java).use {
-                compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
-                for (label in labels) {
-                    compose.onNode(hasText(label) and isSelectable()).performClick()
-                    compose.waitForIdle()
-                    val cut = cutOff()
-                    report.append("$label: ").append(if (cut.isEmpty()) "nothing" else cut.joinToString(" | ")).append('\n')
-                    cutTabs += cut.filter { it in labels }
-                }
-            }
+            val normal = survey("1.0")
+            large = survey("2.0")
+            report.append("Text that does not fit its place, on each mode's first screen. E: shortened with an ellipsis, H: cut off at the bottom, W: cut off at the side.\n")
+            report.append("At the normal font size:\n")
+            normal.forEach { (mode, cut) -> report.append("  $mode: ").append(if (cut.isEmpty()) "nothing" else cut.joinToString(" | ")).append('\n') }
+            report.append("At the largest font size (200 %):\n")
+            large.forEach { (mode, cut) -> report.append("  $mode: ").append(if (cut.isEmpty()) "nothing" else cut.joinToString(" | ")).append('\n') }
         } finally {
             shell("settings put system font_scale 1.0")
             TestMedia.writeReport(appContext, "large-text.txt", report.toString())
         }
-        assertTrue("tab labels cut off at the largest font size: ${cutTabs.distinct()}", cutTabs.isEmpty())
+        val cutTabs = large.values.flatten().filter { entry -> labels.any { entry.startsWith("$it [") } }.distinct()
+        assertTrue("tab labels cut off at the largest font size: $cutTabs", cutTabs.isEmpty())
     }
 }

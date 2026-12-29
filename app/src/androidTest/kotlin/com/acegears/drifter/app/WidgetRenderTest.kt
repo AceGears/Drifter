@@ -19,19 +19,23 @@ class WidgetRenderTest {
         }
     }
 
-    private fun assertDrawn(seen: List<String>) {
-        // Either nothing has been played yet, and the widget says so, or it shows its controls.
+    /**
+     * Either nothing has been played yet, and the widget says so, or it shows its controls;
+     * the larger layouts then show more of them than the smallest.
+     */
+    private fun assertDrawn(seen: List<String>, fullControls: Boolean) {
         val invitation = "Drifter" in seen && "Tap to choose music" in seen
-        val controls = "Play" in seen || "Pause" in seen
-        assertTrue("the widget drew: $seen", invitation || controls)
+        val transport = ("Play" in seen || "Pause" in seen) && "Next track" in seen && "Previous track" in seen
+        val extras = seen.any { it.startsWith("Shuffle is") } && seen.any { it.startsWith("Repeat") }
+        assertTrue("the widget drew: $seen", invitation || (transport && (extras || !fullControls)))
     }
 
     @Test
-    fun theWideWidgetDraws() = assertDrawn(drawn(widthDp = 300, heightDp = 140))
+    fun theSmallestWidgetDraws() = assertDrawn(drawn(widthDp = 120, heightDp = 48), fullControls = false)
 
     @Test
-    fun theSmallestWidgetDraws() = assertDrawn(drawn(widthDp = 120, heightDp = 48))
+    fun theWideWidgetDraws() = assertDrawn(drawn(widthDp = 300, heightDp = 140), fullControls = true)
 
     @Test
-    fun theLargestWidgetDraws() = assertDrawn(drawn(widthDp = 300, heightDp = 300))
+    fun theLargestWidgetDraws() = assertDrawn(drawn(widthDp = 300, heightDp = 300), fullControls = true)
 }
