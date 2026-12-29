@@ -46,6 +46,10 @@ object ProjectCodec {
                     "semitones" to edit.speed.semitones,
                     "smooth" to edit.smoothCuts,
                     "tone" to edit.tone.encode(),
+                    // The files the source is made of, once there is more than the project's one clip.
+                    "parts" to edit.parts.map { part ->
+                        linkedMapOf("uri" to part.uri, "name" to part.name, "rate" to part.sampleRate.toLong(), "channels" to part.channels.toLong(), "frames" to part.frames)
+                    },
                     // One row per piece: source start, source end, silence, level at start, level at end, reversed.
                     "segments" to edit.segments.map {
                         listOf(it.sourceStart, it.sourceEnd, it.silence, it.ampStart.toDouble(), it.ampEnd.toDouble(), it.reversed)
@@ -187,7 +191,19 @@ object ProjectCodec {
         // So did smoothing at cuts and the equalizer; without them an edit is exact and flat.
         val smooth = map["smooth"] == true
         val tone = AudioEditor.setTone(AudioEdit(rate, channels, frames, segments), EffectSettings.decode(map["tone"] as? String ?: "")).tone
-        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone)
+        // Joined files, later still. Their lengths must add up to the source the pieces count in.
+        val parts = (map["parts"] as? List<*> ?: emptyList<Any?>()).map { row ->
+            val part = row as? Map<*, *> ?: return null
+            AudioPart(
+                uri = part["uri"] as? String ?: return null,
+                name = part["name"] as? String ?: "",
+                sampleRate = part.long("rate")?.toInt()?.takeIf { it in 1..768_000 } ?: return null,
+                channels = part.long("channels")?.toInt()?.takeIf { it in 1..2 } ?: return null,
+                frames = part.long("frames")?.takeIf { it > 0 } ?: return null,
+            )
+        }
+        if (parts.size > AudioSources.MAX_PARTS || (parts.isNotEmpty() && AudioSources.frames(parts, rate) != frames)) return null
+        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone, parts)
     }
 
     /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */

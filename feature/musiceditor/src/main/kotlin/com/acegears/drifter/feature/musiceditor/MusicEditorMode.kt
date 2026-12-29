@@ -202,9 +202,10 @@ fun MusicEditorMode(
             }
             item(key = "scope") {
                 Note(
-                    "The editor works on one sound at a time: trim, cut, silence, duplicate, copy and paste, reverse, volume, " +
-                        "normalize and fades, with undo, and export to M4A or WAV. Mixing several tracks, effects, speed and " +
-                        "pitch are not built yet. Sounds up to 30 minutes can be opened.",
+                    "The editor works on one track: trim, cut, silence, duplicate, copy and paste, reverse, volume, normalize " +
+                        "and fades; tempo, pitch and an equalizer for the whole sound; other sounds joined to the end; undo; " +
+                        "and export to M4A, FLAC or WAV. Mixing several tracks and other effects are not built yet. " +
+                        "Each sound can be up to 30 minutes long.",
                 )
             }
         }
@@ -212,7 +213,7 @@ fun MusicEditorMode(
 }
 
 @Composable
-private fun LibraryPicker(viewModel: MusicEditorHomeViewModel, onBack: () -> Unit, onPick: (Track) -> Unit, modifier: Modifier = Modifier) {
+internal fun LibraryPicker(viewModel: MusicEditorHomeViewModel, onBack: () -> Unit, onPick: (Track) -> Unit, modifier: Modifier = Modifier) {
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(tracks, query) {

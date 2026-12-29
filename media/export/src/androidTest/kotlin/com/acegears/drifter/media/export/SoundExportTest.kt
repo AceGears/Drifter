@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioPart
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.FlacInfo
@@ -265,6 +266,51 @@ class SoundExportTest {
         val reach = rate * 5 / 1_000
         assertArrayEquals(plain.copyOfRange(0, 1_028 - reach), smooth.copyOfRange(0, 1_028 - reach))
         assertArrayEquals(plain.copyOfRange(1_028, plain.size), smooth.copyOfRange(1_028, smooth.size))
+    }
+
+    /** A second sound to join: half a second of a higher tone, in one channel at half the rate. */
+    private fun secondSound(): Pair<File, AudioPart> {
+        val file = TestMedia.scratch(context, "tone-high.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(rate / 4, rate / 2, 1, hertz = 880.0), rate / 2, 1)
+        return file to AudioPart(Uri.fromFile(file).toString(), "tone-high.wav", rate / 2, 1, rate / 4L)
+    }
+
+    private fun firstPart() = AudioPart(Uri.fromFile(source).toString(), "tone.wav", rate, channels, frames.toLong())
+
+    @Test
+    fun twoSoundsOfDifferentKindsAreJoinedIntoOne() = runBlocking {
+        val (_, high) = secondSound()
+        val joined = AudioEditor.appendSource(AudioEditor.initial(rate, channels, frames.toLong()), listOf(firstPart()), high)
+        val output = TestMedia.scratch(context, "joined.wav")
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV).copy(audioEdit = joined), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        // One second of the first, then half a second of the second at the first's rate and in both channels.
+        val bytes = output.readBytes()
+        val info = Wav.parse(bytes.copyOfRange(0, Wav.HEADER_BYTES))!!
+        assertEquals(rate, info.sampleRate)
+        assertEquals(channels, info.channels)
+        assertEquals((frames + frames / 2) * channels * 2L, info.dataBytes)
+        val all = ShortArray((info.dataBytes / 2).toInt())
+        ByteBuffer.wrap(bytes, Wav.HEADER_BYTES, all.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(all)
+        // The first sound is there exactly as it was.
+        assertArrayEquals(samples, all.copyOfRange(0, samples.size))
+        val left = ShortArray(frames / 2) { all[(frames + it) * channels] }
+        val right = ShortArray(frames / 2) { all[(frames + it) * channels + 1] }
+        assertEquals(880.0, hertz(left), 10.0)
+        assertArrayEquals(left, right)
+        // As loud as it was made (16 000 of 32 767 at its crests).
+        assertTrue("loudest ${loudest(left)}", loudest(left) in 15_000..17_000)
+    }
+
+    @Test
+    fun aJoinedSoundThatHasChangedIsRefusedByName() = runBlocking {
+        val (_, high) = secondSound()
+        // The project remembers the second sound one frame shorter than the file now is.
+        val remembered = high.copy(frames = high.frames - 2)
+        val joined = AudioEditor.appendSource(AudioEditor.initial(rate, channels, frames.toLong()), listOf(firstPart()), remembered)
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV).copy(audioEdit = joined), TestMedia.scratch(context, "refused.wav")) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Failed && outcome.message.contains("tone-high.wav") && outcome.message.contains("has changed"))
     }
 
     @Test

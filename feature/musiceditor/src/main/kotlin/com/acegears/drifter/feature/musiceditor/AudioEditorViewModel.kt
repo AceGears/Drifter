@@ -7,8 +7,10 @@ import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioPart
 import com.acegears.drifter.core.common.AudioRenderer
 import com.acegears.drifter.core.common.AudioSegment
+import com.acegears.drifter.core.common.AudioSources
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.EditHistory
 import com.acegears.drifter.core.common.FileNames
@@ -21,9 +23,12 @@ import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.export.DecodeResult
 import com.acegears.drifter.media.export.DecodedAudio
 import com.acegears.drifter.media.export.EditPlayer
+import com.acegears.drifter.media.export.EditSound
+import com.acegears.drifter.media.export.EditSoundResult
 import com.acegears.drifter.media.export.ExportRepository
 import com.acegears.drifter.media.export.PcmStore
 import com.acegears.drifter.media.export.ProjectStore
+import com.acegears.drifter.media.export.openEdit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +79,10 @@ class AudioEditorViewModel @Inject constructor(
 ) : ViewModel() {
 
     private var history: EditHistory<AudioEdit>? = null
-    private var audio: DecodedAudio? = null
+    private var audio: EditSound? = null
+
+    // The sound for each set of files met in this sitting, so that undoing an added file (and making it again) has its sound at hand.
+    private val sounds = HashMap<List<AudioPart>, EditSound>()
     private var clipboard: List<AudioSegment> = emptyList()
     private var loadJob: Job? = null
 
@@ -103,7 +111,47 @@ class AudioEditorViewModel @Inject constructor(
             clips = listOf(Clip(store.newId(), uri, name, durationMs, 0, durationMs)),
             audioEdit = edit,
         )
-        show(project, decoded)
+        show(project, EditSound(AudioSources.of(project), listOf(decoded), decoded.sampleRate, decoded.channels))
+    }
+
+    /**
+     * Joins another sound file to the end of the edit. It is decoded like the first; a file
+     * at another rate or with other channels is brought to the project's as it is read.
+     */
+    fun addSource(uri: String, name: String) {
+        val changes = history ?: return
+        val project = _ui.value.project ?: return
+        val sound = audio ?: return
+        if (_ui.value.busy != null) return
+        if (sound.parts.size >= AudioSources.MAX_PARTS) {
+            _messages.tryEmit("A project can be made of ${AudioSources.MAX_PARTS} sounds at most.")
+            return
+        }
+        player.pause()
+        _ui.update { it.copy(busy = "Opening the sound to add") }
+        viewModelScope.launch {
+            val result = pcm.open(uri)
+            _ui.update { it.copy(busy = null) }
+            val decoded = when (result) {
+                is DecodeResult.Failed -> {
+                    _messages.tryEmit(result.message)
+                    return@launch
+                }
+                is DecodeResult.Ok -> result.audio
+            }
+            val edit = changes.current
+            // The edit may have changed while the file was decoded; the files it is made of are what count.
+            val now = soundFor(project, edit) ?: return@launch
+            val part = AudioPart(uri, name, decoded.sampleRate, decoded.channels, decoded.frames)
+            val joined = AudioEditor.appendSource(edit, now.parts, part)
+            if (joined === edit) {
+                _messages.tryEmit("That sound could not be added.")
+                return@launch
+            }
+            sounds[joined.parts] = EditSound(joined.parts, now.decoded + decoded, edit.sampleRate, edit.channels)
+            commit({ joined }, selection = null, keepSelection = true)
+            _messages.tryEmit(listOfNotNull("Added \"$name\" at the end.", AudioSources.conversion(part, edit.sampleRate, edit.channels)).joinToString(" "))
+        }
     }
 
     /** Reopens a saved Music Editor project. */
@@ -111,17 +159,20 @@ class AudioEditorViewModel @Inject constructor(
         val entry = store.load(id)
         val project = entry.project
         val edit = project?.audioEdit
-        val source = project?.clips?.firstOrNull()?.sourceUri
-        if (project == null || edit == null || source == null) {
+        val parts = if (project == null) emptyList() else AudioSources.of(project)
+        if (project == null || edit == null || parts.isEmpty()) {
             _ui.value = AudioEditorUi(problem = entry.problem ?: "This is not a Music Editor project.")
             return@open
         }
-        val decoded = decode(source) ?: return@open
-        if (decoded.frames != edit.sourceFrames || decoded.channels != edit.channels || decoded.sampleRate != edit.sampleRate) {
-            _ui.value = AudioEditorUi(problem = "The sound file has changed since this project was made, so its edits no longer fit it.")
-            return@open
+        val opened = pcm.openEdit(parts, edit.sampleRate, edit.channels) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }
+        val sound = when (opened) {
+            is EditSoundResult.Failed -> {
+                _ui.value = AudioEditorUi(problem = opened.message)
+                return@open
+            }
+            is EditSoundResult.Ok -> opened.sound
         }
-        show(project, decoded)
+        show(project, sound)
         if (entry.recovered) _messages.tryEmit("This project's last save was damaged; the save before it was opened.")
     }
 
@@ -286,14 +337,19 @@ class AudioEditorViewModel @Inject constructor(
             }
         }
 
-    private fun show(project: Project, decoded: DecodedAudio) {
+    private fun show(project: Project, sound: EditSound) {
         val edit = project.audioEdit ?: return
-        audio = decoded
+        sounds.clear()
+        sounds[sound.parts] = sound
+        audio = sound
         history = EditHistory(edit)
-        player.load(decoded, edit)
+        player.load(sound, edit)
         player.seek(0)
-        _ui.value = AudioEditorUi(project = project, peaks = decoded.peaks)
+        _ui.value = AudioEditorUi(project = project, peaks = sound.peaks)
     }
+
+    /** The sound made of the files [edit] is made of. */
+    private fun soundFor(project: Project, edit: AudioEdit): EditSound? = sounds[AudioSources.of(project.copy(audioEdit = edit))]
 
     private fun onSelection(change: (AudioEdit, Long, Long) -> Pair<AudioEdit, Pair<Long, Long>?>) {
         val state = _ui.value
@@ -320,25 +376,26 @@ class AudioEditorViewModel @Inject constructor(
     /** Makes one edit: records it for undo, loads it into the preview player and saves it. */
     private fun commit(change: (AudioEdit) -> AudioEdit, selection: Pair<Long, Long>?, keepSelection: Boolean = false, playhead: Long? = null) {
         val changes = history ?: return
-        val decoded = audio ?: return
         val project = _ui.value.project ?: return
         val edited = change(changes.current)
         if (edited == changes.current) return
         changes.push(edited)
-        publish(project, edited, decoded, selection, keepSelection, playhead)
+        publish(project, edited, selection, keepSelection, playhead)
     }
 
     private fun step(move: (EditHistory<AudioEdit>) -> AudioEdit?) {
         val changes = history ?: return
-        val decoded = audio ?: return
         val project = _ui.value.project ?: return
         val edit = move(changes) ?: return
-        publish(project, edit, decoded, selection = null, keepSelection = false, playhead = null)
+        publish(project, edit, selection = null, keepSelection = false, playhead = null)
     }
 
-    private fun publish(project: Project, edit: AudioEdit, decoded: DecodedAudio, selection: Pair<Long, Long>?, keepSelection: Boolean, playhead: Long?) {
+    private fun publish(project: Project, edit: AudioEdit, selection: Pair<Long, Long>?, keepSelection: Boolean, playhead: Long?) {
+        // Undoing or redoing an added file changes which files the edit is made of.
+        val sound = soundFor(project, edit) ?: return
+        audio = sound
         val at = (playhead ?: position.value).coerceIn(0, edit.frames)
-        player.load(decoded, edit)
+        player.load(sound, edit)
         player.seek(at)
         val saved = project.copy(audioEdit = edit, updatedAtMs = System.currentTimeMillis())
         _ui.update { old ->
@@ -349,6 +406,7 @@ class AudioEditorViewModel @Inject constructor(
             }
             old.copy(
                 project = saved,
+                peaks = sound.peaks,
                 selectionStart = a.coerceIn(0, edit.frames),
                 selectionEnd = b.coerceIn(0, edit.frames),
                 canUndo = history?.canUndo == true,

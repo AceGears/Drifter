@@ -31,7 +31,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
         .setOnAudioFocusChangeListener { change -> if (change < 0) pause() }
         .build()
 
-    private var audio: DecodedAudio? = null
+    private var audio: EditSound? = null
     private var edit: AudioEdit? = null
     private var worker: Thread? = null
 
@@ -46,7 +46,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
     val position: StateFlow<Long> = _position.asStateFlow()
 
     /** Sets what is played. Changing it stops a preview that is running. */
-    fun load(audio: DecodedAudio, edit: AudioEdit) {
+    fun load(audio: EditSound, edit: AudioEdit) {
         pause()
         this.audio = audio
         this.edit = edit
@@ -86,7 +86,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
 
     fun release() = pause()
 
-    private fun playLoop(audio: DecodedAudio, edit: AudioEdit, start: Long, end: Long, loopFrom: Long) {
+    private fun playLoop(audio: EditSound, edit: AudioEdit, start: Long, end: Long, loopFrom: Long) {
         val channelMask = if (edit.channels == 2) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO
         val minBuffer = AudioTrack.getMinBufferSize(edit.sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
         var opened: AudioTrack? = null

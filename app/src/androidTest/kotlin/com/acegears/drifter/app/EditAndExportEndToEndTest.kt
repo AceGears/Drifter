@@ -231,6 +231,52 @@ class EditAndExportEndToEndTest {
     }
 
     @Test
+    fun aSecondSoundIsJoinedToTheFirstAndTheTwoAreExportedAsOne() {
+        // Three seconds in stereo, and two seconds of another kind: one channel at half the rate.
+        val file = TestMedia.scratch(appContext, "edit-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * 3, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$soundTitle.wav", "audio/x-wav", soundFolder)
+        val other = TestMedia.scratch(appContext, "edit-tone-two.wav")
+        TestMedia.writeWav(other, TestMedia.toneSamples(22_050 * 2, 22_050, 1, hertz = 880.0), 22_050, 1)
+        TestMedia.addToLibrary(appContext, other, "$soundTitle two.wav", "audio/x-wav", soundFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the music library to have scanned", timeoutMs = 60_000) { compose.onAllNodes(hasContentDescription("Search music")).fetchSemanticsNodes().isNotEmpty() }
+        openMode(AppMode.MUSIC_EDITOR)
+        compose.waitFor("the Music Editor's home") { shows("Edit a song from your library") }
+        compose.onNode(hasText("Edit a song from your library")).performClick()
+        compose.waitFor("the tones among the songs to pick", timeoutMs = 60_000) { shows(soundTitle) && shows("$soundTitle two") }
+        compose.onAllNodes(hasText(soundTitle) and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
+        compose.waitFor("the first sound's length") { shows("0:00.0 / 0:03.0") }
+
+        // The second sound is chosen from the library's list, which takes the editor's place while choosing.
+        compose.onNode(hasText("never change the original file", substring = true)).performScrollTo()
+        compose.onNode(hasText("From your library") and hasClickAction()).performScrollTo().performClick()
+        compose.waitFor("the songs to add from", timeoutMs = 60_000) { shows("$soundTitle two") && !shows("Select all") }
+        compose.onAllNodes(hasText("$soundTitle two") and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the two sounds as one", timeoutMs = 60_000) { shows("0:00.0 / 0:05.0") }
+        val words = "Made of 2 sounds: $soundTitle.wav, $soundTitle two.wav."
+        compose.waitFor("the editor to say what it is made of") { shows(words) }
+        // Adding a sound is an edit: it can be taken back and made again.
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitFor("the first sound alone again") { shows("0:00.0 / 0:03.0") && !shows(words) }
+        compose.onNode(hasText("Redo")).performClick()
+        compose.waitFor("the two sounds as one again") { shows("0:00.0 / 0:05.0") && shows(words) }
+
+        compose.onNode(hasText("Export") and hasClickAction()).performClick()
+        compose.waitFor("the export dialog") { shows("Export the edited sound") }
+        compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
+        compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        // Both sounds are under one name's beginning; the new file is the one in Music/Drifter.
+        val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
+        assertTrue("length ${made.durationMs} ms", made.durationMs in 4_900L..5_100L)
+        // Five seconds at the first sound's rate and channels.
+        assertEquals(44L + 5 * 44_100 * 4, made.sizeBytes)
+    }
+
+    @Test
     fun aVideoIsShortenedAndExportedAsANewFile() {
         val file = TestMedia.scratch(appContext, "convert-clip.mp4")
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))

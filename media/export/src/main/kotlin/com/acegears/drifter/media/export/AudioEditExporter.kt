@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioSources
 import com.acegears.drifter.core.common.EditOutput
 import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.FlacInfo
@@ -36,14 +37,10 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
     suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
         val edit = project.audioEdit ?: return ExportOutcome.Failed("This project has no sound edit to export.")
-        val sourceUri = project.clips.firstOrNull()?.sourceUri ?: return ExportOutcome.Failed("This project has no source sound.")
-        val decoded = when (val opened = pcm.open(sourceUri)) {
-            is DecodeResult.Failed -> return ExportOutcome.Failed(opened.message)
-            is DecodeResult.Ok -> opened.audio
-        }
-        // A project is tied to the exact samples it was made from.
-        if (decoded.frames != edit.sourceFrames || decoded.channels != edit.channels || decoded.sampleRate != edit.sampleRate) {
-            return ExportOutcome.Failed("The source file has changed since this project was made, so its edits no longer fit it.")
+        // A project is tied to the exact samples it was made from, of every file in it.
+        val decoded = when (val opened = pcm.openEdit(AudioSources.of(project), edit.sampleRate, edit.channels)) {
+            is EditSoundResult.Failed -> return ExportOutcome.Failed(opened.message)
+            is EditSoundResult.Ok -> opened.sound
         }
         return withContext(Dispatchers.Default) {
             val opened = try {

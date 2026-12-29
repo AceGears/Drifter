@@ -1,5 +1,6 @@
 package com.acegears.drifter.feature.musiceditor
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -45,9 +46,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.AudioSources
+import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FileNames
-import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.DrifterIconButton
@@ -94,6 +96,13 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val saveM4a = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.M4A.mimeType)) { finishExport(it) }
     val saveWav = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.WAV.mimeType)) { finishExport(it) }
     val saveFlac = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.FLAC.mimeType)) { finishExport(it) }
+    // Joining another sound: chosen from the library's list, shown in the editor's place, or as a file.
+    val home: MusicEditorHomeViewModel = viewModel()
+    var adding by remember { mutableStateOf(false) }
+    val addFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.addSource(uri.toString(), home.adopt(uri)) }
+    }
+    BackHandler(enabled = adding) { adding = false }
     var volumeDialog by remember { mutableStateOf(false) }
     var silenceDialog by remember { mutableStateOf(false) }
     var tempoDialog by remember { mutableStateOf(false) }
@@ -109,6 +118,18 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
+        if (adding) {
+            LibraryPicker(
+                viewModel = home,
+                onBack = { adding = false },
+                onPick = { track ->
+                    adding = false
+                    viewModel.addSource(track.uri, track.fileName.ifEmpty { track.title })
+                },
+                modifier = Modifier.navigationBarsPadding(),
+            )
+            return@Surface
+        }
         Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
             TopAppBar(
                 title = { Text(ui.project?.name ?: "Music Editor", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -149,6 +170,8 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     onTempo = { tempoDialog = true },
                     onPitch = { pitchDialog = true },
                     onTone = { toneDialog = true },
+                    onAddFromLibrary = { adding = true },
+                    onAddFile = { addFile.launch(arrayOf("audio/*")) },
                 )
             }
         }
@@ -250,6 +273,8 @@ private fun Workspace(
     onTempo: () -> Unit,
     onPitch: () -> Unit,
     onTone: () -> Unit,
+    onAddFromLibrary: () -> Unit,
+    onAddFile: () -> Unit,
 ) {
     val peaks = ui.peaks ?: return
     val total = edit.frames.coerceAtLeast(1)
@@ -399,6 +424,14 @@ private fun Workspace(
             Tool("Flat", edit.tone.enabled) { viewModel.setTone(EffectSettings()) }
         }
         EditTone.inWords(edit.tone)?.let { words ->
+            Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
+        }
+        ToolTitle("Join another sound to the end")
+        ToolRow {
+            Tool("From your library", ui.busy == null, onAddFromLibrary)
+            Tool("A sound file", ui.busy == null, onAddFile)
+        }
+        ui.project?.let { AudioSources.inWords(AudioSources.of(it)) }?.let { words ->
             Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
         }
         Text(

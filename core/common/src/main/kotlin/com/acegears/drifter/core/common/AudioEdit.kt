@@ -40,6 +40,8 @@ data class AudioEdit(
     val smoothCuts: Boolean = false,
     /** The equalizer the whole finished sound goes through; not enabled means none. */
     val tone: EffectSettings = EffectSettings(),
+    /** The files the source is made of, in order, once there is more than the project's one clip; see [AudioSources]. */
+    val parts: List<AudioPart> = emptyList(),
 ) {
     val frames: Long get() = segments.sumOf { it.frames }
     val durationMs: Long get() = if (sampleRate <= 0) 0 else frames * 1000 / sampleRate
@@ -65,6 +67,24 @@ object AudioEditor {
     fun setSpeed(edit: AudioEdit, speed: SoundSpeed): AudioEdit {
         val clean = SoundSpeed.sanitize(speed)
         return if (clean == edit.speed) edit else edit.copy(speed = clean)
+    }
+
+    /**
+     * Adds another sound file after everything: the source grows by its length at the edit's
+     * rate, and a piece playing all of it goes at the end. [parts] are the files the edit is
+     * made of now ([AudioSources.of]). An empty file, one file too many, or parts that are
+     * not this edit's give the edit back unchanged.
+     */
+    fun appendSource(edit: AudioEdit, parts: List<AudioPart>, added: AudioPart): AudioEdit {
+        if (added.frames <= 0 || added.sampleRate <= 0 || added.channels <= 0) return edit
+        if (parts.isEmpty() || parts.size >= AudioSources.MAX_PARTS || AudioSources.frames(parts, edit.sampleRate) != edit.sourceFrames) return edit
+        val length = added.framesAt(edit.sampleRate)
+        if (length <= 0) return edit
+        return edit.copy(
+            sourceFrames = edit.sourceFrames + length,
+            segments = tidy(edit.segments + AudioSegment(edit.sourceFrames, edit.sourceFrames + length)),
+            parts = parts + added,
+        )
     }
 
     fun setSmoothCuts(edit: AudioEdit, smooth: Boolean): AudioEdit = if (smooth == edit.smoothCuts) edit else edit.copy(smoothCuts = smooth)
