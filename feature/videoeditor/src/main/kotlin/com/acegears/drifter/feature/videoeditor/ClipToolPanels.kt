@@ -40,7 +40,7 @@ private const val FIRST_TRANSITION_MS = 1_000L
 
 /** A slider that follows the finger and makes its edit once, when it is let go: one step to undo. */
 @Composable
-private fun CommitSlider(
+internal fun CommitSlider(
     name: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -72,7 +72,7 @@ private fun CommitSlider(
 }
 
 @Composable
-private fun PanelEnd(text: String, onDone: () -> Unit) {
+internal fun PanelEnd(text: String, onDone: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text,
@@ -84,7 +84,7 @@ private fun PanelEnd(text: String, onDone: () -> Unit) {
     }
 }
 
-private fun percent(fraction: Float): String = "${(fraction * 100).roundToInt()} %"
+internal fun percent(fraction: Float): String = "${(fraction * 100).roundToInt()} %"
 
 private fun seconds(ms: Float): String = if (ms < 50f) "off" else "${ClipLook.number(ms / 1000f)} s"
 

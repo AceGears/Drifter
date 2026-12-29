@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.CanvasShape
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.ClipText
 import com.acegears.drifter.core.common.CropRect
 import com.acegears.drifter.core.common.EditHistory
 import com.acegears.drifter.core.common.Project
@@ -177,6 +178,20 @@ class VideoEditorViewModel @Inject constructor(
     /** Sets how the picture gets from a clip to the next one, or how the project ends after the last. */
     fun setTransition(clipId: String, kind: TransitionKind, durationMs: Long) {
         edit { ProjectEditor.setTransitionAfter(it, clipId, kind, durationMs) }
+    }
+
+    /** Puts new words on a clip and returns the new text's id, or null when nothing was added. */
+    fun addText(clipId: String, words: String): String? {
+        val textId = store.newId()
+        return if (edit { ProjectEditor.addText(it, clipId, textId, words) }) textId else null
+    }
+
+    fun changeText(clipId: String, textId: String, change: (ClipText) -> ClipText) {
+        edit { ProjectEditor.changeText(it, clipId, textId, change) }
+    }
+
+    fun removeText(clipId: String, textId: String) {
+        edit { ProjectEditor.removeText(it, clipId, textId) }
     }
 
     fun resetLook(clipId: String) {

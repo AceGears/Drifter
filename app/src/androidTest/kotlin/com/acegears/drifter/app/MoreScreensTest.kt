@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -259,6 +260,46 @@ class MoreScreensTest {
         compose.waitFor("the kinds of transition again") { shows("Cut") }
         press("Cut")
         compose.waitFor("the clip without a transition") { !shows("then fades", substring = true) }
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+        compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+    }
+
+    @Test
+    fun wordsArePutOnAClipChangedAndRemoved() {
+        openTheEditorWithOneClip()
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Text") }
+        press("Text")
+        compose.waitFor("somewhere to type") { shows("Words to show") && shows("Add text") }
+        compose.onNode(hasSetTextAction()).performTextInput("Hello there")
+        press("Add text")
+        compose.waitFor("the clip to say it carries a text") { shows("1 text", substring = true) && shows("Shown from 0:00.0 to 0:06.0 of this clip.") }
+
+        // Its four sides open one at a time; where it stands and how it looks can be set.
+        press("When")
+        compose.waitFor("the time it shows") { says("When the text shows") && shows("Show for the whole clip") }
+        press("Where")
+        compose.waitFor("its place") { says("Across") && says("Down") && shows("Top") }
+        press("Top")
+        compose.waitFor("the text near the top") { shows("Down 12 %") }
+        press("Look")
+        compose.waitFor("its size and colours") { says("Text size") && shows("Yellow") }
+        press("Yellow")
+
+        // Other words.
+        press("Words")
+        compose.waitFor("the words to change") { shows("Set words") }
+        compose.onNode(hasSetTextAction()).performTextReplacement("Second words")
+        press("Set words")
+        compose.waitFor("the new words on the text's chip") { says("Text 1 of 1: Second words") }
+
+        // The preview plays the clip with its text.
+        compose.onNode(hasContentDescription("Preview")).performClick()
+        compose.waitFor("the preview to be playing", timeoutMs = 90_000) { !shows("0:00 / 0:06") && !shows("cannot be", substring = true) }
+        compose.onNode(hasContentDescription("Preview")).performClick()
+
+        press("Remove text")
+        compose.waitFor("the clip without a text") { !shows("1 text", substring = true) && shows("Words to show") }
         compose.onNode(hasContentDescription("Close the editor")).performClick()
         compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
     }
