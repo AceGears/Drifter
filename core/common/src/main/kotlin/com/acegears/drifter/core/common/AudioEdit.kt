@@ -1,5 +1,6 @@
 package com.acegears.drifter.core.common
 
+import com.acegears.drifter.media.dsp.EffectSettings
 import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
@@ -35,6 +36,10 @@ data class AudioEdit(
     val segments: List<AudioSegment>,
     /** The tempo and pitch the finished sound is played and exported at; cutting goes on in the sound's own frames. */
     val speed: SoundSpeed = SoundSpeed.PLAIN,
+    /** Whether a join between pieces that do not continue each other is crossed over a few thousandths of a second. */
+    val smoothCuts: Boolean = false,
+    /** The equalizer the whole finished sound goes through; not enabled means none. */
+    val tone: EffectSettings = EffectSettings(),
 ) {
     val frames: Long get() = segments.sumOf { it.frames }
     val durationMs: Long get() = if (sampleRate <= 0) 0 else frames * 1000 / sampleRate
@@ -60,6 +65,21 @@ object AudioEditor {
     fun setSpeed(edit: AudioEdit, speed: SoundSpeed): AudioEdit {
         val clean = SoundSpeed.sanitize(speed)
         return if (clean == edit.speed) edit else edit.copy(speed = clean)
+    }
+
+    fun setSmoothCuts(edit: AudioEdit, smooth: Boolean): AudioEdit = if (smooth == edit.smoothCuts) edit else edit.copy(smoothCuts = smooth)
+
+    /**
+     * Sets the equalizer of the whole finished sound: bands, bass, treble and level, each held
+     * in its range. The player's other settings (balance, mono, width) are not part of an
+     * edit's tone, and the limiter is always on, so a raised band bends at full scale instead
+     * of wrapping round. A tone that changes nothing is no tone.
+     */
+    fun setTone(edit: AudioEdit, tone: EffectSettings): AudioEdit {
+        val clean = tone.normalized().copy(balance = 0f, mono = false, stereoWidth = 1f, limiter = true)
+        val changes = clean.bandGainsDb.any { it != 0f } || clean.preampDb != 0f || clean.bassDb != 0f || clean.trebleDb != 0f
+        val set = if (changes) clean.copy(enabled = true) else EffectSettings()
+        return if (set == edit.tone) edit else edit.copy(tone = set)
     }
 
     /** Removes the range; what follows moves up. */
@@ -217,39 +237,6 @@ object AudioEditor {
     }
 }
 
-/** Sound that can be asked for a stretch at a time: what a file is written from and what is played. */
-interface SoundStream {
-    val frames: Long
-
-    /** Writes up to [count] frames starting at [from] into [out]; returns how many were written. */
-    fun render(from: Long, count: Int, out: ShortArray): Int
-}
-
-/**
- * An edit as it is heard and exported: its pieces put together by [AudioRenderer], then the
- * whole brought to the edit's tempo and pitch. At plain speed it is the renderer's own output.
- */
-class EditOutput(edit: AudioEdit, source: PcmSource) : SoundStream {
-    private val cut = AudioRenderer(edit, source)
-    private val sped = SpeedRenderer(
-        object : PcmSource {
-            override val frames: Long get() = cut.frames
-            override val channels: Int get() = edit.channels
-
-            override fun read(frame: Long, count: Int, into: ShortArray) {
-                val got = cut.render(frame, count, into)
-                if (got < count) into.fill(0, got * edit.channels, count * edit.channels)
-            }
-        },
-        edit.speed,
-        edit.sampleRate,
-    )
-
-    override val frames: Long get() = sped.frames
-
-    override fun render(from: Long, count: Int, out: ShortArray): Int = sped.render(from, count, out)
-}
-
 /** Where decoded sound comes from: 16-bit samples, channels interleaved, addressed by frame. */
 interface PcmSource {
     val frames: Long
@@ -268,6 +255,7 @@ interface PcmSource {
 class AudioRenderer(private val edit: AudioEdit, private val source: PcmSource) : SoundStream {
     private val channels = edit.channels
     private var scratch = ShortArray(0)
+    private val smoother = if (edit.smoothCuts) CutSmoother(edit, source) else null
 
     override val frames: Long get() = edit.frames
 
@@ -287,6 +275,7 @@ class AudioRenderer(private val edit: AudioEdit, private val source: PcmSource) 
             }
             segmentStart = segmentEnd
         }
+        smoother?.apply(from, written, out)
         return written
     }
 

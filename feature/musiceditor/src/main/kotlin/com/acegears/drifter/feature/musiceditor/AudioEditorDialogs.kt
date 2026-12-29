@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -28,11 +29,71 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.VideoLabels
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
+import com.acegears.drifter.media.dsp.EffectSettings
+import com.acegears.drifter.media.dsp.EqBands
+import com.acegears.drifter.media.dsp.EqPresets
 import kotlin.math.roundToInt
+
+/**
+ * The equalizer of the whole finished sound: the player's ten bands, bass and treble, and a
+ * level to make room for what was raised. Nothing is applied until Apply, which makes it
+ * one step to undo.
+ */
+@Composable
+internal fun ToneDialog(initial: EffectSettings, onDismiss: () -> Unit, onConfirm: (EffectSettings) -> Unit) {
+    var tone by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Equalizer of the whole sound") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    EqPresets.builtIn.forEach { preset ->
+                        FilterChip(
+                            selected = tone.bandGainsDb == preset.gainsDb,
+                            onClick = { tone = tone.copy(bandGainsDb = preset.gainsDb) },
+                            label = { Text(preset.name) },
+                        )
+                    }
+                }
+                EditTone.BAND_NAMES.forEachIndexed { index, name ->
+                    ToneSlider(name, "$name band", tone.bandGainsDb[index]) { value ->
+                        tone = tone.copy(bandGainsDb = tone.bandGainsDb.toMutableList().also { it[index] = value })
+                    }
+                }
+                ToneSlider("Bass", "Bass", tone.bassDb) { tone = tone.copy(bassDb = it) }
+                ToneSlider("Treble", "Treble", tone.trebleDb) { tone = tone.copy(trebleDb = it) }
+                ToneSlider("Level", "Level before the equalizer", tone.preampDb) { tone = tone.copy(preampDb = it) }
+                Text(
+                    "What is raised past full loudness is bent, not cut off. Turn Level down to keep it clean.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(tone) }) { Text("Apply") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** One band: its name and what it is set to, then a slider in whole decibels. */
+@Composable
+private fun ToneSlider(name: String, spoken: String, value: Float, onChange: (Float) -> Unit) {
+    Text("$name: ${EditTone.gain(value)}", style = MaterialTheme.typography.bodyMedium)
+    Slider(
+        value = value,
+        onValueChange = { onChange(it.roundToInt().toFloat()) },
+        valueRange = -EqBands.MAX_GAIN_DB..EqBands.MAX_GAIN_DB,
+        modifier = Modifier.semantics {
+            contentDescription = spoken
+            stateDescription = EditTone.gain(value)
+        },
+    )
+}
 
 /** Asks for one number with a slider, such as a volume change in decibels. */
 @Composable

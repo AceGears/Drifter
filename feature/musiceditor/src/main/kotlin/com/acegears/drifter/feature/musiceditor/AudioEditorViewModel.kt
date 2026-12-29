@@ -17,6 +17,7 @@ import com.acegears.drifter.core.common.ProjectEditor
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.WaveformPeaks
+import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.export.DecodeResult
 import com.acegears.drifter.media.export.DecodedAudio
 import com.acegears.drifter.media.export.EditPlayer
@@ -89,7 +90,8 @@ class AudioEditorViewModel @Inject constructor(
     /** Starts a new project from a sound file. */
     fun openSource(uri: String, name: String) = open {
         val decoded = decode(uri) ?: return@open
-        val edit = AudioEditor.initial(decoded.sampleRate, decoded.channels, decoded.frames)
+        // A new project smooths its cuts; one made before smoothing existed stays as it was saved.
+        val edit = AudioEditor.setSmoothCuts(AudioEditor.initial(decoded.sampleRate, decoded.channels, decoded.frames), true)
         val now = System.currentTimeMillis()
         val durationMs = edit.durationMs.coerceAtLeast(ProjectEditor.MIN_CLIP_MS)
         val project = Project(
@@ -211,6 +213,12 @@ class AudioEditorViewModel @Inject constructor(
     fun setPitch(semitones: Float) = commit({ AudioEditor.setSpeed(it, it.speed.copy(semitones = semitones)) }, selection = null, keepSelection = true)
 
     fun resetSpeed() = commit({ AudioEditor.setSpeed(it, SoundSpeed.PLAIN) }, selection = null, keepSelection = true)
+
+    /** The equalizer of the whole finished sound; one that changes nothing takes it off. */
+    fun setTone(tone: EffectSettings) = commit({ AudioEditor.setTone(it, tone) }, selection = null, keepSelection = true)
+
+    /** Whether joins between pieces are crossed over a few thousandths of a second instead of cut straight. */
+    fun setSmoothCuts(smooth: Boolean) = commit({ AudioEditor.setSmoothCuts(it, smooth) }, selection = null, keepSelection = true)
 
     /** Raises or lowers the selection (or everything) so that its loudest moment is just under full scale. */
     fun normalize() {

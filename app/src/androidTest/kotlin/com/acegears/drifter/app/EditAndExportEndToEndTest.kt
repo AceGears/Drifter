@@ -176,6 +176,61 @@ class EditAndExportEndToEndTest {
     }
 
     @Test
+    fun aSoundIsGivenAnEqualizerAndItsCutsAreSmoothed() {
+        val seconds = 3
+        val file = TestMedia.scratch(appContext, "edit-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * seconds, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$soundTitle.wav", "audio/x-wav", soundFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the music library to have scanned", timeoutMs = 60_000) { compose.onAllNodes(hasContentDescription("Search music")).fetchSemanticsNodes().isNotEmpty() }
+        openMode(AppMode.MUSIC_EDITOR)
+        compose.waitFor("the Music Editor's home") { shows("Edit a song from your library") }
+        compose.onNode(hasText("Edit a song from your library")).performClick()
+        compose.waitFor("the tone among the songs to pick", timeoutMs = 60_000) { shows(soundTitle) }
+        compose.onAllNodes(hasText(soundTitle) and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
+        // A new project smooths its cuts.
+        assertTrue(shows("Smooth cuts on"))
+
+        // The equalizer: one of its own settings, then one slider more, applied as one step.
+        compose.onNode(hasText("never change the original file", substring = true)).performScrollTo()
+        compose.onNode(hasText("Equalizer") and hasClickAction()).performScrollTo().performClick()
+        compose.waitFor("the equalizer") { shows("Equalizer of the whole sound") }
+        compose.onNode(hasText("Bass boost") and hasClickAction()).performScrollTo().performClick()
+        compose.waitFor("the first band to follow the setting") { shows("31 Hz: +6 dB") }
+        compose.onNode(hasContentDescription("Treble")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(-3f) }
+        compose.waitFor("treble to be set") { shows("Treble: -3 dB") }
+        compose.onNode(hasText("Apply")).performClick()
+        val words = "Equalizer: 31 Hz +6 dB, 62 Hz +5 dB, 125 Hz +4 dB, 250 Hz +2 dB, treble -3 dB."
+        compose.waitFor("the editor to say what the equalizer does") { shows(words) }
+        // Flat takes it off; Undo brings it back.
+        compose.onNode(hasText("never change the original file", substring = true)).performScrollTo()
+        compose.onNode(hasText("Flat") and hasClickAction()).performScrollTo().performClick()
+        compose.waitFor("the equalizer to be off") { !shows("Equalizer: ", substring = true) }
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitFor("the equalizer to be back") { shows(words) }
+
+        // Smoothing is a switch, and an edit like any other.
+        // The page is at its end: scrolling up to the row's heading leaves the row itself in view under it.
+        compose.onNode(hasText("Cut and arrange")).performScrollTo()
+        compose.onNode(hasText("Smooth cuts on")).performScrollTo().performClick()
+        compose.waitFor("smoothing to be off") { shows("Smooth cuts off") }
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitFor("smoothing to be on again") { shows("Smooth cuts on") }
+
+        compose.onNode(hasText("Export") and hasClickAction()).performClick()
+        compose.waitFor("the export dialog") { shows("Export the edited sound") }
+        compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
+        compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
+        // The equalizer changes how it sounds, not how long it is.
+        assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 1_000L - 100)..(seconds * 1_000L + 100))
+        assertEquals(44L + seconds * 44_100 * 4, made.sizeBytes)
+    }
+
+    @Test
     fun aVideoIsShortenedAndExportedAsANewFile() {
         val file = TestMedia.scratch(appContext, "convert-clip.mp4")
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))

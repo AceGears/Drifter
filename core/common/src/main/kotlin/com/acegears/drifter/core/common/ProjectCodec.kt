@@ -1,5 +1,7 @@
 package com.acegears.drifter.core.common
 
+import com.acegears.drifter.media.dsp.EffectSettings
+
 sealed interface ProjectDecodeResult {
     data class Ok(val project: Project) : ProjectDecodeResult
 
@@ -42,6 +44,8 @@ object ProjectCodec {
                     "frames" to edit.sourceFrames,
                     "tempo" to edit.speed.tempo,
                     "semitones" to edit.speed.semitones,
+                    "smooth" to edit.smoothCuts,
+                    "tone" to edit.tone.encode(),
                     // One row per piece: source start, source end, silence, level at start, level at end, reversed.
                     "segments" to edit.segments.map {
                         listOf(it.sourceStart, it.sourceEnd, it.silence, it.ampStart.toDouble(), it.ampEnd.toDouble(), it.reversed)
@@ -180,7 +184,10 @@ object ProjectCodec {
         }
         // Tempo and pitch came later; an edit saved without them plays as it is.
         val speed = SoundSpeed.sanitize(SoundSpeed(number(map["tempo"]) ?: 1f, number(map["semitones"]) ?: 0f))
-        return AudioEdit(rate, channels, frames, segments, speed)
+        // So did smoothing at cuts and the equalizer; without them an edit is exact and flat.
+        val smooth = map["smooth"] == true
+        val tone = AudioEditor.setTone(AudioEdit(rate, channels, frames, segments), EffectSettings.decode(map["tone"] as? String ?: "")).tone
+        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone)
     }
 
     /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */

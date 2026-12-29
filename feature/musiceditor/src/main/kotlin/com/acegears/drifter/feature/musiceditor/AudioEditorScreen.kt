@@ -47,6 +47,7 @@ import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FileNames
+import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.DrifterIconButton
@@ -55,6 +56,7 @@ import com.acegears.drifter.core.designsystem.MessagePanel
 import com.acegears.drifter.core.designsystem.RangeSlider
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
+import com.acegears.drifter.media.dsp.EffectSettings
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -96,6 +98,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     var silenceDialog by remember { mutableStateOf(false) }
     var tempoDialog by remember { mutableStateOf(false) }
     var pitchDialog by remember { mutableStateOf(false) }
+    var toneDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) { viewModel.messages.collect { currentOnMessage(it) } }
     // Leaving stops the preview and writes any save still waiting.
@@ -145,6 +148,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     onInsertSilence = { silenceDialog = true },
                     onTempo = { tempoDialog = true },
                     onPitch = { pitchDialog = true },
+                    onTone = { toneDialog = true },
                 )
             }
         }
@@ -209,6 +213,16 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
             },
         )
     }
+    if (toneDialog) {
+        ToneDialog(
+            initial = ui.edit?.tone ?: EffectSettings(),
+            onDismiss = { toneDialog = false },
+            onConfirm = { tone ->
+                toneDialog = false
+                viewModel.setTone(tone)
+            },
+        )
+    }
     if (silenceDialog) {
         AmountDialog(
             title = "Insert silence at the playhead",
@@ -235,6 +249,7 @@ private fun Workspace(
     onInsertSilence: () -> Unit,
     onTempo: () -> Unit,
     onPitch: () -> Unit,
+    onTone: () -> Unit,
 ) {
     val peaks = ui.peaks ?: return
     val total = edit.frames.coerceAtLeast(1)
@@ -348,6 +363,11 @@ private fun Workspace(
             Tool("Copy", ui.hasSelection, viewModel::copySelection)
             Tool("Paste at playhead", ui.clipboardFrames > 0, viewModel::paste)
             Tool("Insert silence", true, onInsertSilence)
+            FilterChip(
+                selected = edit.smoothCuts,
+                onClick = { viewModel.setSmoothCuts(!edit.smoothCuts) },
+                label = { Text(if (edit.smoothCuts) "Smooth cuts on" else "Smooth cuts off") },
+            )
         }
         ToolTitle(if (ui.hasSelection) "Loudness and direction of the selection" else "Loudness and direction of everything")
         ToolRow {
@@ -372,6 +392,14 @@ private fun Workspace(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = Spacing.lg),
             )
+        }
+        ToolTitle("Tone of the whole sound")
+        ToolRow {
+            Tool("Equalizer", true, onTone)
+            Tool("Flat", edit.tone.enabled) { viewModel.setTone(EffectSettings()) }
+        }
+        EditTone.inWords(edit.tone)?.let { words ->
+            Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
         }
         Text(
             "Edits are saved automatically and never change the original file. Export makes a new file.",

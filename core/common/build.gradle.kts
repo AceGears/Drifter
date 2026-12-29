@@ -9,5 +9,7 @@ java {
 
 dependencies {
     api(project(":core:model"))
+    // The equalizer chain an edited sound is put through.
+    api(project(":media:dsp"))
     testImplementation(libs.junit)
 }

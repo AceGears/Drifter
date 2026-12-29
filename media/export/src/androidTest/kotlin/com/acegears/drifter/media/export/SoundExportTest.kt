@@ -16,6 +16,7 @@ import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.testing.TestMedia
+import com.acegears.drifter.media.dsp.EffectSettings
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -208,6 +209,62 @@ class SoundExportTest {
         assertEquals(frames, sound.size)
         assertEquals(880.0, hertz(sound), 12.0)
         assertTrue("loudest ${loudest(sound)}", loudest(sound) in 12_000..20_000)
+    }
+
+    /** How loud the middle of a sound is (root mean square). */
+    private fun loudness(sound: ShortArray): Double {
+        val from = sound.size / 4
+        val to = sound.size * 3 / 4
+        var sum = 0.0
+        for (i in from until to) sum += sound[i].toDouble() * sound[i]
+        return kotlin.math.sqrt(sum / (to - from))
+    }
+
+    private fun largestStep(sound: ShortArray): Int = (1 until sound.size).maxOf { kotlin.math.abs(sound[it] - sound[it - 1]) }
+
+    private suspend fun exported(project: Project, name: String): ShortArray {
+        val output = TestMedia.scratch(context, name)
+        val outcome = AudioEditExporter(pcm).run(project, output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+        return firstChannel(output)
+    }
+
+    @Test
+    fun anEditsEqualizerIsInTheExportedSound() = runBlocking {
+        // A tone at the middle of the 1 kHz band, with that band turned down by 12 dB: a quarter as loud.
+        val file = TestMedia.scratch(context, "tone-1k.wav")
+        val tone = TestMedia.toneSamples(frames, rate, channels, hertz = 1_000.0)
+        TestMedia.writeWav(file, tone, rate, channels)
+        val opened = pcm.open(Uri.fromFile(file).toString())
+        assertTrue("decode: $opened", opened is DecodeResult.Ok)
+        val bands = List(10) { if (it == 5) -12f else 0f }
+        val project = secondHalf(AudioFormat.WAV).copy(
+            clips = listOf(Clip("source", Uri.fromFile(file).toString(), "tone-1k.wav", 1_000, 0, 1_000)),
+            audioEdit = AudioEditor.setTone(AudioEditor.initial(rate, channels, frames.toLong()), EffectSettings(bandGainsDb = bands)),
+        )
+        val sound = exported(project, "quiet-band.wav")
+        assertEquals(frames, sound.size)
+        val before = ShortArray(frames) { tone[it * channels] }
+        assertEquals(0.25, loudness(sound) / loudness(before), 0.03)
+        assertEquals(1_000.0, hertz(sound), 10.0)
+    }
+
+    @Test
+    fun aSmoothedCutHasNoStepInTheExportedSound() = runBlocking {
+        decoded()
+        // Cut from a crest of the tone to a trough: a step of nearly the whole height.
+        val cut = AudioEditor.delete(AudioEditor.initial(rate, channels, frames.toLong()), 1_028, 2_080)
+        val plain = exported(secondHalf(AudioFormat.WAV).copy(audioEdit = cut), "cut-plain.wav")
+        val smooth = exported(secondHalf(AudioFormat.WAV).copy(audioEdit = AudioEditor.setSmoothCuts(cut, true)), "cut-smooth.wav")
+        assertEquals(frames - 1_052, plain.size)
+        assertEquals(plain.size, smooth.size)
+        assertTrue("plain step ${largestStep(plain)}", largestStep(plain) > 30_000)
+        // The tone's own steepest step is about a thousand; the crossing adds little to it.
+        assertTrue("smoothed step ${largestStep(smooth)}", largestStep(smooth) < 1_500)
+        // Only the five thousandths of a second before the cut are touched.
+        val reach = rate * 5 / 1_000
+        assertArrayEquals(plain.copyOfRange(0, 1_028 - reach), smooth.copyOfRange(0, 1_028 - reach))
+        assertArrayEquals(plain.copyOfRange(1_028, plain.size), smooth.copyOfRange(1_028, smooth.size))
     }
 
     @Test
