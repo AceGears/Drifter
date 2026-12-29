@@ -56,7 +56,8 @@ import java.util.Date
 @Composable
 fun ExportsScreen(
     onBack: () -> Unit,
-    onOpenProject: (String) -> Unit,
+    /** Continues a project; the flag says whether it belongs to the Music Editor. */
+    onOpenProject: (id: String, musicEditor: Boolean) -> Unit,
     onPlayVideo: (ExportJob) -> Unit,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -85,7 +86,7 @@ fun ExportsScreen(
                 item(key = "exports-header") { Header("Exports") }
                 if (jobs.isEmpty()) {
                     item(key = "exports-empty") {
-                        Note("Nothing has been exported yet. To export, open a video's menu in the Video tab and choose \"Trim, convert or extract sound\".")
+                        Note("Nothing has been exported yet. Export a video from its menu in the Video tab (\"Trim, convert or extract sound\"), or a sound from the Music Editor.")
                     }
                 }
                 items(jobs, key = { "job-${it.id}" }, contentType = { "job" }) { job ->
@@ -108,7 +109,7 @@ fun ExportsScreen(
                 items(projects, key = { "project-${it.id}" }, contentType = { "project" }) { entry ->
                     ProjectRow(
                         entry = entry,
-                        onOpen = { onOpenProject(entry.id) },
+                        onOpen = { onOpenProject(entry.id, entry.project?.audioEdit != null) },
                         onRename = { renaming = entry },
                         onDuplicate = { viewModel.duplicateProject(entry.id) },
                         onDelete = { deleting = entry },

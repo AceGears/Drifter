@@ -55,6 +55,10 @@ import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.feature.export.ExportSetupScreen
 import com.acegears.drifter.feature.export.ExportSetupViewModel
 import com.acegears.drifter.feature.export.ExportsScreen
+import com.acegears.drifter.feature.musiceditor.AudioEditorScreen
+import com.acegears.drifter.feature.musiceditor.AudioEditorViewModel
+import com.acegears.drifter.feature.musiceditor.MusicEditorMode
+import com.acegears.drifter.feature.musiceditor.RecorderScreen
 import com.acegears.drifter.feature.musicplayer.EqualizerScreen
 import com.acegears.drifter.feature.musicplayer.LyricsScreen
 import com.acegears.drifter.feature.musicplayer.MiniPlayer
@@ -68,7 +72,7 @@ import com.acegears.drifter.feature.videoplayer.VideoPlayerViewModel
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, EXPORT_SETUP, VIDEO }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, EXPORT_SETUP, RECORDER, AUDIO_EDITOR, VIDEO }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -95,6 +99,7 @@ fun DrifterRoot(
     val playback: PlaybackViewModel = viewModel()
     val videoPlayer: VideoPlayerViewModel = viewModel()
     val exportSetup: ExportSetupViewModel = viewModel()
+    val audioEditor: AudioEditorViewModel = viewModel()
     val currentOnModeShown by rememberUpdatedState(onModeShown)
 
     LaunchedEffect(pagerState) {
@@ -169,6 +174,20 @@ fun DrifterRoot(
                         onOpenSettings = openSettings,
                         onMessage = showMessage,
                     )
+                    AppMode.MUSIC_EDITOR -> MusicEditorMode(
+                        isActive = pagerState.currentPage == page && overlays.isEmpty(),
+                        onOpenSettings = openSettings,
+                        onOpenExports = { open(Overlay.EXPORTS) },
+                        onOpenRecorder = { open(Overlay.RECORDER) },
+                        onEditSource = { uri, name ->
+                            audioEditor.openSource(uri, name)
+                            open(Overlay.AUDIO_EDITOR)
+                        },
+                        onEditProject = { id ->
+                            audioEditor.openProject(id)
+                            open(Overlay.AUDIO_EDITOR)
+                        },
+                    )
                     AppMode.VIDEO_PLAYER -> VideoMode(
                         isActive = pagerState.currentPage == page && overlays.isEmpty(),
                         onOpenSettings = openSettings,
@@ -226,9 +245,14 @@ fun DrifterRoot(
         AnimatedVisibility(visible = Overlay.EXPORTS in overlays, enter = overlayEnter, exit = overlayExit) {
             ExportsScreen(
                 onBack = { close(Overlay.EXPORTS) },
-                onOpenProject = { id ->
-                    exportSetup.openProject(id)
-                    open(Overlay.EXPORT_SETUP)
+                onOpenProject = { id, musicEditor ->
+                    if (musicEditor) {
+                        audioEditor.openProject(id)
+                        open(Overlay.AUDIO_EDITOR)
+                    } else {
+                        exportSetup.openProject(id)
+                        open(Overlay.EXPORT_SETUP)
+                    }
                 },
                 onPlayVideo = { job ->
                     val name = job.outputName.ifEmpty { job.title }
@@ -263,6 +287,26 @@ fun DrifterRoot(
                 },
             )
         }
+        AnimatedVisibility(visible = Overlay.RECORDER in overlays, enter = overlayEnter, exit = overlayExit) {
+            RecorderScreen(
+                onClose = { close(Overlay.RECORDER) },
+                onEdit = { saved ->
+                    audioEditor.openSource(saved.uri, saved.name)
+                    close(Overlay.RECORDER)
+                    open(Overlay.AUDIO_EDITOR)
+                },
+            )
+        }
+        AnimatedVisibility(visible = Overlay.AUDIO_EDITOR in overlays, enter = overlayEnter, exit = overlayExit) {
+            AudioEditorScreen(
+                onClose = { close(Overlay.AUDIO_EDITOR) },
+                onExportStarted = {
+                    close(Overlay.AUDIO_EDITOR)
+                    open(Overlay.EXPORTS)
+                },
+                onMessage = showMessage,
+            )
+        }
         AnimatedVisibility(visible = Overlay.VIDEO in overlays, enter = overlayEnter, exit = overlayExit) {
             VideoPlayerScreen(onClose = { close(Overlay.VIDEO) })
         }
@@ -294,7 +338,7 @@ private val BOTTOM_CHROME_HEIGHT = 144.dp
 @Composable
 private fun ModeStatusScreen(mode: AppMode, onOpenSettings: () -> Unit) {
     val plan = when (mode) {
-        AppMode.MUSIC_EDITOR -> "It is planned for phase 9 of the build: waveform editing, multi-track mixing, effects and the voice recorder."
+        AppMode.MUSIC_EDITOR -> ""
         AppMode.VIDEO_PLAYER -> ""
         AppMode.VIDEO_EDITOR -> "It is planned for phases 10 and 11 of the build: the timeline editor, effects, recorders and text-to-speech."
         AppMode.MUSIC_PLAYER -> ""

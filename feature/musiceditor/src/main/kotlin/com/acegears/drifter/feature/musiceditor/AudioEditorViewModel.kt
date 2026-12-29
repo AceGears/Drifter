@@ -185,14 +185,14 @@ class AudioEditorViewModel @Inject constructor(
         if (clipboard.isEmpty()) return
         val at = position.value
         val length = clipboard.sumOf { it.frames }
-        apply({ AudioEditor.paste(it, clipboard, at) }, selection = at to at + length)
+        commit({ AudioEditor.paste(it, clipboard, at) }, selection = at to at + length)
     }
 
     fun insertSilence(seconds: Float) {
         val edit = _ui.value.edit ?: return
         val frames = (seconds * edit.sampleRate).toLong()
         val at = position.value
-        apply({ AudioEditor.insertSilence(it, at, frames) }, selection = at to at + frames)
+        commit({ AudioEditor.insertSilence(it, at, frames) }, selection = at to at + frames)
     }
 
     fun changeVolume(decibels: Float) = onRange { edit, a, b -> AudioEditor.amplify(edit, a, b, AudioEditor.factor(decibels)) }
@@ -219,7 +219,7 @@ class AudioEditorViewModel @Inject constructor(
             if (peak <= 0f) {
                 _messages.tryEmit("That part is silent, so there is nothing to normalize.")
             } else {
-                apply({ AudioEditor.amplify(it, a, b, NORMALIZE_TARGET / peak) }, selection = null, keepSelection = true)
+                commit({ AudioEditor.amplify(it, a, b, NORMALIZE_TARGET / peak) }, selection = null, keepSelection = true)
             }
         }
     }
@@ -234,14 +234,14 @@ class AudioEditorViewModel @Inject constructor(
     }
 
     /** Queues the edited sound for export. False when there is nothing to export. */
-    suspend fun export(fileName: String, format: AudioFormat, bitrateKbps: Int): Boolean {
+    suspend fun export(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?): Boolean {
         val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format)) ?: return false
         if (!project.isExportable) return false
         player.pause()
         store.flush()
         store.save(project)
         _ui.update { it.copy(project = project) }
-        exports.enqueue(project, FileNames.sanitize(fileName), destination = null)
+        exports.enqueue(project, FileNames.sanitize(fileName), destination)
         return true
     }
 
@@ -290,18 +290,18 @@ class AudioEditorViewModel @Inject constructor(
             _messages.tryEmit("That would leave nothing. Select less.")
             return
         }
-        apply({ changed }, selection, playhead = state.selectionStart)
+        commit({ changed }, selection, playhead = state.selectionStart)
     }
 
     private fun onRange(change: (AudioEdit, Long, Long) -> AudioEdit) {
         val state = _ui.value
         val edit = state.edit ?: return
         val (a, b) = if (state.hasSelection) state.selectionStart to state.selectionEnd else 0L to edit.frames
-        apply({ change(it, a, b) }, selection = null, keepSelection = true)
+        commit({ change(it, a, b) }, selection = null, keepSelection = true)
     }
 
     /** Makes one edit: records it for undo, loads it into the preview player and saves it. */
-    private fun apply(change: (AudioEdit) -> AudioEdit, selection: Pair<Long, Long>?, keepSelection: Boolean = false, playhead: Long? = null) {
+    private fun commit(change: (AudioEdit) -> AudioEdit, selection: Pair<Long, Long>?, keepSelection: Boolean = false, playhead: Long? = null) {
         val changes = history ?: return
         val decoded = audio ?: return
         val project = _ui.value.project ?: return
