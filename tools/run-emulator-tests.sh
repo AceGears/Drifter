@@ -97,6 +97,10 @@ status=0
 echo "===== INSTRUMENTATION TEST RESULTS ====="
 python3 tools/summarize-android-tests.py || true
 
+# Findings the tests wrote down that are not failures (text cut off at the largest font size).
+echo "===== TEST REPORTS ====="
+"$ADB" shell 'for f in /sdcard/Download/DrifterTest/*.txt; do [ -f "$f" ] && echo "--- $f" && cat "$f" && echo; done' 2> /dev/null || true
+
 "$ADB" logcat -d > logcat.txt 2> /dev/null || true
 if [ "$status" -ne 0 ]; then
     echo "===== LOGCAT: crashes and the test runner ====="

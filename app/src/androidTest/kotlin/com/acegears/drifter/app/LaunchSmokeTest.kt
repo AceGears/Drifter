@@ -1,8 +1,11 @@
 package com.acegears.drifter.app
 
+import android.content.pm.ActivityInfo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
@@ -70,6 +73,31 @@ class LaunchSmokeTest {
         compose.waitForIdle()
         tab(0).assertIsSelected()
         waitForText(firstScreens[0])
+    }
+
+    @Test
+    fun turningThePhoneKeepsTheOpenModeAndAllFourTabs() {
+        waitForTabs()
+        tab(2).performClick()
+        compose.waitForIdle()
+        try {
+            compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            compose.waitFor("the screen to be wider than tall") {
+                val root = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+                root.width > root.height
+            }
+            waitForTabs()
+            tab(2).assertIsSelected()
+            for (index in labels.indices) tab(index).assertIsDisplayed()
+            waitForText(firstScreens[2])
+        } finally {
+            compose.activityRule.scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
+        compose.waitFor("the screen to be taller than wide again") {
+            val root = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
+            root.height > root.width
+        }
+        tab(2).assertIsSelected()
     }
 
     @Test

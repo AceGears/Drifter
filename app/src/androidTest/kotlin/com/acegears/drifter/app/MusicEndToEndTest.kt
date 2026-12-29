@@ -137,5 +137,23 @@ class MusicEndToEndTest {
         compose.waitFor("the queue to close") { says("Show queue") }
         Espresso.pressBack()
         compose.waitFor("the music home after Now Playing") { !shows("Now playing") && says("Search music") }
+
+        // A widget on the home screen shows the same sound, and its Play button plays it.
+        val widget = HostedWidget.place(widthDp = 300, heightDp = 140)
+        if (widget != null) {
+            try {
+                val drawn = widget.waitFor { title in it && "Play" in it }
+                assertTrue("the widget drew: $drawn", title in drawn && "Play" in drawn && "Next track" in drawn)
+                assertTrue("the widget's Play button could not be pressed", widget.press("Play"))
+                val deadline = System.currentTimeMillis() + 20_000
+                while (!onPlayer { it.isPlaying } && System.currentTimeMillis() < deadline) Thread.sleep(300)
+                assertTrue("the widget's Play button did not start playback", onPlayer { it.isPlaying })
+                // And the widget follows: its button becomes Pause.
+                val after = widget.waitFor(timeoutMs = 20_000) { "Pause" in it }
+                assertTrue("the widget still drew: $after", "Pause" in after)
+            } finally {
+                widget.remove()
+            }
+        }
     }
 }

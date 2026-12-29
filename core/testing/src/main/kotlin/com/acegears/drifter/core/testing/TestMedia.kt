@@ -81,6 +81,24 @@ object TestMedia {
         return found
     }
 
+    /**
+     * Leaves a text file in Download/DrifterTest for whoever runs the tests to read
+     * afterwards (the emulator script prints it): findings that are worth knowing but are
+     * not failures.
+     */
+    fun writeReport(context: Context, name: String, text: String) {
+        val resolver = context.contentResolver
+        val downloads = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        resolver.delete(downloads, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/DrifterTest")
+        }
+        val uri = checkNotNull(resolver.insert(downloads, values)) { "the report could not be created" }
+        checkNotNull(resolver.openOutputStream(uri)) { "the report could not be written" }.use { it.write(text.toByteArray()) }
+    }
+
     private fun collectionFor(mimeType: String): Uri =
         if (mimeType.startsWith("video/")) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
