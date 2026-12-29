@@ -29,6 +29,17 @@ Updated 2026-12-29 (UTC).
   DSD and MIDI are not supported; ALAC, AC-3, E-AC-3 and DTS depend on the device's
   decoders. See `documentation/format-compatibility.md`.
 - Queue reordering is by up/down buttons; drag and drop is not implemented.
+- The ten carousel styles were written without ever being seen on a screen. Expect some to
+  need tuning (overlap, rotation direction, the reflection).
+- Audio enhancement works on 16-bit mono and stereo audio. Surround and high-resolution
+  output play, but unprocessed. There is no crossfade, ReplayGain, virtual surround or
+  parametric equalizer yet, and presets are not per output device.
+- Pitch is not remembered between sessions. The sleep timer stops if the app process is
+  killed while paused.
+- Lyrics files (.lrc) sitting beside the music are not picked up automatically: Android
+  does not let a music app read non-media files there without all-files access. Import
+  them, or use lyrics embedded in the file. Embedded lyrics are found when a track first
+  plays, not during the library scan.
 - Imported playlists match tracks by full path, then by file name if exactly one track has
   that name. Relative paths cannot be resolved because the picker does not reveal where
   the playlist file lives.

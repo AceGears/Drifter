@@ -46,13 +46,14 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays) |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `QueueSnapshot` + tests |
+| `:core:common` | Kotlin/JVM | `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `QueueSnapshot` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository` |
-| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection` |
-| `:feature:musicplayer` | Android lib | Library, search, collection, mini player, Now Playing, queue |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets` + tests |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository` |
+| `:media:playback` | Android lib | `PlaybackService`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor` |
+| `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 
 Modules for the editors, video, widgets, recording, export and visualizers are added in the
@@ -100,8 +101,10 @@ coroutines 1.10.2 · JUnit 4.13.2.
   `NavigationBar`, in the fixed order Music Player, Music Editor, Video Player, Video Editor.
 - Each mode owns a `BackStack` (saveable list of route strings): independent history,
   restored after process death; screen scroll state is kept per route.
-- Now Playing and Settings are overlays above the pager. While one is open, swiping between
-  modes is disabled and the system back gesture closes the overlay.
+- Now Playing, Settings, Equalizer and Lyrics are overlays above the pager, kept as a
+  stack so one can open over another. While any is open, swiping between modes is disabled
+  and the system back gesture closes the top one.
+- Inside the Music Player: home (carousel) → library (opened at a tab) → collection; search.
 - Navigation-Compose is not used: nested `NavHost`s inside a pager compete for the back
   gesture.
 - Future editors must disable pager swiping while a timeline or waveform is being touched
@@ -118,7 +121,16 @@ coroutines 1.10.2 · JUnit 4.13.2.
   restored **unprepared**: nothing plays and no notification appears until the user acts.
 - A track that fails to play is skipped; after five failures in a row playback stops.
 - `PlayerConnection` publishes `PlaybackUiState` and, separately, the position (polled at
-  2 Hz only while playing).
+  2 Hz only while playing; 20 Hz while an A–B loop is active). It also owns the sleep timer
+  and the A–B loop.
+- Audio enhancement is software, not hardware effects: `EffectsAudioProcessor` runs
+  `EffectChain` (preamp → 10-band EQ → bass/treble shelves → mono/width → balance →
+  limiter) inside ExoPlayer's audio sink, ahead of ExoPlayer's own speed/pitch processing.
+  It handles 16-bit mono/stereo; anything else passes through unprocessed.
+  `AudioEffectsController` holds the settings: the UI writes, the audio thread reads a
+  volatile snapshot, and changes are saved 400 ms after the last one.
+- Lyrics found in a file's tags are stored when the track first plays; imported and typed
+  lyrics live in the `lyrics` table. Audio files are never written.
 
 ## 11. Video playback architecture
 
@@ -186,7 +198,7 @@ is honoured, plus in-app reduced-motion and animations-off settings.
 
 ## 22. Testing procedures
 
-- `./gradlew :core:common:test` — unit tests for all pure logic.
+- `./gradlew :core:common:test :media:dsp:test` — unit tests for all pure logic.
 - `tools/verify-pure.sh` — the same tests on a machine with no access to Maven, using the
   Kotlin compiler and JUnit bundled in a Gradle distribution.
 - `tools/static-check.py` — XML well-formedness, version-catalog references, module graph,
@@ -216,9 +228,8 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC): pure logic is verified (32 tests). Every Android module is
-implemented and builds (CI run 52416923919 produced the debug APK on the first attempt).
-Nothing has run on a device. Phases 5–15 are pending.
+As of 2026-12-29 (UTC): phases 1–5 are implemented and build in CI; pure logic is verified
+(59 tests). Nothing has run on a device. Phases 6–15 are pending.
 
 ## 26. Known limitations
 
@@ -237,13 +248,20 @@ See `documentation/known-limitations.md`.
 | Two-statement play-count update instead of SQL UPSERT | Android 8–10 ship SQLite older than 3.24 |
 | No system backup | MediaStore ids are per device |
 | System font | A bundled typeface is a phase 12 decision |
+| Software equalizer instead of Android's `audiofx` effects | Identical on every device, testable off-device, no reliance on vendor effect quality |
+| Equalizer as horizontal sliders plus a response curve | Standard sliders work with touch, keyboard and screen readers; vertical custom bands would need all of that rebuilt |
+| Lyrics kept in the app database, never written into files | Original media is not modified |
+| Database version 2 with a hand-written migration | Adds the lyrics table without touching existing rows |
 
 ## 28. Remaining development tasks
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
    Expect runtime bugs: this is the first time any of it runs.
-3. Upgrade the toolchain to current stable.
-4. Phase 5: carousel home, full Now Playing, lyrics UI (parser exists), equalizer.
+3. Upgrade the toolchain to current stable (deferred by the owner in favour of features).
+4. Phase 5 leftovers: crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
+   surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6: widgets, Android Auto browse tree.
 6. Phases 7–15 as in the spec.
+7. A stable debug signing key for CI (offered, deferred by the owner): until then each new
+   build must be installed after uninstalling the previous one.

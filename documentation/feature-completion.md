@@ -1,12 +1,12 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), end of milestone 1 (spec phases 1–4), after the first CI build.
+Updated 2026-12-29 (UTC), after spec phase 5. Phases 1–5 are written; phases 6–15 are not.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
 
-**The project builds.** GitHub Actions run 52416923919 (2026-12-29 UTC) compiled every
-module, ran the unit tests and produced a 15.5 MB debug APK, on the first attempt.
+**The project builds.** Every push is compiled by GitHub Actions, which runs the unit tests
+and publishes a debug APK (first green run: 52416923919; phase 5: 52431953493).
 **Nothing has been run on a device or emulator**, so no Android behaviour is verified yet:
 "builds" means the code compiles, not that it works. The words used are defined in
 `CLAUDE.md` §25.
@@ -15,19 +15,19 @@ module, ran the unit tests and produced a 15.5 MB debug APK, on the first attemp
 
 | Area | Implementation | Testing | Verification |
 |---|---|---|---|
-| Music playback | Partial (core playback, queue, background; no crossfade, EQ, sleep timer) | None | Unverified |
+| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel; no crossfade, ReplayGain, widgets) | Unit tests for the audio maths and parsers | Audio maths verified; nothing verified on a device |
 | Music editing | Pending | — | — |
 | Video playback | Pending | — | — |
 | Video editing | Pending | — | — |
 | Home-screen widgets | Pending | — | — |
 | Recording systems | Pending | — | — |
 | Export systems | Pending | — | — |
-| Themes and customization | Partial (12 palettes, shapes, motion profiles; no ambience, no custom themes) | Contrast script | Palettes verified for contrast only |
+| Themes and customization | Partial (12 palettes, shapes, motion profiles, Adaptive Artwork follows the playing track; no ambience, no custom themes) | Contrast script, colour-picking tests | Palettes verified for contrast only |
 
-## Verified by tests run on 2026-12-28
+## Verified by tests
 
-`tools/verify-pure.sh` → `OK (32 tests)` (Kotlin 2.0.21). The same tests passed again under
-Gradle with Kotlin 2.2.20 in CI run 52416923919 (2026-12-29 UTC).
+`tools/verify-pure.sh` → `OK (59 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
 |---|---|
@@ -40,9 +40,14 @@ Gradle with Kotlin 2.2.20 in CI run 52416923919 (2026-12-29 UTC).
 | Playlist-to-library matching | 4 |
 | LRC lyrics parsing and active-line lookup | 5 |
 | Queue snapshot encode/decode and pruning of deleted tracks | 4 |
+| Equalizer filter design (peaking, low shelf, high shelf responses) | 3 |
+| Effects chain: bypass exactness, band gain, preamp, balance, mono, width, limiter, mono streams, reset | 9 |
+| Effect settings and preset encoding, clamping | 3 |
+| Embedded lyrics (ID3 USLT) decoding in four text encodings | 5 |
+| Artwork accent colour: picking, contrast, readability adjustment | 7 |
 
 Also checked by script: all 12 theme palettes meet WCAG AA text contrast
-(`tools/check-contrast.py`, 0 failures); all 38 icons and the launcher icon were rendered
+(`tools/check-contrast.py`, 0 failures); all 44 icons and the launcher icon were rendered
 and looked at (`tools/render-icons.py`).
 
 ## Phase 1 — research, architecture, setup
@@ -60,10 +65,10 @@ and looked at (`tools/render-icons.py`).
 | Item | Implementation | Testing | Verification |
 |---|---|---|---|
 | App mark, adaptive + monochrome launcher icon, notification icon | Implemented | Rendered and inspected | Appearance checked off-device; launcher behaviour device-dependent |
-| Original icon set (38 icons) | Implemented | Rendered and inspected | Paths verified to draw; in-app rendering unverified |
+| Original icon set (44 icons) | Implemented | Rendered and inspected | Paths verified to draw; in-app rendering unverified |
 | 12 theme palettes, per-theme corner radius and motion profile | Implemented, builds | Contrast script | Contrast verified |
 | Theme ambience (embers, stars, …) | Pending (phase 12); themes declare it but nothing draws it | — | — |
-| Adaptive Artwork theme | Partial: neutral palette only, does not yet follow artwork (phase 5) | — | — |
+| Adaptive Artwork theme | Implemented, builds: accent follows the playing track's artwork, kept readable | Colour logic: 7 tests | Colour logic verified; on-device look unverified |
 | Four-destination bottom bar in the specified order | Implemented, builds | None | Unverified |
 | Swipe between modes | Implemented, builds | None | Unverified |
 | Independent history and scroll restoration per mode | Implemented, builds | None | Unverified |
@@ -91,7 +96,7 @@ and looked at (`tools/render-icons.py`).
 | Play, pause, previous, next, seek | Implemented, builds | None | Unverified |
 | Shuffle, repeat off/all/one | Implemented, builds | None | Unverified |
 | Playback speed (0.5×–2×) | Implemented, builds | None | Unverified |
-| Independent pitch | Pending | — | — |
+| Independent pitch (±4 semitones) | Implemented, builds; not saved between sessions | None | Unverified |
 | Gapless playback | ExoPlayer default behaviour, nothing added | None | Device-dependent |
 | Queue: play next, add, reorder (buttons), remove, clear | Implemented, builds | None | Unverified |
 | Queue drag-and-drop reorder | Pending | — | — |
@@ -101,7 +106,9 @@ and looked at (`tools/render-icons.py`).
 | Bluetooth / wired headset buttons | Media3 session defaults | None | Device-dependent |
 | Android Auto | Partial: session is browsable (flat track list); full tree in phase 6 | None | Device-dependent |
 | Play history (recently played, most played) | Implemented, builds | None | Unverified |
-| Crossfade, sleep timer, fades, normalization, A–B repeat, bookmarks, auto-resume | Pending (phase 5) | — | — |
+| Sleep timer (fades out, then pauses) | Implemented, builds | None | Unverified |
+| A–B repeat | Implemented, builds | None | Unverified |
+| Crossfade, fade-in/out on play and pause, volume normalization / ReplayGain, bookmarks, auto-resume | Pending | — | — |
 | Library: tracks, albums, artists, genres, folders | Implemented, builds | None | Unverified |
 | Album artists, composers as browse categories | Pending (data is stored) | — | — |
 | Favorites, recently added | Implemented, builds | None | Unverified |
@@ -120,14 +127,35 @@ and looked at (`tools/render-icons.py`).
 | Tag editing, custom artwork, rename/move/share/delete files | Pending (needs write access flows) | — | — |
 | Recently edited | Pending (needs the editor) | — | — |
 
-## Phases 5–15
+## Phase 5 — carousel, Now Playing, lyrics, equalizer
 
-All pending: carousel home and its ten styles, full Now Playing with adaptive colour,
-lyrics screens (the parser is done and tested), equalizer and audio enhancement, widgets,
-the whole Video Player, shared editing/project/export infrastructure, the whole Music
-Editor and voice recorder, the whole Video Editor, screen and camera recorders,
-text-to-speech, theme ambience and customisation, visualizers, performance measurement,
-instrumentation and UI tests, release build verification.
+| Item | Implementation | Testing | Verification |
+|---|---|---|---|
+| Music home with track artwork carousel, synced to the play queue | Implemented, builds | None | Unverified |
+| Ten carousel styles | Implemented, builds | None | Unverified: the transforms have never been seen on a screen and will need tuning |
+| Carousel settings: style, artwork size, spacing, one-track-per-swipe, reflection | Implemented, builds | None | Unverified |
+| Carousel animation speed and intensity settings, per-style shadow settings | Pending | — | — |
+| 10-band graphic equalizer, 11 presets, custom presets | Implemented, builds | Filter and chain: 12 tests | Audio maths verified; in-app sound unverified |
+| Preamp, bass, treble, balance, stereo width, mono, clipping protection | Implemented, builds | Chain tests | Audio maths verified |
+| Frequency response curve | Implemented, builds | None | Unverified |
+| Parametric equalizer, virtual surround, loudness enhancement, ReplayGain, per-output-device presets | Pending | — | — |
+| Sample rate, bitrate and audio output information | Partial: bitrate and format in track details only | — | — |
+| High-resolution output | Not supported with effects: the effects path is 16-bit; other formats play unprocessed | — | Device-dependent |
+| Now Playing: accent colours from artwork | Implemented, builds | Colour logic: 7 tests | Unverified on device |
+| Now Playing: lyrics, equalizer, speed, pitch, sleep timer, A–B repeat, queue, favorite | Implemented, builds | None | Unverified |
+| Now Playing: swipe to change track, track information, metadata editing, visualizer and Music Editor shortcuts | Pending | — | — |
+| Lyrics: embedded (ID3, Vorbis comment, MP4), imported .lrc/.txt, typed or pasted | Implemented, builds | Parser: 5 tests, USLT: 5 tests | Parsing verified; extraction from real files device-dependent |
+| Lyrics: synchronised scrolling, highlighted line, tap a line to seek, timing offset, text size, full screen, editing | Implemented, builds | Active-line logic tested | Unverified |
+| Lyrics: automatic pickup of .lrc files beside the audio file | Blocked by Android storage rules without broader file access; import is the supported path | — | — |
+| Lyrics: font choice | Pending | — | — |
+
+## Phases 6–15
+
+All pending: widgets and the full Android Auto tree, the whole Video Player, shared
+editing/project/export infrastructure, the whole Music Editor and voice recorder, the whole
+Video Editor, screen and camera recorders, text-to-speech, theme ambience and customisation,
+visualizers, performance measurement, instrumentation and UI tests, release build
+verification.
 
 ## Device checklist for the owner
 
@@ -142,3 +170,9 @@ Once an APK exists, these are the first things to try, in order:
 7. Force-stop the app and reopen: the queue is back, paused, at the same position.
 8. Settings: each theme; labels off; animations off; exclude a folder and watch it leave.
 9. Playlists: create, add tracks, export, delete, import the exported file.
+10. Music home: swipe the carousel; try each of the ten styles in Settings. Say which look
+    wrong: none has been seen on a screen yet.
+11. Equalizer: turn it on, pick Bass boost, move a band while music plays; the change
+    should be immediate. Try balance and mono with headphones.
+12. Lyrics: play a file with embedded lyrics; import an .lrc; tap a line; adjust timing.
+13. Sleep timer (5 minutes), pitch, A–B repeat, and the Adaptive Artwork theme.
