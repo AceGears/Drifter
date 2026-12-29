@@ -284,16 +284,23 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   (two at a time, 12 MB cache). Picked files are kept by persistable read permission.
 - The editor's view model keeps the open project's id in `SavedStateHandle`, so the project
   is reopened after process death.
-- **Clip tools, rules only so far (stage C1).** A `Clip` carries volume, sound fades,
-  speed, quarter turns, flips and a crop; `ProjectEditor` sets each within its range
-  (`sanitize` repairs a clip on every edit and on load), `ClipSound.gainAt` is the loudness
-  at a moment, `ClipLook.shownSize` the picture's size after crop and turn, and
-  `ExportPlan.canvas` uses that size. All pure and tested. **No screen sets them and
-  neither preview nor export applies them yet**: do not add the controls before
-  `ExportEngine` and `ProjectPreview` honour every one. `Clip.durationMs` is the length on
-  the timeline (speed applied); `sourceSpanMs` is how much of the file is used. Code that
-  means the latter must say so: `ProjectPreview` (lines using a clip's length against the
-  player's position) and `ExportEngine.addGap` are the places to change with speed.
+- **Clip tools (stage C1): in the rules and in the export, not yet on screen.** A `Clip`
+  carries volume, sound fades, speed, quarter turns, flips and a crop; `ProjectEditor`
+  sets each within its range (`sanitize` repairs a clip on every edit and on load). The
+  picture's order is fixed in `ClipLook`: crop (of the picture as it is in the file), then
+  flips, then the turn; `flipAsSeen` is what a button calls. `ExportEngine` applies them:
+  `Crop` (`ClipLook.cropEdges`), one `ScaleAndRotateTransformation` (scale −1 for a flip,
+  `ClipLook.counterClockwiseDegrees`), then the fit into `ExportPlan.canvas`, which is
+  the shown size and exists also for a single clip whose look is changed;
+  `setSpeed(ConstantSpeed)` (Transformer re-times picture and sound; pitch follows speed);
+  `ClipGainProcessor` for volume and fades. Transformer gives a clip's audio processors
+  sound that is already cut, 16-bit and at the clip's speed, so samples counted there are
+  timeline time from the clip's start. Media3's own `GainProcessor` is not used: above a
+  gain of one it wraps samples round. Measured by `ClipToolsExportTest`.
+  **The preview does not show any of this and no screen sets it: do not add a control
+  before `ProjectPreview` honours it** (roadmap C1.3). `Clip.durationMs` is the length on
+  the timeline (speed applied); `sourceSpanMs` is how much of the file is used;
+  `ProjectPreview` still treats the two as one.
 - Not built: more tracks, images, text, overlays, effects, transitions, colour,
   stabilisation, keyframes, proxies. Effects need a real preview
   (`CompositionPlayer`), and more tracks need the `Project` model extended: `clips` is one
@@ -605,7 +612,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 42 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 50 tests; on Android 8.0
   and 9 seven are skipped (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -623,6 +630,11 @@ Rules learnt in the phase 13 audit:
   - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
     permission an Android version does not have instead of throwing.
   - A library module's tests are an app of their own with their own target version (§6).
+  - A picture's direction is tested with `TestMedia.writeVideo(quadrants = true)` and
+    `TestMedia.quarterBrightness`; an exported file's size with `TestMedia.shownSize`
+    (Transformer writes an upright picture lying down with a turn recorded in the file).
+  - A test run that gives no output is stopped by the script after 25 minutes, which then
+    prints the last tests the emulator reports (one Android 9 run hung, cause unknown).
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
@@ -672,9 +684,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (274 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 42
-instrumentation tests pass (35 on Android 8.0 and 9, seven skipped) and the minified build
+is verified (278 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 50
+instrumentation tests pass (43 on Android 8.0 and 9, seven skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -693,6 +705,8 @@ See `documentation/known-limitations.md`.
 | Kotlin one release behind the newest; Room 2, not Room 3; targetSdk 36 | Each newest one is a risk of its own that the upgrade did not need: a month-old compiler under two annotation processors, a database library migration, and platform behaviour changes without an emulator of that version |
 | High contrast as a transformation of whichever theme is chosen, not a thirteenth theme | It keeps the user's theme and accent, and one tested function covers every theme and any accent |
 | Android 14's selected-videos access declared and handled | Without the declaration Android gives a temporary, silent version of the same thing; declared, Drifter knows and can say so and offer the chooser again |
+| Own gain processor for clip volume and fades | Media3's wraps a sample round when a gain above one overflows it; Drifter's holds it at the limit and takes its loudness from the same tested rule as everything else |
+| A clip's flips are stored for the picture before its turn | One fixed order (crop, flip, turn) is what the renderer does in one step; the button's meaning "as seen" is one tested function on top |
 | Library tests target the app's Android version, not the newest | They are meant to say what the app will do; with the default they said what an app targeting Android 17 does, which is to fail |
 | Sliders through the design system's own two functions | Material 3 deprecated the value-holding slider; one wrapper each keeps fourteen call sites as they were and leaves one place to change next time |
 | Media3's exported Bluetooth activity kept | It is what lets Android 16 and 17 offer Drifter's music over Bluetooth, and only the system can start it |

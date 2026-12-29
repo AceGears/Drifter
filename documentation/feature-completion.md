@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (274 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (278 tests)` on 2026-12-29 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -889,4 +889,5 @@ is skipped.
 
 | Feature | Implementation | Testing | Verification |
 |---|---|---|---|
-| Clip volume, sound fades, speed, turn, flip, crop: the rules | `Clip`, `ProjectEditor`, `ClipSound`, `ClipLook`, `Timeline`, `ProjectCodec`, `ExportPlan` (all pure) | 21 unit tests: ranges, fades that never overlap and are refitted when a clip shortens, no fade left at a split, timeline times under speed, shown size after crop and turn, the export canvas, saving and loading, old files, repair of bad values | **Verified** as rules. **Partial** as a feature: nothing on screen sets them, and preview and export do not apply them yet |
+| Clip volume, sound fades, speed, turn, flip, crop: the rules | `Clip`, `ProjectEditor`, `ClipSound`, `ClipLook`, `Timeline`, `ProjectCodec`, `ExportPlan` (all pure) | 25 unit tests: ranges, fades that never overlap and are refitted when a clip shortens, no fade left at a split, timeline times under speed, shown size after crop and turn, a flip as seen on a turned picture, the export canvas, saving and loading, old files, repair of bad values | **Verified** as rules |
+| The same in an export | `ExportEngine` (Media3 `Crop`, `ScaleAndRotateTransformation`, `setSpeed`), `ClipGainProcessor` (own: volume and fades by `ClipSound.gainAtUs`, held at the limit instead of wrapped) | `ClipToolsExportTest`, 8 tests on every emulator: picture size and which way round after crop, turn, flip; length after speed; loudness after volume and in a fade | **Verified on emulators** (Android 8.0 to 17). **Partial** as a feature: nothing on screen sets them, and the preview does not show them yet. Sound follows speed in pitch too |
