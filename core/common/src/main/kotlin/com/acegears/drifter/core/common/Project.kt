@@ -45,6 +45,7 @@ data class VideoExportSettings(
 enum class AudioFormat(val label: String, val extension: String, val mimeType: String) {
     M4A("M4A (AAC, small)", "m4a", "audio/mp4"),
     WAV("WAV (uncompressed, exact)", "wav", "audio/x-wav"),
+    FLAC("FLAC (exact, about half of WAV)", "flac", "audio/flac"),
 }
 
 data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A)

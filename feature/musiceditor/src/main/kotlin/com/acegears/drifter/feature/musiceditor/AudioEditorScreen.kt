@@ -90,6 +90,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     }
     val saveM4a = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.M4A.mimeType)) { finishExport(it) }
     val saveWav = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.WAV.mimeType)) { finishExport(it) }
+    val saveFlac = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.FLAC.mimeType)) { finishExport(it) }
     var volumeDialog by remember { mutableStateOf(false) }
     var silenceDialog by remember { mutableStateOf(false) }
 
@@ -157,6 +158,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                 when {
                     viewModel.canExportToMusicFolder -> finishExport(null)
                     format == AudioFormat.WAV -> saveWav.launch("$name.${format.extension}")
+                    format == AudioFormat.FLAC -> saveFlac.launch("$name.${format.extension}")
                     else -> saveM4a.launch("$name.${format.extension}")
                 }
             },

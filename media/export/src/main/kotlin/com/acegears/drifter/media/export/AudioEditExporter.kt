@@ -6,12 +6,15 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.AudioRenderer
+import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.Wav
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.inject.Inject
 import kotlin.math.min
@@ -23,8 +26,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * Writes a Music Editor project to a sound file: the edited sound is rendered sample by
- * sample from the decoded source and saved as WAV exactly, or encoded as AAC in an M4A file
- * by the phone's encoder. The source file is only read.
+ * sample from the decoded source and saved as WAV exactly, packed without loss as FLAC, or
+ * encoded as AAC in an M4A file, the last two by the phone's own encoders. The source file
+ * is only read.
  */
 class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
@@ -52,6 +56,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                     when (project.audio.format) {
                         AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)
                         AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
+                        AudioFormat.FLAC -> writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
                     }
                     ExportOutcome.Done(output.length(), edit.durationMs)
                 } catch (cancelled: CancellationException) {
@@ -59,9 +64,9 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 } catch (_: IOException) {
                     ExportOutcome.Failed("The file could not be written. Check that there is free storage.")
                 } catch (_: IllegalStateException) {
-                    ExportOutcome.Failed("This phone's AAC encoder could not encode this sound. Try WAV instead.")
+                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder could not encode this sound. Try WAV instead.")
                 } catch (_: IllegalArgumentException) {
-                    ExportOutcome.Failed("This phone's AAC encoder does not accept this sample rate. Try WAV instead.")
+                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder does not accept this sample rate. Try WAV instead.")
                 }
             }
         }
@@ -160,8 +165,108 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         }
     }
 
+    /**
+     * Packs rendered sound as FLAC with the phone's encoder and writes it as a .flac file:
+     * the stream's opening block as the encoder gives it, then its frames. The encoder
+     * writes as it goes and so leaves the sound's length out of that block; it is written
+     * in afterwards, so that a player can show how long the file is.
+     */
+    suspend fun writeFlac(renderer: AudioRenderer, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
+        val total = renderer.frames
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_FLAC, sampleRate, channels).apply {
+            setInteger(MediaFormat.KEY_FLAC_COMPRESSION_LEVEL, FLAC_LEVEL)
+            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, BLOCK_FRAMES * channels * 2)
+        }
+        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_FLAC)
+        var opened = false
+        try {
+            BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
+                // The opening block comes once, as set-up data: in the output format, as a buffer, or both.
+                fun open(data: ByteBuffer?) {
+                    if (opened || data == null || data.remaining() == 0) return
+                    val bytes = ByteArray(data.remaining()).also { data.duplicate().get(it) }
+                    if (bytes.size == FLAC_DESCRIPTION_BYTES) {
+                        // The description alone: the letters and the block's own heading go in front.
+                        out.write(byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte(), 0x80.toByte(), 0, 0, FLAC_DESCRIPTION_BYTES.toByte()))
+                    }
+                    out.write(bytes)
+                    opened = true
+                }
+                encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                encoder.start()
+                val block = ShortArray(BLOCK_FRAMES * channels)
+                val info = MediaCodec.BufferInfo()
+                var position = 0L
+                var inputDone = false
+                var outputDone = false
+                while (!outputDone) {
+                    currentCoroutineContext().ensureActive()
+                    if (!inputDone) {
+                        val index = encoder.dequeueInputBuffer(TIMEOUT_US)
+                        if (index >= 0) {
+                            val buffer = encoder.getInputBuffer(index)!!
+                            buffer.clear()
+                            val room = min(BLOCK_FRAMES, buffer.capacity() / (channels * 2))
+                            val got = if (position < total) renderer.render(position, min(room.toLong(), total - position).toInt(), block) else 0
+                            val time = position * 1_000_000 / sampleRate
+                            if (got <= 0) {
+                                encoder.queueInputBuffer(index, 0, 0, time, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                buffer.order(ByteOrder.nativeOrder()).asShortBuffer().put(block, 0, got * channels)
+                                encoder.queueInputBuffer(index, 0, got * channels * 2, time, 0)
+                                position += got
+                                onProgress((position * 100 / total).toInt())
+                            }
+                        }
+                    }
+                    val index = encoder.dequeueOutputBuffer(info, TIMEOUT_US)
+                    if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val outputFormat = encoder.outputFormat
+                        if (outputFormat.containsKey(CSD_0)) open(outputFormat.getByteBuffer(CSD_0))
+                    } else if (index >= 0) {
+                        val data = encoder.getOutputBuffer(index)!!
+                        data.position(info.offset)
+                        data.limit(info.offset + info.size)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                            open(data)
+                        } else if (info.size > 0) {
+                            // Frames before any opening block would make a file nothing can read.
+                            check(opened) { "The FLAC encoder gave frames before its opening block" }
+                            val bytes = ByteArray(info.size)
+                            data.get(bytes)
+                            out.write(bytes)
+                        }
+                        encoder.releaseOutputBuffer(index, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                    }
+                }
+            }
+        } finally {
+            try {
+                encoder.stop()
+            } catch (_: IllegalStateException) {
+                // It never started, or already failed.
+            }
+            encoder.release()
+        }
+        RandomAccessFile(output, "rw").use { file ->
+            val header = ByteArray(Flac.HEADER_BYTES)
+            check(file.length() >= header.size) { "The FLAC encoder wrote nothing" }
+            file.readFully(header)
+            check(Flac.setTotalFrames(header, total)) { "The FLAC encoder's opening block is not one" }
+            file.seek(0)
+            file.write(header)
+        }
+    }
+
+    private fun encoderName(format: AudioFormat): String = if (format == AudioFormat.FLAC) "FLAC" else "AAC"
+
     private companion object {
         const val BLOCK_FRAMES = 4096
         const val TIMEOUT_US = 10_000L
+        const val FLAC_LEVEL = 5
+        const val FLAC_DESCRIPTION_BYTES = 34
+        const val CSD_0 = "csd-0"
     }
 }

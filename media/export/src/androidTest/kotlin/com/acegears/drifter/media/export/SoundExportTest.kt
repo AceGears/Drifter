@@ -9,6 +9,8 @@ import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.Clip
+import com.acegears.drifter.core.common.Flac
+import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.Wav
@@ -116,6 +118,38 @@ class SoundExportTest {
         assertEquals(rate, sound!!.getInteger(MediaFormat.KEY_SAMPLE_RATE))
         assertEquals(channels, sound.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
         assertTrue(sound.getLong(MediaFormat.KEY_DURATION) in 499_000L..501_000L)
+        assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    @Test
+    fun anEditExportedAsFlacIsSampleExactAndKnowsItsLength() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch(context, "half.flac")
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.FLAC), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        // The file opens as FLAC and says what it holds, its length included.
+        val header = output.inputStream().use { stream -> ByteArray(Flac.HEADER_BYTES).also { stream.read(it) } }
+        assertEquals(FlacInfo(rate, channels, 16, frames / 2L), Flac.describe(header))
+        // It is smaller than the same sound as WAV.
+        assertTrue("size ${output.length()}", output.length() < frames / 2 * channels * 2L)
+
+        // Android's own decoder gives back exactly the samples that went in.
+        val back = when (val result = pcm.open(Uri.fromFile(output).toString())) {
+            is DecodeResult.Ok -> result.audio
+            is DecodeResult.Failed -> throw AssertionError("decode failed: ${result.message}")
+        }
+        assertEquals(rate, back.sampleRate)
+        assertEquals(channels, back.channels)
+        assertEquals(frames / 2L, back.frames)
+        val read = ShortArray(frames / 2 * channels)
+        back.openSource().use { it.read(0, frames / 2, read) }
+        assertArrayEquals(samples.copyOfRange(frames / 2 * channels, samples.size), read)
+
+        // And a player sees a sound of half a second.
+        val sound = TestMedia.describe(output).format("audio/")
+        assertNotNull(sound)
+        assertTrue(sound!!.getLong(MediaFormat.KEY_DURATION) in 490_000L..510_000L)
         assertNull(ExportCheck.problem(output, expectPicture = false))
     }
 
