@@ -145,7 +145,10 @@ private fun WidgetConfigScreen(glanceId: GlanceId, appThemeKey: String?, onCance
                     ChipRow("Artwork shape", ArtworkShape.entries, current.artworkShape, { it.label }) { picked ->
                         change { it.copy(artworkShape = picked) }
                     }
-                    ToggleRow("Accent colour from artwork", current.artworkAccent) { on -> change { it.copy(artworkAccent = on) } }
+                    ChipRow("Accent", WidgetAccent.entries, current.accent, { it.label }) { picked -> change { it.copy(accent = picked) } }
+                    ChipRow("Corners", WidgetCorners.entries, current.corners, { it.label }) { picked ->
+                        change { it.copy(corners = picked) }
+                    }
                     ToggleRow("Shuffle button", current.showShuffle) { on -> change { it.copy(showShuffle = on) } }
                     ToggleRow("Repeat button", current.showRepeat) { on -> change { it.copy(showRepeat = on) } }
                     ToggleRow("Favorite button", current.showFavorite) { on -> change { it.copy(showFavorite = on) } }
@@ -176,7 +179,7 @@ private fun WidgetConfigScreen(glanceId: GlanceId, appThemeKey: String?, onCance
  */
 @Composable
 private fun WidgetPreview(settings: WidgetSettings, appThemeKey: String?) {
-    val colors = widgetColors(settings, appThemeKey, artworkAccentRgb = if (settings.artworkAccent) SAMPLE_ART_RGB else null)
+    val colors = widgetColors(settings, appThemeKey, artworkAccentRgb = if (settings.showArtwork) SAMPLE_ART_RGB else null)
     val scale = if (settings.largeText) 1.2f else 1f
     val artShape = when (settings.artworkShape) {
         ArtworkShape.SQUARE -> RectangleShape
@@ -197,7 +200,7 @@ private fun WidgetPreview(settings: WidgetSettings, appThemeKey: String?) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(settings.corners.radiusDp.dp))
                 .background(colors.background)
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,

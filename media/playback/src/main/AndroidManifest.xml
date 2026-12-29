@@ -22,8 +22,8 @@
         </service>
 
         <!--
-            Receives play/pause/next/previous from home-screen widgets and hardware media
-            buttons, and starts the service to resume the saved queue when it is not running.
+            Lets a headset or car "play" button start the service and resume the saved queue
+            when the player is not running. Widgets do not use it; they use a media controller.
         -->
         <receiver
             android:name="androidx.media3.session.MediaButtonReceiver"

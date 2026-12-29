@@ -1,8 +1,6 @@
 package com.acegears.drifter.feature.widgets
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
@@ -11,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
-import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.MutablePreferences
@@ -23,7 +20,6 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
-import androidx.media3.session.MediaButtonReceiver
 import com.acegears.drifter.core.common.DominantColor
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.ThemeCatalog
@@ -82,13 +78,31 @@ internal enum class ArtworkShape(val key: String, val label: String) {
     CIRCLE("circle", "Circle"),
 }
 
+internal enum class WidgetCorners(val key: String, val label: String, val radiusDp: Int) {
+    SQUARE("square", "Square", 0),
+    ROUNDED("rounded", "Rounded", 16),
+    EXTRA("extra", "Extra round", 28),
+}
+
+/** Where the widget's accent comes from: the theme, the playing track's artwork, or a fixed colour. */
+internal enum class WidgetAccent(val key: String, val label: String, val rgb: Int? = null) {
+    THEME("theme", "Theme"),
+    ARTWORK("artwork", "From artwork"),
+    CORAL("coral", "Coral", 0xFF6B5E),
+    AMBER("amber", "Amber", 0xFFB020),
+    MINT("mint", "Mint", 0x2FD6A0),
+    SKY("sky", "Sky", 0x3FA9F5),
+    VIOLET("violet", "Violet", 0x9B7BFF),
+}
+
 internal data class WidgetSettings(
     val theme: WidgetTheme = WidgetTheme.FOLLOW_APP,
     /** 0 is fully transparent, 100 opaque. */
     val backgroundOpacity: Int = 100,
     val showArtwork: Boolean = true,
     val artworkShape: ArtworkShape = ArtworkShape.ROUNDED,
-    val artworkAccent: Boolean = true,
+    val accent: WidgetAccent = WidgetAccent.ARTWORK,
+    val corners: WidgetCorners = WidgetCorners.ROUNDED,
     val showShuffle: Boolean = true,
     val showRepeat: Boolean = true,
     val showFavorite: Boolean = true,
@@ -101,7 +115,8 @@ internal data class WidgetSettings(
         prefs[OPACITY] = backgroundOpacity.coerceIn(0, 100)
         prefs[SHOW_ARTWORK] = showArtwork
         prefs[ARTWORK_SHAPE] = artworkShape.key
-        prefs[ARTWORK_ACCENT] = artworkAccent
+        prefs[ACCENT] = accent.key
+        prefs[CORNERS] = corners.key
         prefs[SHOW_SHUFFLE] = showShuffle
         prefs[SHOW_REPEAT] = showRepeat
         prefs[SHOW_FAVORITE] = showFavorite
@@ -114,7 +129,8 @@ internal data class WidgetSettings(
         private val OPACITY = intPreferencesKey("background_opacity")
         private val SHOW_ARTWORK = booleanPreferencesKey("show_artwork")
         private val ARTWORK_SHAPE = stringPreferencesKey("artwork_shape")
-        private val ARTWORK_ACCENT = booleanPreferencesKey("artwork_accent")
+        private val ACCENT = stringPreferencesKey("accent")
+        private val CORNERS = stringPreferencesKey("corners")
         private val SHOW_SHUFFLE = booleanPreferencesKey("show_shuffle")
         private val SHOW_REPEAT = booleanPreferencesKey("show_repeat")
         private val SHOW_FAVORITE = booleanPreferencesKey("show_favorite")
@@ -128,7 +144,8 @@ internal data class WidgetSettings(
                 backgroundOpacity = prefs[OPACITY] ?: defaults.backgroundOpacity,
                 showArtwork = prefs[SHOW_ARTWORK] ?: defaults.showArtwork,
                 artworkShape = ArtworkShape.entries.firstOrNull { it.key == prefs[ARTWORK_SHAPE] } ?: defaults.artworkShape,
-                artworkAccent = prefs[ARTWORK_ACCENT] ?: defaults.artworkAccent,
+                accent = WidgetAccent.entries.firstOrNull { it.key == prefs[ACCENT] } ?: defaults.accent,
+                corners = WidgetCorners.entries.firstOrNull { it.key == prefs[CORNERS] } ?: defaults.corners,
                 showShuffle = prefs[SHOW_SHUFFLE] ?: defaults.showShuffle,
                 showRepeat = prefs[SHOW_REPEAT] ?: defaults.showRepeat,
                 showFavorite = prefs[SHOW_FAVORITE] ?: defaults.showFavorite,
@@ -149,15 +166,24 @@ internal data class WidgetColors(
     val onAccent: Color,
 )
 
-/** The colours of a widget: its theme, optionally with an accent taken from the artwork. */
+/**
+ * The colours of a widget: its theme, with the accent the owner chose. An accent that does
+ * not come from the theme is adjusted until it is readable on the widget's background.
+ */
 internal fun widgetColors(settings: WidgetSettings, appThemeKey: String?, artworkAccentRgb: Int?): WidgetColors {
     val spec = when (settings.theme) {
         WidgetTheme.FOLLOW_APP -> ThemeCatalog.spec(ThemeId.fromKey(appThemeKey))
         WidgetTheme.DARK -> ThemeCatalog.spec(ThemeId.SIGNATURE)
         WidgetTheme.LIGHT -> ThemeCatalog.spec(ThemeId.PURE_LIGHT)
     }
-    val accent = if (settings.artworkAccent && artworkAccentRgb != null) {
-        Color(0xFF000000.toInt() or DominantColor.readableOn(artworkAccentRgb, spec.surface.toArgb() and 0xFFFFFF))
+    val chosenRgb = when (settings.accent) {
+        WidgetAccent.THEME -> null
+        // No artwork, or artwork switched off: fall back to the theme's accent.
+        WidgetAccent.ARTWORK -> artworkAccentRgb
+        else -> settings.accent.rgb
+    }
+    val accent = if (chosenRgb != null) {
+        Color(0xFF000000.toInt() or DominantColor.readableOn(chosenRgb, spec.surface.toArgb() and 0xFFFFFF))
     } else {
         spec.accent
     }
@@ -224,16 +250,30 @@ private const val ROUNDED_FRACTION = 0.1f
 
 // Actions
 
-/**
- * A broadcast that reaches the media session exactly as a headset button would. If the
- * player is not running, the receiver starts it and the saved queue resumes. Each key gets
- * its own data URI so the system keeps a separate pending intent for each button.
+/*
+ * Every widget button goes through the same media controller the app's own screens use, so
+ * there is one playback path. Media3's media-button receiver is not used here: on Android 8
+ * and later it accepts only "play" keys, so next and previous sent that way would be dropped.
  */
-internal fun mediaKeyIntent(context: Context, keyCode: Int): Intent =
-    Intent(Intent.ACTION_MEDIA_BUTTON)
-        .setComponent(ComponentName(context, MediaButtonReceiver::class.java))
-        .setData(Uri.parse("drifter-widget://media-key/$keyCode"))
-        .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+
+internal class PlayPauseAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        // If the player was not running, this starts it and resumes the saved queue.
+        withPlayer(context) { player -> player.togglePlayPause() }
+    }
+}
+
+internal class NextAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        withPlayer(context) { player -> player.next() }
+    }
+}
+
+internal class PreviousAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        withPlayer(context) { player -> player.previous() }
+    }
+}
 
 internal class ToggleFavoriteAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -258,12 +298,17 @@ internal class CycleRepeatAction : ActionCallback {
     }
 }
 
-/** Runs [action] on the main thread once the player connection is up; gives up after a few seconds. */
+/**
+ * Runs [action] on the main thread once the player is connected and has its queue. A player
+ * that was just started loads its saved queue a moment after connecting; acting before that
+ * would act on an empty player. Gives up after a few seconds, for example when nothing was
+ * ever queued.
+ */
 private suspend fun withPlayer(context: Context, action: (PlayerConnection) -> Unit) = withContext(Dispatchers.Main) {
     val player = widgetDependencies(context).playerConnection()
     player.connect()
-    val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { player.state.first { it.connected } }
-    if (connected != null) action(player)
+    val ready = withTimeoutOrNull(CONNECT_TIMEOUT_MS) { player.state.first { it.connected && it.hasMedia } }
+    if (ready != null) action(player)
 }
 
 private const val CONNECT_TIMEOUT_MS = 4_000L

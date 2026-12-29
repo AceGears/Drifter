@@ -1,7 +1,6 @@
 package com.acegears.drifter.feature.widgets
 
 import android.content.Context
-import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,7 +25,6 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -60,8 +58,8 @@ class DrifterWidgetReceiver : GlanceAppWidgetReceiver() {
  * launcher gives it: 2×1, 4×1, 2×2, 4×2 and 4×4.
  *
  * It draws from the saved now-playing snapshot, so it shows the last track even when the
- * player is not running. Transport buttons send media-button broadcasts to the media
- * session, which starts the player if needed; there is no separate playback path.
+ * player is not running. Its buttons use the same media controller as the app's screens,
+ * which starts the player if needed; there is no separate playback path.
  */
 class DrifterWidget : GlanceAppWidget() {
 
@@ -83,7 +81,7 @@ class DrifterWidget : GlanceAppWidget() {
                 value = loadWidgetArt(context, artUri, settings.artworkShape)
             }
             val colors = widgetColors(settings, appPrefs?.themeKey, art?.accentRgb)
-            WidgetFrame(colors) {
+            WidgetFrame(colors, settings.corners) {
                 val playing = snapshot
                 if (playing == null) {
                     EmptyContent(colors)
@@ -98,13 +96,13 @@ class DrifterWidget : GlanceAppWidget() {
 private enum class WidgetLayout { COMPACT, BAR, SQUARE, EXPANDED, IMMERSIVE }
 
 @Composable
-private fun WidgetFrame(colors: WidgetColors, content: @Composable () -> Unit) {
+private fun WidgetFrame(colors: WidgetColors, corners: WidgetCorners, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
     var modifier = GlanceModifier
         .fillMaxSize()
         .background(ColorProvider(colors.background))
-        .cornerRadius(20.dp)
+        .cornerRadius(corners.radiusDp.dp)
     if (launch != null) modifier = modifier.clickable(actionStartActivity(launch))
     Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
 }
@@ -259,19 +257,18 @@ private fun Progress(playing: NowPlayingSnapshot, colors: WidgetColors) {
 /** Previous, play or pause, next. */
 @Composable
 private fun Transport(playing: NowPlayingSnapshot, colors: WidgetColors, buttonSize: Dp) {
-    val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         ControlButton(
             icon = R.drawable.ic_widget_previous,
             description = "Previous track",
-            action = actionSendBroadcast(mediaKeyIntent(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)),
+            action = actionRunCallback<PreviousAction>(),
             tint = colors.text,
             size = buttonSize,
         )
         ControlButton(
             icon = if (playing.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
             description = if (playing.isPlaying) "Pause" else "Play",
-            action = actionSendBroadcast(mediaKeyIntent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)),
+            action = actionRunCallback<PlayPauseAction>(),
             tint = colors.onAccent,
             size = buttonSize,
             fill = colors.accent,
@@ -279,7 +276,7 @@ private fun Transport(playing: NowPlayingSnapshot, colors: WidgetColors, buttonS
         ControlButton(
             icon = R.drawable.ic_widget_next,
             description = "Next track",
-            action = actionSendBroadcast(mediaKeyIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT)),
+            action = actionRunCallback<NextAction>(),
             tint = colors.text,
             size = buttonSize,
         )
