@@ -1,11 +1,11 @@
 # Testing report
 
-Updated 2026-12-29 (UTC). The figures here are from CI run 52548333008 on commit fede57c (the toolchain upgrade), the last change to the code; later commits change documents only.
+Updated 2026-12-29 (UTC). The figures here are from CI run 52566394871 on commit 4c0fb55, the last change to the code; later commits change documents only.
 
 ## In one paragraph
 
 Drifter is tested in three ways, all automatic, all on every push: 244 unit tests of its
-pure logic; 37 instrumentation tests that start the real app and use it, on emulators of
+pure logic; 38 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -36,7 +36,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on an emulator: 37, all passing
+## 2. Instrumentation tests on emulators: 38, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -44,23 +44,22 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 33 | 4 | yes |
-| Android 9 (API 28) | default | 33 | 4 | yes |
-| Android 10 (API 29) | default | 37 | 0 | yes |
-| Android 12 (API 31) | ATD | 37 | 0 | yes |
-| Android 13 (API 33) | ATD | 37 | 0 | yes |
-| Android 14 (API 34) | ATD | 37 | 0 | yes |
-| Android 15 (API 35) | ATD | 37 | 0 | yes |
-| Android 16 (API 36) | ATD | 37 | 0 | yes |
-| Android 17 (API 37) | ATD | 35 (2 failed) | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 37 | 0 | yes |
+| Android 8.0 (API 26) | default | 33 | 5 | yes |
+| Android 9 (API 28) | default | 33 | 5 | yes |
+| Android 10 (API 29) | default | 38 | 0 | yes |
+| Android 12 (API 31) | ATD | 38 | 0 | yes |
+| Android 13 (API 33) | ATD | 38 | 0 | yes |
+| Android 14 (API 34) | ATD | 38 | 0 | yes |
+| Android 15 (API 35) | ATD | 38 | 0 | yes |
+| Android 16 (API 36) | ATD | 38 | 0 | yes |
+| Android 17 (API 37) | ATD | 38 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 38 | 0 | yes |
 
-No test failed on Android 8.0 to 16. On Android 17, added with the toolchain upgrade, the
-two `VideoExportTest`s that export a clip fail with "cannot decode a source file", while
-the export of a video through the app's screens passes on the same emulator; the cause is
-not known yet, and the app does not target Android 17. The four skipped on Android 8.0 and 9 are the ones that put
-a file into the phone's media library and play or export it (the music, video and two
-edit-and-export tests): the tests add files the Android 10 way. Android 11 is not run. The tests install the debug build and start the real application. The media they
+No test failed on any of them. The five skipped on Android 8.0 and 9 are the ones that put
+a file into the phone's media library and play or export it: the tests add files the
+Android 10 way. Android 11 is not run.
+
+The tests install the debug build and start the real application. The media they
 use is made on the spot: a 440 Hz tone as a WAV file, and a picture of changing brightness
 encoded with the emulator's H.264 encoder.
 
@@ -73,7 +72,7 @@ encoded with the emulator's H.264 encoder.
 | `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
 | `MusicEndToEndTest` | 1 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback |
 | `VideoEndToEndTest` | 1 | A video on the phone is listed with its length, opens, plays; Back returns to the library |
-| `EditAndExportEndToEndTest` | 2 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged |
+| `EditAndExportEndToEndTest` | 3 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `SettingsTest` | 2 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextTest` | 1 | At 200 % font size none of Drifter's own text on the four first screens is cut off |
@@ -110,6 +109,7 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 | `LargeTextTest` on a 320 dp screen | At the largest font size two tab labels were cut again | Labels step down until the widest fits |
 | Merged-manifest check (toolchain upgrade) | Media3 1.11 adds an exported activity for Android's Bluetooth | Kept: only the system can start it; listed with its reason |
 | `LargeTextTest` on a 320 dp screen (toolchain upgrade) | With the new Compose, the Video tab's explanation lost its last lines | Message panels scroll when they do not fit |
+| Export-engine tests on the Android 17 emulator | Every video export failed in the decoder (codec error 14). Three temporary tests ruled out the clip's length and whether a screen was in front; what differed from the app was the Android version the tests declared (17; the app declares 16) | The tests now declare 16 and pass. **Recorded as a block on raising the app's target to Android 17** |
 | `SettingsTest` on Android 8.0 (toolchain upgrade) | The test found two Settings buttons (the pager had the next tab ready) | The test presses the first; not a fault in the app |
 | Android Lint (phase 13) | 3 errors, 68 warnings | 0 errors, 6 warnings |
 | Source audit (phase 13) | Equalizer preset deleted by a 24 dp cross, without asking | Full-size button with a confirmation |

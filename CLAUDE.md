@@ -93,8 +93,16 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - With AGP 9 the Android modules apply no Kotlin plugin: Kotlin is built in, and its
   version is that of the newest Kotlin Gradle plugin on the build's classpath, which the
   `kotlin-jvm` and `kotlin-compose` plugins in the root build file bring.
-- Owed after the upgrade: the APIs the new libraries deprecate (see
-  `known-limitations.md`); `CompositionPlayer` (§13).
+- **Do not raise targetSdk to 37 before the cause of this is known:** built to target 37
+  (which a library module's tests are by default under AGP 9: target = compileSdk), every
+  video export on the Android 17 emulator failed in the decoder, `MediaCodec` error 14,
+  whether or not a screen was in front and whatever the clip's length; targeting 36, all
+  pass. `media/export/build.gradle.kts` therefore sets `testOptions.targetSdk = 36`. A new
+  module with instrumentation tests must do the same.
+- The APIs the new libraries deprecated are no longer used (0 Kotlin warnings). Sliders
+  go through `Slider` and `RangeSlider` in `:core:designsystem` (same parameters as
+  Material's old ones, built on its state overloads): **import those, not Material's**.
+- Owed after the upgrade: `CompositionPlayer` (§13).
 - Before adding a dependency: check it is maintained, check its licence, add it to
   `documentation/third-party-licenses.md`.
 
@@ -259,10 +267,15 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   the black frame is `ExportPlan.canvas(project)` and the `SurfaceView` is laid out inside
   it at the current clip's shape, as `Presentation` will fit it.
 - Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
-  shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`, forces a
-  silent sound track where the first clip has none, turns a muted clip in a sound-only
-  export into a gap, and tone-maps HDR to SDR when joining (API 29+). A single clip in its
-  own shape goes the phase 8 way and can still be copied without re-encoding.
+  shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`. One clip is
+  handed to Transformer by itself (`start(EditedMediaItem, path)`): its own tracks decide
+  what the file holds and, untouched, it can be copied without re-encoding. Several clips
+  are an `EditedMediaItemSequence` whose track types are stated (sound and picture, or one
+  of them), which is what makes a muted clip or a file without sound into silence; a
+  muted clip in a sound-only export is a gap; HDR is tone-mapped to SDR when joining (API
+  29+). An `ExportOutcome.Failed` carries `technical` (the library's error name, message
+  and the codec's own error) beside the user's message; it is for tests and diagnosis and
+  is not shown, stored or logged.
 - Export settings are edited in export setup, which opens above the editor on the same
   project file. `DrifterRoot` hands the project back (`VideoEditorViewModel.adopt`) when
   export setup is left, so the editor's next save does not undo what was changed there.
@@ -569,10 +582,9 @@ Rules learnt in the phase 13 audit:
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
-  On Android 17 two tests fail and are not understood yet (below).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 37 tests; on Android 8.0
-  and 9 four are skipped (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 38 tests; on Android 8.0
+  and 9 five are skipped (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -588,9 +600,10 @@ Rules learnt in the phase 13 audit:
     not exercised. A test that needs them on must not wait for the screen to be idle.
   - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
     permission an Android version does not have instead of throwing.
-  - Open: on the Android 17 emulator the two `VideoExportTest`s that export a clip fail at
-    once with "cannot decode … a source file", while the same export through the app's
-    screens passes there. The app targets Android 16; find the cause before raising that.
+  - A library module's tests are an app of their own with their own target version (§6).
+  - A job can fail before any test runs because a download failed (Gradle, the emulator):
+    the wrapper's timeout is 60 s and the script retries the emulator's install, but
+    "passed 0" in a job means read why, then re-run that job.
   - The pager can have the neighbouring tab's screen composed; a node that exists on two
     tabs (a Settings button) must be picked with `onAllNodes(…).onFirst()`.
   - Traps met: the library learns a new file's length a moment after the file appears (wait
@@ -630,9 +643,9 @@ As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (244 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15 and 16 and on a small screen, where the 37
-instrumentation tests pass (33 on Android 8.0 and 9, four skipped) and the minified build
-starts. On an Android 17 emulator 35 of the 37 pass. The toolchain is current (§5).
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 38
+instrumentation tests pass (33 on Android 8.0 and 9, five skipped) and the minified build
+starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
 of this against the specification's list of deliverables, line by line: 23 of 40
@@ -648,6 +661,8 @@ See `documentation/known-limitations.md`.
 |---|---|
 | Conservative toolchain at first (AGP 8.13.2 / Kotlin 2.2.20), upgraded once the app was tested on emulators | First build had to succeed without a compile loop (it did); the upgrade then had 37 tests on nine emulators to say whether anything broke |
 | Kotlin one release behind the newest; Room 2, not Room 3; targetSdk 36 | Each newest one is a risk of its own that the upgrade did not need: a month-old compiler under two annotation processors, a database library migration, and platform behaviour changes without an emulator of that version |
+| Library tests target the app's Android version, not the newest | They are meant to say what the app will do; with the default they said what an app targeting Android 17 does, which is to fail |
+| Sliders through the design system's own two functions | Material 3 deprecated the value-holding slider; one wrapper each keeps fourteen call sites as they were and leaves one place to change next time |
 | Media3's exported Bluetooth activity kept | It is what lets Android 16 and 17 offer Drifter's music over Bluetooth, and only the system can start it |
 | Package `com.acegears.drifter` | From the owner's GitHub organisation; change before first release if wanted |
 | minSdk 26 | Adaptive icons, notification channels, stable MediaStore columns |
@@ -719,9 +734,8 @@ toolchain upgrade (item 3) is done too; next is stage A3 of the roadmap.
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
    Expect runtime bugs of the kinds an emulator cannot show (real codecs, Bluetooth,
    microphone, camera, launchers, and everything judged by eye and ear).
-3. Done 2026-12-29: toolchain at current stable (§5, §6). Left from it: move off the APIs
-   the new libraries deprecate; Kotlin 2.5; Room 3; targetSdk 37 with an Android 17
-   emulator run.
+3. Done 2026-12-29: toolchain at current stable (§5, §6), deprecated APIs replaced. Left
+   from it: Kotlin 2.5; Room 3; targetSdk 37, blocked on the decoder failure in §6.
 4. Phase 5 leftovers (play next under shuffle and saved pitch are done): crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget

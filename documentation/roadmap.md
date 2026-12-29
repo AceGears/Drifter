@@ -26,8 +26,9 @@ Every limitation falls into one of three kinds:
 | A1 | A video reached with next/previous continues where it was left | done (builds) |
 | A1 | Picture-in-picture grows out of the video's place on screen | done (logic verified; builds) |
 | A2 | Toolchain to current stable: AGP 9.5.3, Gradle 9.6.0, Kotlin 2.4.21, Compose 1.13, Media3 1.11.2 and the rest (`CLAUDE.md` §5, §6). `CompositionPlayer` is now usable | done |
-| A3 | Android 17: find why two export-engine tests fail on its emulator; then targetSdk 37 | pending |
-| A3 | Move off the APIs the new libraries deprecate (sliders, tab rows, sheet state, test rule, Transformer's sequence builder): about fifty warnings | pending |
+| A3 | Android 17: why two export-engine tests failed on its emulator | found: they were built targeting Android 17. The app (target 16) passes all 38 tests there. Raising the target is blocked until the decoder failure it brings is understood |
+| A3 | A test that leaves the app during an export | done; passes on Android 10 to 17 |
+| A3 | Move off the APIs the new libraries deprecate (sliders, tab rows, sheet state, test rules, Transformer's sequence builder, two Media3 overrides) | done: 0 warnings, all tests pass |
 | A3 | Database version 5 in one step: saved subtitle delay, video playlists' tables, anything stage C needs | with A2/C3 |
 | A3 | Android 14 "selected photos and videos" access handled; voice search ("Play … on Drifter") | pending |
 | A3 | Largest-font check on every screen; tests that open the Video Editor, equalizer, lyrics, subtitle options | pending |

@@ -6,8 +6,8 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 37 tests
-  on each (on Android 17 two of them fail, see below): it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 38 tests
+  on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
   a phone, of those kinds.
@@ -18,21 +18,21 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   deliberate exceptions: Kotlin 2.4.21, not 2.5.0 (four weeks old when this was done), and
   Room 2.8.5, not the new Room 3. The app still targets Android 16 (API 36); it is built
   against Android 17's SDK but has not been tested on Android 17.
-- The new libraries mark some of what Drifter uses as deprecated (the plain slider, the
-  scrolling tab row, a bottom-sheet state, the Compose test rule, the export engine's
-  sequence builder): about fifty compiler warnings. They work; moving off them is owed.
 - No performance, battery, memory or thermal figure has been measured.
 - The minified release build is only known to compile, install, start and show its first
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 four
-  of the 37 tests are skipped (playing and exporting a file from the media library),
+  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 five
+  of the 38 tests are skipped (playing and exporting a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
-- **Android 17 is not supported yet.** The app targets Android 16. On an Android 17
-  emulator it starts, plays, edits and exports through its screens, but two tests of the
-  export engine fail there with "cannot decode a source file", for a reason not yet found.
+- **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
+  17 emulator all 38 tests pass. Drifter declares Android 16 as the version it was made
+  for. When the export engine's tests were built declaring Android 17 instead, every
+  video export on Android 17 failed to decode its source (codec error 14); declared as
+  Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
+  Until it is, the target stays at Android 16.
 - No test opens the Video Editor's own screen, the equalizer, lyrics, the subtitle options
   or picture in picture, and none can use the recorders or text-to-speech.
 

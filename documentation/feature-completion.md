@@ -857,3 +857,13 @@ failures; `CompositionPlayer` is now usable but not yet used.
 Not re-verified by this upgrade, because no test covers them: everything marked
 "implemented, builds" in the tables above. The new libraries compile with that code; that
 is all that is known.
+
+## After the phases: gap fixes, round 2 (2026-12-29)
+
+| Change | Implementation | Testing | Verification |
+|---|---|---|---|
+| Deprecated APIs replaced (sliders, tab rows, queue sheet, test rules, the export engine's hand-over to Transformer, two Media3 overrides) | One slider wrapper and one range-slider wrapper in the design system; the rest in place | Every existing test, on ten emulators | 0 compiler warnings (were 50); all tests pass (run 52566394871; see `testing-report.md`). Sliders, tab rows and the queue sheet themselves are opened by few tests: **implemented, builds**, except where a test passes through them |
+| An export goes on after leaving the app | (Already so: a foreground service) | New test: Export, then Home, then the file is looked for in the library | **Verified on emulators**, Android 10 to 17 |
+| Why exports failed on Android 17 in the engine's tests | They were built declaring Android 17; they now declare 16, as the app does | Three temporary tests told the causes apart, then were removed | All 38 tests pass on the Android 17 emulator. Raising the app's target to Android 17 is **blocked**: it brings a decoder failure not yet understood |
+| An export failure carries the encoder library's own words | `ExportOutcome.Failed.technical` | Used by the tests' messages | Not shown, stored or logged |
+| CI steadier | Wrapper download timeout 60 s; the emulator's install is retried | Two jobs had failed on downloads | Seen to pass since; a download can still fail |
