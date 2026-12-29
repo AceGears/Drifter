@@ -4,8 +4,8 @@ Updated 2026-12-29 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 302 unit tests of its
-pure logic; 57 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 317 unit tests of its
+pure logic; 61 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 302, all passing
+## 1. Unit tests: 317, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -36,7 +36,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 57, all passing
+## 2. Instrumentation tests on emulators: 61, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -44,18 +44,18 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 46 | 11 | yes |
-| Android 9 (API 28) | default | 47 | 10 | yes |
-| Android 10 (API 29) | default | 57 | 0 | yes |
-| Android 12 (API 31) | ATD | 57 | 0 | yes |
-| Android 13 (API 33) | ATD | 57 | 0 | yes |
-| Android 14 (API 34) | ATD | 57 | 0 | yes |
-| Android 15 (API 35) | ATD | 57 | 0 | yes |
-| Android 16 (API 36) | ATD | 57 | 0 | yes |
-| Android 17 (API 37) | ATD | 57 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 57 | 0 | yes |
+| Android 8.0 (API 26) | default | 49 | 12 | yes |
+| Android 9 (API 28) | default | 50 | 11 | yes |
+| Android 10 (API 29) | default | 61 | 0 | yes |
+| Android 12 (API 31) | ATD | 61 | 0 | yes |
+| Android 13 (API 33) | ATD | 61 | 0 | yes |
+| Android 14 (API 34) | ATD | 61 | 0 | yes |
+| Android 15 (API 35) | ATD | 61 | 0 | yes |
+| Android 16 (API 36) | ATD | 61 | 0 | yes |
+| Android 17 (API 37) | ATD | 61 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 61 | 0 | yes |
 
-No test failed on any of them. The ten skipped on Android 8.0 and 9 (on 8.0 an eleventh: the fade at a project's end, where that Android gives the test no frame to measure) are the ones that put
+No test failed on any of them. The eleven skipped on Android 8.0 and 9 (on 8.0 an eleventh: the fade at a project's end, where that Android gives the test no frame to measure) are the ones that put
 a file into the phone's media library and play, edit or export it: the tests add files the
 Android 10 way. Android 11 is not run.
 
@@ -76,12 +76,13 @@ encoded with the emulator's H.264 encoder.
 | `SettingsTest` | 3 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextTest` | 2 | At 200 % font size none of Drifter's own text is cut off: on the four first screens; and, scrolled through from top to bottom, on Settings and on the exports list |
-| `MoreScreensTest` | 5 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away |
+| `MoreScreensTest` | 6 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away; and words are typed onto a clip, placed at the top, coloured, changed to other words, played in the preview and removed |
 | `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
 | `SoundExportTest` | 7 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; M4A export reopened as AAC with the right rate, channels and length; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
 | `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |
 | `ClipToolsExportTest` | 8 | The Video Editor's clip tools, measured on the exported file. A picture with four quarters of four brightnesses is exported and a frame read back: as drawn; with the left half cropped (half as wide, only the left quarters left); turned a quarter (upright, the quarters moved clockwise); mirrored; turned and mirrored as seen. Double and half speed give half and double the length, for picture and for sound. Half and double volume give half and double the measured loudness; a fade is quiet at the clip's ends and full in the middle |
 | `TransitionExportTest` | 4 | Frames of an export read back at chosen moments. With a fade through black between two clips the bright quarter is dimmer half way into the fade, nearly black on both sides of the join, and bright again after; with a fade through white the dark quarter is nearly white at the join; a transition after the last clip darkens the project's end; without a transition the join is a straight cut. The second clip starts part way into its file, which is what shows that the fade follows the project's clock |
+| `ClipTextExportTest` | 3 | Large letters are put over one quarter of a still picture and the brightness of that part of exported frames is read back: white letters over the dark quarter make it brighter during the text's time and not before or after, while another quarter does not change; a text on a second clip shows at its own clip's time; black letters over the bright quarter make it darker |
 
 After the tests, the same job installs the **minified** build and checks that it starts,
 does not crash and shows its four tabs. It does. Nothing else of the minified build is tested.
@@ -113,6 +114,7 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 | Merged-manifest check (toolchain upgrade) | Media3 1.11 adds an exported activity for Android's Bluetooth | Kept: only the system can start it; listed with its reason |
 | `LargeTextTest` on a 320 dp screen (toolchain upgrade) | With the new Compose, the Video tab's explanation lost its last lines | Message panels scroll when they do not fit |
 | Export-engine tests on the Android 17 emulator | Every video export failed in the decoder (codec error 14). Three temporary tests ruled out the clip's length and whether a screen was in front; what differed from the app was the Android version the tests declared (17; the app declares 16) | The tests now declare 16 and pass. **Recorded as a block on raising the app's target to Android 17** |
+| `ClipTextExportTest`, first run | The letters were drawn at the right place and time, but brightened the measured part by 37, where the test asked for 40: thin letters cover less than was guessed | The threshold is set from the measurement (25), and says so |
 | The clip tools test, first run | It looked for the clip's description while a tool panel was open, where it was not shown | A real gap: the description (which clip, and what has been done to it) now stays in view under every panel |
 | One Android 9 run | The tests gave no output for twenty minutes; stopped by hand, the re-run passed. Cause unknown | The script now stops a test run after 25 minutes and prints the last tests the emulator reports |
 | `LargeTextTest` on Settings (new) | At 200 % three theme names were cut; on a small screen two settings names as well | They wrap |

@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 57 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 61 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -23,12 +23,12 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 ten
-  of the 57 tests are skipped (those that play, edit or export a file from the media library),
+  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
+  of the 61 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 57 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 61 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -70,6 +70,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Hiding a track hides it inside Drifter only. Deleting, renaming, moving and tag editing
   are not implemented.
 - Settings are not searchable yet.
+- Text on the picture belongs to one clip and cannot run across a join; at a split it
+  ends at the cut. There is one typeface (the phone's own), no bold or italic, no
+  background box, no animation, and a text is placed with two sliders or three buttons,
+  not by dragging it. At most eight texts a clip, 200 characters each. A transition does
+  not fade the text on a clip.
 - Transitions between clips are a fade through black or through white, nothing else. A
   crossfade, slide, wipe, zoom or any transition that shows two clips at once is not
   built. Only the picture fades; the sound is faded with the clip's own fades, by hand.

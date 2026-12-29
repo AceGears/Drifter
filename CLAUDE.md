@@ -47,7 +47,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -55,7 +55,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
@@ -63,7 +63,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
-| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `TimelineStrip`, `VideoSources` and their view models |
+| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 | `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style) |
 
@@ -315,12 +315,25 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   (`Timeline.starts`) off first. Only the picture fades; sound fades are the clip's own.
   Measured by `TransitionExportTest`. A crossfade, slide, wipe or anything else in which
   two clips are seen at once needs two overlapping sequences and is not built.
-- The controls (`ClipToolPanels`): one panel at a time below the timeline (`ClipPanel`:
-  trim, speed, sound, picture, transition), closed by Done or Back. A slider there follows the finger
+- **Text.** A clip carries `texts` (`ClipText`: words, from and to counted from the
+  clip's start on the timeline, the place of its middle and a line's height as fractions
+  of the frame, a colour; at most eight a clip, 200 characters each). A text belongs to
+  its clip: it moves and goes with it, keeps to the same picture when the clip's start is
+  trimmed, keeps to the same part of the clip when its speed changes, and at a split goes
+  to the piece it starts in and ends at the cut (`ProjectEditor`, tested). It cannot span
+  a join. `ClipTextOverlay` (a Media3 `BitmapOverlay` in an `OverlayEffect`, added last,
+  so a transition does not fade it) draws the words once at the size the frame turns out
+  to have (`configure`) and is transparent outside its time. Measured by
+  `ClipTextExportTest`. The words are the user's: drawn and saved in the project, never
+  logged.
+- The controls (`ClipToolPanels`, `ClipTextPanel`): one panel at a time below the timeline (`ClipPanel`:
+  trim, speed, sound, picture, transition, text), closed by Done or Back. Words are typed
+  into a field and set with a button, so a sentence is one undo step. A slider there follows the finger
   and makes its edit when let go, so one drag is one undo step. The selected clip's line
   under the panel says in words what has been done to it (`ClipLook.summary`). **A new
   tool goes into the rules, the composition and a measuring test before it gets a control.**
-- Not built: more tracks, images, text, overlays, effects, transitions that overlap two clips, colour,
+- Not built: more tracks, images, picture overlays, effects, transitions that overlap two clips, colour,
+  fonts and animated text, text across a join, placing a text by dragging it,
   stabilisation, keyframes, proxies, keeping the pitch at another speed, crop handles on
   the picture. More tracks need the `Project` model extended: `clips` is one
   sequence.
@@ -634,8 +647,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 57 tests; on Android 8.0
-  and 9 ten are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 61 tests; on Android 8.0
+  and 9 eleven are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -706,9 +719,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (302 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 57
-instrumentation tests pass (47 on Android 9 and 46 on 8.0, the rest skipped) and the minified build
+is verified (317 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 61
+instrumentation tests pass (50 on Android 9 and 49 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -729,6 +742,7 @@ See `documentation/known-limitations.md`.
 | Android 14's selected-videos access declared and handled | Without the declaration Android gives a temporary, silent version of the same thing; declared, Drifter knows and can say so and offer the chooser again |
 | The editor's preview plays the export's own description of the clips, through Media3's experimental `CompositionPlayer` | One description, so the preview cannot drift from the export, and effects, transitions and text will preview without a second implementation. The price: an API that may change with a Media3 upgrade, and a player that is younger than ExoPlayer |
 | Media3's logging switched off | Its messages name files; Drifter's rule is that nothing of the user's reaches the system log. The price is a harder diagnosis on a phone: `ExportOutcome.Failed.technical` and the preview's own message are what is left |
+| A text belongs to a clip, with times counted from the clip's start | It stays over the picture it was written for when clips are trimmed, moved or removed; a text on the project's own clock would drift off its picture with every edit before it. The price: no text across a join |
 | A transition belongs to the clip before the join | It moves with the clip when clips are reordered, needs no list of joins to keep in step with the clips, and the last clip's is the project's ending |
 | Transitions drawn per clip as a fade through a colour | One sequence of clips cannot show two clips at once; a fade through black or white needs no overlap, previews through the same composition and can be measured. Overlapping transitions wait for a second sequence |
 | Own gain processor for clip volume and fades | Media3's wraps a sample round when a gain above one overflows it; Drifter's holds it at the limit and takes its loudness from the same tested rule as everything else |
