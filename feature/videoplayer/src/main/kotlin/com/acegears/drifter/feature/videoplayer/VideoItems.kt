@@ -56,6 +56,7 @@ internal class VideoActions(
     val onToggleFavorite: (VideoItem) -> Unit,
     val onHide: (VideoItem) -> Unit,
     val onDetails: (VideoItem) -> Unit,
+    val onExport: (VideoItem) -> Unit,
     val thumbnail: suspend (Video, Int) -> Bitmap?,
 )
 
@@ -196,6 +197,7 @@ private fun VideoMenu(item: VideoItem, actions: VideoActions) {
                 text = { Text(if (item.isFavorite) "Remove from favorites" else "Add to favorites") },
                 onClick = pick { actions.onToggleFavorite(item) },
             )
+            DropdownMenuItem(text = { Text("Trim, convert or extract sound") }, onClick = pick { actions.onExport(item) })
             DropdownMenuItem(text = { Text("Details") }, onClick = pick { actions.onDetails(item) })
             DropdownMenuItem(text = { Text("Hide from the library") }, onClick = pick { actions.onHide(item) })
         }

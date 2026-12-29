@@ -10,6 +10,7 @@ to the app (an in-app licences screen does not exist yet).
 | AndroidX Core, Activity, Lifecycle | Platform support | Apache-2.0 |
 | Jetpack Compose (UI, Foundation, Animation, Material 3) | All UI | Apache-2.0 |
 | AndroidX Media3 (ExoPlayer, Session, Common) | Playback and media session | Apache-2.0 |
+| AndroidX Media3 (Transformer, Effect, Muxer) | Exporting: trimming, resizing, re-encoding | Apache-2.0 |
 | AndroidX Room | Library database | Apache-2.0 |
 | AndroidX DataStore | Settings, per-widget settings | Apache-2.0 |
 | AndroidX Glance (appwidget) | Home-screen widget | Apache-2.0 |

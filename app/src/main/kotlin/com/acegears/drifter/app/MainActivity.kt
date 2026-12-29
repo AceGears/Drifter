@@ -37,6 +37,7 @@ import com.acegears.drifter.feature.musicplayer.PlaybackViewModel
 import com.acegears.drifter.feature.videoplayer.PictureInPictureState
 import com.acegears.drifter.feature.videoplayer.VideoPip
 import com.acegears.drifter.feature.widgets.WidgetUpdater
+import com.acegears.drifter.media.export.ExportRepository
 import com.acegears.drifter.media.playback.VideoPlayerController
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
@@ -52,11 +53,14 @@ import kotlinx.coroutines.launch
 class DrifterApplication : Application() {
 
     @Inject lateinit var widgetUpdater: WidgetUpdater
+    @Inject lateinit var exports: ExportRepository
 
     override fun onCreate() {
         super.onCreate()
         // Home-screen widgets must follow playback even when no screen of the app is open.
         widgetUpdater.start()
+        // Exports cut short when the app was last killed are marked as such, not left "running".
+        exports.recoverAfterRestart()
     }
 }
 

@@ -76,6 +76,7 @@ fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenExports: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: SettingsViewModel = viewModel()
@@ -119,6 +120,15 @@ fun SettingsScreen(
                         onClearPlays = { confirmClearPlays = true },
                     )
                     video(loaded, viewModel)
+                    item(key = "exports-header") { SectionHeader("Exports and projects") }
+                    item(key = "exports") {
+                        ActionRow(
+                            title = "Exports and saved projects",
+                            subtitle = "Progress, history, saved projects and the storage they use",
+                            actionLabel = "Open",
+                            onAction = onOpenExports,
+                        )
+                    }
                     item(key = "widgets-header") { SectionHeader("Home-screen widget") }
                     item(key = "widgets") {
                         InfoRow(

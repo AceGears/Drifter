@@ -26,8 +26,9 @@ import javax.inject.Singleton
         SearchHistoryEntity::class,
         LyricsEntity::class,
         VideoStateEntity::class,
+        ExportEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class DrifterDatabase : RoomDatabase() {
@@ -36,6 +37,7 @@ abstract class DrifterDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
     abstract fun lyricsDao(): LyricsDao
     abstract fun videoStateDao(): VideoStateDao
+    abstract fun exportDao(): ExportDao
 
     companion object {
         /** Version 2 adds the lyrics table. Existing data is untouched. */
@@ -60,6 +62,19 @@ abstract class DrifterDatabase : RoomDatabase() {
                 )
             }
         }
+
+        /** Version 4 adds the export history. Existing data is untouched. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `exports` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `kind` TEXT NOT NULL, `project_json` TEXT NOT NULL, " +
+                        "`destination_uri` TEXT NOT NULL, `status` TEXT NOT NULL, `message` TEXT NOT NULL, " +
+                        "`output_uri` TEXT NOT NULL, `output_name` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, " +
+                        "`duration_ms` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `finished_at` INTEGER NOT NULL)",
+                )
+            }
+        }
     }
 }
 
@@ -71,7 +86,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DrifterDatabase =
         Room.databaseBuilder(context, DrifterDatabase::class.java, "drifter.db")
-            .addMigrations(DrifterDatabase.MIGRATION_1_2, DrifterDatabase.MIGRATION_2_3)
+            .addMigrations(DrifterDatabase.MIGRATION_1_2, DrifterDatabase.MIGRATION_2_3, DrifterDatabase.MIGRATION_3_4)
             .build()
 
     @Provides
@@ -88,6 +103,9 @@ object DatabaseModule {
 
     @Provides
     fun provideVideoStateDao(database: DrifterDatabase): VideoStateDao = database.videoStateDao()
+
+    @Provides
+    fun provideExportDao(database: DrifterDatabase): ExportDao = database.exportDao()
 }
 
 private const val ALBUM_ART_BASE = "content://media/external/audio/albumart/"

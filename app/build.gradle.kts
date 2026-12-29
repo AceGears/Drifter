@@ -48,10 +48,12 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":media:library"))
     implementation(project(":media:playback"))
+    implementation(project(":media:export"))
     implementation(project(":feature:musicplayer"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:widgets"))
     implementation(project(":feature:videoplayer"))
+    implementation(project(":feature:export"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

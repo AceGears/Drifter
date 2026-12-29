@@ -114,7 +114,7 @@ class VideoRepository @Inject constructor(
         }
     }
 
-    suspend fun stateOf(videoId: Long): VideoState? = stateDao.find(videoId)?.toModel()
+    suspend fun stateOf(videoId: Long): VideoState? = if (videoId < 0) null else stateDao.find(videoId)?.toModel()
 
     suspend fun saveProgress(videoId: Long, positionMs: Long, durationMs: Long) {
         if (videoId < 0 || durationMs <= 0) return
@@ -122,11 +122,19 @@ class VideoRepository @Inject constructor(
         stateDao.saveProgress(videoId, if (completed) 0 else positionMs, durationMs, System.currentTimeMillis(), completed)
     }
 
-    suspend fun setFavorite(videoId: Long, favorite: Boolean) = stateDao.setFavorite(videoId, favorite)
+    // A video opened from outside the library (an export saved elsewhere) has no id; nothing is remembered for it.
 
-    suspend fun setHidden(videoId: Long, hidden: Boolean) = stateDao.setHidden(videoId, hidden)
+    suspend fun setFavorite(videoId: Long, favorite: Boolean) {
+        if (videoId >= 0) stateDao.setFavorite(videoId, favorite)
+    }
 
-    suspend fun setSubtitle(videoId: Long, uri: String) = stateDao.setSubtitle(videoId, uri)
+    suspend fun setHidden(videoId: Long, hidden: Boolean) {
+        if (videoId >= 0) stateDao.setHidden(videoId, hidden)
+    }
+
+    suspend fun setSubtitle(videoId: Long, uri: String) {
+        if (videoId >= 0) stateDao.setSubtitle(videoId, uri)
+    }
 
     suspend fun clearWatchHistory() = stateDao.clearWatchHistory()
 

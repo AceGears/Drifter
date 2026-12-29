@@ -128,3 +128,28 @@ data class VideoStateEntity(
     val hidden: Boolean = false,
     @ColumnInfo(name = "subtitle_uri") val subtitleUri: String = "",
 )
+
+/**
+ * One export: what was asked for (the project as it was at that moment, as text), where it
+ * was to be saved, and how it ended. The request is kept so an export that was interrupted
+ * or failed can be run again.
+ */
+@Entity(tableName = "exports")
+data class ExportEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    /** "VIDEO" or "AUDIO": which player opens the result. */
+    val kind: String,
+    @ColumnInfo(name = "project_json") val projectJson: String,
+    /** A document the user chose to save into, or empty for Drifter's folder in Movies or Music. */
+    @ColumnInfo(name = "destination_uri") val destinationUri: String,
+    /** QUEUED, RUNNING, DONE, FAILED, CANCELLED or INTERRUPTED. */
+    val status: String,
+    val message: String = "",
+    @ColumnInfo(name = "output_uri") val outputUri: String = "",
+    @ColumnInfo(name = "output_name") val outputName: String = "",
+    @ColumnInfo(name = "size_bytes") val sizeBytes: Long = 0,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long = 0,
+    @ColumnInfo(name = "created_at") val createdAtMs: Long,
+    @ColumnInfo(name = "finished_at") val finishedAtMs: Long = 0,
+)

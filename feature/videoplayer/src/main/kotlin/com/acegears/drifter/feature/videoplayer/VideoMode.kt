@@ -62,6 +62,7 @@ import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.rememberBackStack
+import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.core.model.VideoFolder
 import com.acegears.drifter.core.model.VideoSort
 import com.acegears.drifter.media.library.VideoLoadState
@@ -78,7 +79,8 @@ private object VideoRoute {
 
 /**
  * The Video Player mode: the library of videos on this device. Choosing one opens the
- * full-screen player through [onOpenPlayer]. [isActive] is true while this mode is on screen;
+ * full-screen player through [onOpenPlayer]; [onExport] starts an export of one video and
+ * [onOpenExports] shows the exports list. [isActive] is true while this mode is on screen;
  * only then does it take the system back gesture.
  */
 @Composable
@@ -86,6 +88,8 @@ fun VideoMode(
     isActive: Boolean,
     onOpenSettings: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onExport: (Video) -> Unit,
+    onOpenExports: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: VideoLibraryViewModel = viewModel()
@@ -112,6 +116,7 @@ fun VideoMode(
             onToggleFavorite = { item -> viewModel.setFavorite(item.video.id, !item.isFavorite) },
             onHide = { item -> viewModel.setHidden(item.video.id, true) },
             onDetails = { item -> details = item },
+            onExport = { item -> onExport(item.video) },
             thumbnail = viewModel::thumbnail,
         )
 
@@ -142,6 +147,7 @@ fun VideoMode(
                 onOpenFolder = { folder -> stack.push(VideoRoute.folder(folder.path)) },
                 onSearch = { stack.push(VideoRoute.SEARCH) },
                 onShowHidden = { stack.push(VideoRoute.HIDDEN) },
+                onOpenExports = onOpenExports,
                 onOpenSettings = onOpenSettings,
             )
         }
@@ -157,6 +163,7 @@ private fun LibraryScreen(
     onOpenFolder: (VideoFolder) -> Unit,
     onSearch: () -> Unit,
     onShowHidden: () -> Unit,
+    onOpenExports: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -209,6 +216,13 @@ private fun LibraryScreen(
                             onClick = {
                                 moreOpen = false
                                 onShowHidden()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Exports and projects") },
+                            onClick = {
+                                moreOpen = false
+                                onOpenExports()
                             },
                         )
                         DropdownMenuItem(
@@ -424,11 +438,11 @@ private fun SearchScreen(ui: VideoLibraryUi, actionsFor: (List<VideoItem>) -> Vi
 private fun HiddenScreen(
     ui: VideoLibraryUi,
     onUnhide: (VideoItem) -> Unit,
-    thumbnail: suspend (com.acegears.drifter.core.model.Video, Int) -> android.graphics.Bitmap?,
+    thumbnail: suspend (Video, Int) -> android.graphics.Bitmap?,
     onBack: () -> Unit,
 ) {
     // The thumbnail is all these rows need; they offer one action, drawn as a button.
-    val actions = remember(thumbnail) { VideoActions({}, {}, {}, {}, {}, thumbnail) }
+    val actions = remember(thumbnail) { VideoActions({}, {}, {}, {}, {}, {}, thumbnail) }
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Hidden videos") },

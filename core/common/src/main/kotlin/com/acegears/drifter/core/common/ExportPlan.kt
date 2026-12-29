@@ -1,0 +1,102 @@
+package com.acegears.drifter.core.common
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** The sums behind the export screen: sizes on offer, output dimensions, bitrates and the size estimate. */
+object ExportPlan {
+    const val MIN_VIDEO_BITRATE = 300_000
+    const val MAX_VIDEO_BITRATE = 80_000_000
+    val AUDIO_BITRATES_KBPS = listOf(96, 128, 192, 256, 320)
+
+    private val SHORT_SIDES = listOf(2160, 1440, 1080, 720, 480)
+    private const val ASSUMED_FRAME_RATE = 30
+
+    /** Sizes that can be chosen for a source: 0 (keep the source size) and every standard size below it. */
+    fun shortSides(sourceWidth: Int, sourceHeight: Int): List<Int> {
+        val short = min(sourceWidth, sourceHeight)
+        return listOf(0) + SHORT_SIDES.filter { it < short }
+    }
+
+    fun shortSideLabel(shortSide: Int): String = when (shortSide) {
+        0 -> "Same as the source"
+        2160 -> "4K (2160p)"
+        else -> "${shortSide}p"
+    }
+
+    /** The exported picture size: the source's shape, its shorter side [shortSide], even numbers, never enlarged. */
+    fun outputSize(sourceWidth: Int, sourceHeight: Int, shortSide: Int): Pair<Int, Int> {
+        val short = min(sourceWidth, sourceHeight)
+        if (shortSide <= 0 || short <= 0 || shortSide >= short) return sourceWidth to sourceHeight
+        val scale = shortSide.toDouble() / short
+        return even(sourceWidth * scale) to even(sourceHeight * scale)
+    }
+
+    /** A target bitrate in bits per second, from picture size, codec and quality. */
+    fun videoBitrate(width: Int, height: Int, codec: VideoCodec, quality: ExportQuality): Int {
+        // Thousandths of a bit per pixel per frame; H.265 needs roughly 60 % of H.264's bits.
+        val bitsPerPixel = when (quality) {
+            ExportQuality.LOW -> 50L
+            ExportQuality.MEDIUM -> 100L
+            ExportQuality.HIGH -> 160L
+        }
+        var bitrate = width.toLong() * height * ASSUMED_FRAME_RATE * bitsPerPixel / 1000
+        if (codec == VideoCodec.H265) bitrate = bitrate * 60 / 100
+        return bitrate.coerceIn(MIN_VIDEO_BITRATE.toLong(), MAX_VIDEO_BITRATE.toLong()).toInt()
+    }
+
+    /** A rough output size. Real files differ: encoders treat the bitrate as a target, not a promise. */
+    fun estimateBytes(durationMs: Long, videoBitsPerSecond: Int, audioBitsPerSecond: Int): Long {
+        val bits = (videoBitsPerSecond.toLong() + audioBitsPerSecond) * max(0, durationMs) / 1000
+        return bits / 8 * 102 / 100
+    }
+
+    /** The video bitrate an export of [project] asks the encoder for, judged from its first clip. */
+    fun videoBitrate(project: Project): Int {
+        val first = project.clips.firstOrNull() ?: return MIN_VIDEO_BITRATE
+        val (width, height) = outputSize(first.width, first.height, project.video.shortSide)
+        return videoBitrate(width, height, project.video.codec, project.video.quality)
+    }
+
+    /** A rough size for the whole export of [project], with its current settings. */
+    fun estimateBytes(project: Project): Long {
+        val audioOnly = project.output == ExportOutput.AUDIO_ONLY
+        val video = if (audioOnly) 0 else videoBitrate(project)
+        val audio = if (audioOnly || project.video.includeAudio) project.audio.bitrateKbps * 1000 else 0
+        return estimateBytes(project.durationMs, video, audio)
+    }
+
+    private fun even(value: Double): Int = max(2, (value / 2).roundToInt() * 2)
+}
+
+/** Names for exported files. An export never takes the name of a file that exists. */
+object FileNames {
+    private const val MAX_LENGTH = 100
+    private const val DEFAULT = "Drifter export"
+    private val forbidden = Regex("""[\\/:*?"<>|\u0000-\u001F]""")
+
+    /** A name that is safe on Android storage and on a computer's file system. Without an extension. */
+    fun sanitize(name: String): String {
+        val clean = forbidden.replace(name, " ").replace(Regex("\\s+"), " ").trim(' ', '.').take(MAX_LENGTH).trim(' ', '.')
+        return clean.ifEmpty { DEFAULT }
+    }
+
+    /** A first suggestion for an export made from [sourceName]. */
+    fun suggest(sourceName: String): String {
+        val base = sourceName.substringBeforeLast('.', sourceName).trim()
+        return if (base.isEmpty()) DEFAULT else sanitize("$base (Drifter)")
+    }
+
+    /** "base.ext", or "base (2).ext", "base (3).ext"… when names in [taken] (compared without case) are in the way. */
+    fun unique(base: String, extension: String, taken: Set<String>): String {
+        val lower = taken.mapTo(HashSet()) { it.lowercase() }
+        var candidate = "$base.$extension"
+        var number = 2
+        while (candidate.lowercase() in lower) {
+            candidate = "$base ($number).$extension"
+            number++
+        }
+        return candidate
+    }
+}

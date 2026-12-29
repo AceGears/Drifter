@@ -51,6 +51,10 @@ import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.model.Video
+import com.acegears.drifter.feature.export.ExportSetupScreen
+import com.acegears.drifter.feature.export.ExportSetupViewModel
+import com.acegears.drifter.feature.export.ExportsScreen
 import com.acegears.drifter.feature.musicplayer.EqualizerScreen
 import com.acegears.drifter.feature.musicplayer.LyricsScreen
 import com.acegears.drifter.feature.musicplayer.MiniPlayer
@@ -64,7 +68,7 @@ import com.acegears.drifter.feature.videoplayer.VideoPlayerViewModel
 import kotlinx.coroutines.launch
 
 /** Full-screen surfaces that sit above the four modes. */
-private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, VIDEO }
+private enum class Overlay { NOW_PLAYING, SETTINGS, EQUALIZER, LYRICS, EXPORTS, EXPORT_SETUP, VIDEO }
 
 /**
  * The app frame: four modes side by side in a pager, the bottom bar that selects them, the
@@ -90,6 +94,7 @@ fun DrifterRoot(
     val close: (Overlay) -> Unit = { overlay -> overlays = overlays - overlay }
     val playback: PlaybackViewModel = viewModel()
     val videoPlayer: VideoPlayerViewModel = viewModel()
+    val exportSetup: ExportSetupViewModel = viewModel()
     val currentOnModeShown by rememberUpdatedState(onModeShown)
 
     LaunchedEffect(pagerState) {
@@ -168,6 +173,11 @@ fun DrifterRoot(
                         isActive = pagerState.currentPage == page && overlays.isEmpty(),
                         onOpenSettings = openSettings,
                         onOpenPlayer = { open(Overlay.VIDEO) },
+                        onExport = { video ->
+                            exportSetup.startFor(video)
+                            open(Overlay.EXPORT_SETUP)
+                        },
+                        onOpenExports = { open(Overlay.EXPORTS) },
                     )
                     else -> ModeStatusScreen(mode = mode, onOpenSettings = openSettings)
                 }
@@ -201,6 +211,7 @@ fun DrifterRoot(
                 versionName = versionName,
                 onBack = { close(Overlay.SETTINGS) },
                 onOpenEqualizer = { open(Overlay.EQUALIZER) },
+                onOpenExports = { open(Overlay.EXPORTS) },
             )
         }
         AnimatedVisibility(visible = Overlay.EQUALIZER in overlays, enter = overlayEnter, exit = overlayExit) {
@@ -210,6 +221,48 @@ fun DrifterRoot(
             LyricsScreen(onBack = { close(Overlay.LYRICS) }, onMessage = showMessage)
         }
 
+        // Overlays are drawn in the order written here, so one that opens from another comes
+        // after it: export setup after the exports list, the video player after both.
+        AnimatedVisibility(visible = Overlay.EXPORTS in overlays, enter = overlayEnter, exit = overlayExit) {
+            ExportsScreen(
+                onBack = { close(Overlay.EXPORTS) },
+                onOpenProject = { id ->
+                    exportSetup.openProject(id)
+                    open(Overlay.EXPORT_SETUP)
+                },
+                onPlayVideo = { job ->
+                    val name = job.outputName.ifEmpty { job.title }
+                    // An export saved outside the media library has no library id (-1): it
+                    // plays, but no position or favourite is remembered for it.
+                    val video = Video(
+                        id = job.mediaStoreId,
+                        uri = job.outputUri,
+                        title = name.substringBeforeLast('.'),
+                        fileName = name,
+                        folderPath = "",
+                        durationMs = job.durationMs,
+                        width = 0,
+                        height = 0,
+                        sizeBytes = job.sizeBytes,
+                        mimeType = "video/mp4",
+                        dateAddedSec = job.finishedAtMs / 1000,
+                        dateModifiedSec = job.finishedAtMs / 1000,
+                    )
+                    videoPlayer.open(listOf(video), 0)
+                    open(Overlay.VIDEO)
+                },
+                onMessage = showMessage,
+            )
+        }
+        AnimatedVisibility(visible = Overlay.EXPORT_SETUP in overlays, enter = overlayEnter, exit = overlayExit) {
+            ExportSetupScreen(
+                onClose = { close(Overlay.EXPORT_SETUP) },
+                onExportStarted = {
+                    close(Overlay.EXPORT_SETUP)
+                    open(Overlay.EXPORTS)
+                },
+            )
+        }
         AnimatedVisibility(visible = Overlay.VIDEO in overlays, enter = overlayEnter, exit = overlayExit) {
             VideoPlayerScreen(onClose = { close(Overlay.VIDEO) })
         }
