@@ -143,8 +143,8 @@ internal fun VideoGridCard(item: VideoItem, actions: VideoActions, modifier: Mod
                     metaLine(item),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    // Size and length are Drifter's words and wrap; in a grid cell at the
+                    // largest font size one line cut them (found by LargeTextTest).
                 )
             }
             VideoMenu(item, actions)
@@ -170,8 +170,6 @@ internal fun VideoListRow(item: VideoItem, actions: VideoActions, modifier: Modi
                 metaLine(item),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         VideoMenu(item, actions)

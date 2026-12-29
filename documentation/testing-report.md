@@ -112,6 +112,7 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 | `LargeTextTest` on a 320 dp screen (toolchain upgrade) | With the new Compose, the Video tab's explanation lost its last lines | Message panels scroll when they do not fit |
 | Export-engine tests on the Android 17 emulator | Every video export failed in the decoder (codec error 14). Three temporary tests ruled out the clip's length and whether a screen was in front; what differed from the app was the Android version the tests declared (17; the app declares 16) | The tests now declare 16 and pass. **Recorded as a block on raising the app's target to Android 17** |
 | `LargeTextTest` on Settings (new) | At 200 % three theme names were cut; on a small screen two settings names as well | They wrap |
+| `LargeTextTest` on Android 17, with a video still in the library | At 200 % a video's size and length line was cut in the grid | It wraps |
 | `VideoEndToEndTest` on Android 10 (new step) | With the subtitle options open over a video, no window had focus and a Back key press did not close them | **Open.** A tap beside the sheet closes it; recorded in `known-limitations.md` |
 | The new tests against each other | The music home shows the queue while there is one, so a test that left music queued hid the library from the next | Tests empty the queue; noted that a queued track whose file is deleted stays queued until skipped |
 | `SettingsTest` on Android 8.0 (toolchain upgrade) | The test found two Settings buttons (the pager had the next tab ready) | The test presses the first; not a fault in the app |
