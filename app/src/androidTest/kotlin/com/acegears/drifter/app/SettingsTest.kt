@@ -112,6 +112,24 @@ class SettingsTest {
     }
 
     @Test
+    fun loudnessBetweenTracksCanBeChosenAndIsRemembered() {
+        val everyTrack = hasText("Every track equally loud") and isSelectable()
+        openSettings()
+        row("Every track equally loud")
+        compose.onNode(everyTrack).assertIsSelected()
+        Espresso.pressBack()
+
+        // Still chosen after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        openSettings()
+        settingsList().performScrollToNode(everyTrack)
+        compose.onNode(everyTrack).assertIsSelected()
+        row("As the files are")
+        compose.onNode(hasText("As the files are") and isSelectable()).assertIsSelected()
+        Espresso.pressBack()
+    }
+
+    @Test
     fun theFadeBetweenTracksIsSetByItsSliderAndRemembered() {
         val slider = hasContentDescription("Fade between tracks")
         openSettings()

@@ -10,8 +10,13 @@ import com.acegears.drifter.media.dsp.AudioAnalyzer
 import com.acegears.drifter.media.dsp.EffectChain
 import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.dsp.EqPreset
+import com.acegears.drifter.media.dsp.GainMode
+import com.acegears.drifter.media.dsp.GainRamp
 import com.acegears.drifter.media.dsp.JoinFader
+import com.acegears.drifter.media.dsp.ReplayGain
+import com.acegears.drifter.media.dsp.TrackLoudness
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -53,6 +58,11 @@ class AudioEffectsController @Inject constructor(
     internal var trackFadeSeconds: Int = 0
         private set
 
+    /** Read by the audio thread: whether tracks are brought to one loudness from their tags. */
+    @Volatile
+    internal var gainMode: GainMode = GainMode.OFF
+        private set
+
     val customPresets: StateFlow<List<EqPreset>> = preferences.preferences
         .map { prefs -> prefs.customEqPresets.mapNotNull { EqPreset.decode(it) }.sortedBy { it.name.lowercase() } }
         .distinctUntilChanged()
@@ -60,6 +70,7 @@ class AudioEffectsController @Inject constructor(
 
     init {
         scope.launch { preferences.preferences.map { it.trackFadeSeconds }.distinctUntilChanged().collect { trackFadeSeconds = it } }
+        scope.launch { preferences.preferences.map { GainMode.fromKey(it.replayGainMode) }.distinctUntilChanged().collect { gainMode = it } }
         scope.launch {
             publish(EffectSettings.decode(preferences.current().effectsEncoded))
             // Save only what the user changes after the stored value has been loaded.
@@ -119,6 +130,27 @@ internal class EffectsAudioProcessor(
     private val period = Timeline.Period()
     private val window = Timeline.Window()
 
+    // Loudness between tracks. The figures of each track are noted when the player announces
+    // its sound, which is before that sound gets here (the end of the track before may still
+    // be on its way), so they are kept by track and looked up when a stream begins.
+    private val noted = ConcurrentHashMap<Any, TrackLoudness>()
+    @Volatile
+    private var notedWithoutTrack = TrackLoudness.NONE
+    private var loudness = TrackLoudness.NONE
+    private var gainMode = GainMode.OFF
+    private val gain = GainRamp()
+
+    /** Called as a track's sound is announced, with the figures from its tags; [periodUid] is the track, as the player knows it. */
+    fun noteLoudness(periodUid: Any?, figures: TrackLoudness) {
+        if (periodUid == null) {
+            notedWithoutTrack = figures
+            return
+        }
+        // Tracks come and go; the few most recent are all that can still be asked for.
+        if (noted.size >= MAX_NOTED) noted.clear()
+        noted[periodUid] = figures
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val supported = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount in 1..2
         if (!supported) {
@@ -144,7 +176,13 @@ internal class EffectsAudioProcessor(
         val frames = byteCount / 2 / channels
         val fade = controller.trackFadeSeconds
         val enhances = effects != null && settings.enabled
-        if (!enhances && !fader.changes(frames, fade)) {
+        val mode = controller.gainMode
+        if (mode != gainMode) {
+            // Changed while this track plays: moved to over a twentieth of a second, not stepped.
+            gainMode = mode
+            gain.glide(ReplayGain.factor(mode, loudness), sampleRate / 20)
+        }
+        if (!enhances && !gain.changes && !fader.changes(frames, fade)) {
             // Nothing to do to the sound: it goes on as it came, bit for bit.
             fader.skip(frames)
             listenTo(inputBuffer, frames)
@@ -155,6 +193,8 @@ internal class EffectsAudioProcessor(
         val sampleCount = byteCount / 2
         if (scratch.size < sampleCount) scratch = FloatArray(sampleCount)
         for (i in 0 until sampleCount) scratch[i] = inputBuffer.getShort() / 32768f
+        // First, so that the effects' limiter sees the sound at the loudness it will have.
+        gain.apply(scratch, frames, channels)
         if (effects != null && enhances) {
             if (settings !== applied) {
                 effects.configure(settings)
@@ -219,6 +259,10 @@ internal class EffectsAudioProcessor(
             }
         }
         fader.start(streamMetadata.positionOffsetUs.coerceAtLeast(0), durationUs, sampleRate)
+        // A stream begins at its track's own loudness from its first sample.
+        loudness = if (uid != null) noted[uid] ?: TrackLoudness.NONE else notedWithoutTrack
+        gainMode = controller.gainMode
+        gain.jump(ReplayGain.factor(gainMode, loudness))
     }
 
     override fun onReset() {
@@ -226,6 +270,10 @@ internal class EffectsAudioProcessor(
         applied = null
         analyzer = null
         tap.detach(unreadable = false)
+    }
+
+    private companion object {
+        const val MAX_NOTED = 16
     }
 }
 

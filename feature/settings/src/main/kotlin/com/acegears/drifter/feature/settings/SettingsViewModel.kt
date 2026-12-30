@@ -10,6 +10,7 @@ import com.acegears.drifter.core.model.CarouselStyle
 import com.acegears.drifter.core.model.Folder
 import com.acegears.drifter.core.model.Track
 import com.acegears.drifter.media.library.MusicRepository
+import com.acegears.drifter.media.dsp.GainMode
 import com.acegears.drifter.media.library.ScanState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -68,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     fun setCarouselSizePercent(percent: Int) = save { preferences.setCarouselSizePercent(percent) }
 
     fun setTrackFadeSeconds(seconds: Int) = save { preferences.setTrackFadeSeconds(seconds) }
+    fun setReplayGainMode(mode: GainMode) = save { preferences.setReplayGainMode(mode.key) }
     fun setCarouselSpacingDp(dp: Int) = save { preferences.setCarouselSpacingDp(dp) }
     fun setCarouselReflection(on: Boolean) = save { preferences.setCarouselReflection(on) }
     fun setCarouselSingleStep(on: Boolean) = save { preferences.setCarouselSingleStep(on) }

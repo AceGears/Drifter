@@ -39,6 +39,7 @@ import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.CarouselStyle
+import com.acegears.drifter.media.dsp.GainMode
 import com.acegears.drifter.media.dsp.TrackFades
 import com.acegears.drifter.media.library.ScanState
 
@@ -102,6 +103,7 @@ fun SettingsScreen(
                             onAction = onOpenEqualizer,
                         )
                     }
+                    loudness(loaded, viewModel)
                     library(
                         prefs = loaded,
                         viewModel = viewModel,
@@ -289,6 +291,35 @@ private fun LazyListScope.carousel(prefs: UserPreferences, viewModel: SettingsVi
 }
 
 /** Each mode's description says what it changes today: decoration only, never playback or exports. */
+private fun LazyListScope.loudness(prefs: UserPreferences, viewModel: SettingsViewModel) {
+    val chosen = GainMode.fromKey(prefs.replayGainMode)
+    item(key = "loudness-header") { SectionHeader("Loudness between tracks") }
+    items(GainMode.entries, key = { "loudness-" + it.key }) { mode ->
+        RadioRow(
+            label = when (mode) {
+                GainMode.OFF -> "As the files are"
+                GainMode.TRACK -> "Every track equally loud"
+                GainMode.ALBUM -> "Every album equally loud"
+            },
+            subtitle = when (mode) {
+                GainMode.OFF -> "Nothing is turned up or down"
+                GainMode.TRACK -> "For playlists and shuffle"
+                GainMode.ALBUM -> "The tracks of an album keep their differences"
+            },
+            selected = chosen == mode,
+            enabled = true,
+            onSelect = { viewModel.setReplayGainMode(mode) },
+        )
+    }
+    item(key = "loudness-note") {
+        InfoRow(
+            title = "Where the loudness comes from",
+            subtitle = "From the ReplayGain figures a tagging program wrote into your files. Drifter measures " +
+                "nothing and writes nothing: a file without figures plays as it is. Nothing is turned up past full scale.",
+        )
+    }
+}
+
 private fun LazyListScope.performance(prefs: UserPreferences, viewModel: SettingsViewModel) {
     val chosen = PerformanceMode.fromKey(prefs.performanceMode)
     item(key = "performance-header") { SectionHeader("Performance") }

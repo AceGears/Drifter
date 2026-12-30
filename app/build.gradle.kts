@@ -107,4 +107,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.espresso.core)
     androidTestImplementation(libs.coroutines.guava)
+    // The loudness test plays through the player's own sound path in a player of its own.
+    androidTestImplementation(libs.media3.exoplayer)
 }

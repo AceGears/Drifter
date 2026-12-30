@@ -71,6 +71,9 @@ data class UserPreferences(
     val playbackPitch: Float = 1f,
     /** How many seconds a track played to its end goes down over, and the next comes up over; 0 is off. */
     val trackFadeSeconds: Int = 0,
+
+    /** A `GainMode` key: whether tracks are brought to one loudness from the figures in their tags. */
+    val replayGainMode: String = "off",
     /** Audio-enhancement settings, encoded by `EffectSettings.encode()`. */
     val effectsEncoded: String = "",
     /** User-saved equaliser presets, each encoded by `EqPreset.encode()`. */
@@ -146,6 +149,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setQueueSnapshot(encoded: String) = store.edit { it[Keys.QUEUE] = encoded }.unit()
     suspend fun setShuffle(on: Boolean) = store.edit { it[Keys.SHUFFLE] = on }.unit()
     suspend fun setRepeatMode(mode: RepeatMode) = store.edit { it[Keys.REPEAT] = mode.name }.unit()
+    suspend fun setReplayGainMode(key: String) = store.edit { it[Keys.REPLAY_GAIN] = key }.unit()
     suspend fun setTrackFadeSeconds(seconds: Int) = store.edit { it[Keys.TRACK_FADE] = seconds.coerceIn(0, TrackFades.MAX_SECONDS) }.unit()
 
     suspend fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) = store.edit {
@@ -248,6 +252,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             repeatMode = enumOr(prefs[Keys.REPEAT], defaults.repeatMode),
             playbackSpeed = prefs[Keys.SPEED] ?: defaults.playbackSpeed,
             playbackPitch = prefs[Keys.PITCH] ?: defaults.playbackPitch,
+            replayGainMode = prefs[Keys.REPLAY_GAIN] ?: defaults.replayGainMode,
             trackFadeSeconds = (prefs[Keys.TRACK_FADE] ?: defaults.trackFadeSeconds).coerceIn(0, TrackFades.MAX_SECONDS),
             effectsEncoded = prefs[Keys.EFFECTS] ?: defaults.effectsEncoded,
             customEqPresets = prefs[Keys.EQ_PRESETS] ?: defaults.customEqPresets,
@@ -315,6 +320,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val SPEED = floatPreferencesKey("playback_speed")
         val PITCH = floatPreferencesKey("playback_pitch")
         val TRACK_FADE = intPreferencesKey("track_fade_seconds")
+        val REPLAY_GAIN = stringPreferencesKey("replay_gain_mode")
         val EFFECTS = stringPreferencesKey("audio_effects")
         val EQ_PRESETS = stringSetPreferencesKey("custom_eq_presets")
         val CAROUSEL_STYLE = stringPreferencesKey("carousel_style")

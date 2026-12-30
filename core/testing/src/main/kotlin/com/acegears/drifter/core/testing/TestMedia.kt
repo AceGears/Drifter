@@ -11,7 +11,10 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import com.acegears.drifter.core.common.Flac
+import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Wav
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -127,6 +130,47 @@ object TestMedia {
             out.write(Wav.header(sampleRate, channels, samples.size * 2L))
             out.write(data.array())
         }
+    }
+
+    /**
+     * A FLAC file holding [samples] exactly (blocks of 1024 frames, not compressed, which every
+     * decoder reads), with [tags] ("NAME" to "value") as its comments when there are any. It
+     * is how a test gets a music file that carries tags: nothing on a phone writes one.
+     */
+    fun writeFlac(file: File, samples: ShortArray, sampleRate: Int, channels: Int, tags: List<Pair<String, String>> = emptyList()) {
+        val frames = samples.size / channels
+        val block = 1024
+        val out = ByteArrayOutputStream(samples.size * 2 + 4096)
+        // The opening up to and including the stream's description; then the comments; then the closing padding block.
+        val opening = Flac.header(FlacInfo(sampleRate, channels, 16, frames.toLong()), block)
+        out.write(opening, 0, Flac.HEADER_BYTES)
+        if (tags.isNotEmpty()) {
+            val body = ByteArrayOutputStream()
+            fun number(value: Int) = repeat(4) { body.write(value shr (8 * it)) }
+            fun text(value: String) {
+                val bytes = value.toByteArray(Charsets.UTF_8)
+                number(bytes.size)
+                body.write(bytes)
+            }
+            text("Drifter test")
+            number(tags.size)
+            for ((name, value) in tags) text("$name=$value")
+            out.write(4) // kind 4: comments; not the last block
+            out.write(body.size() shr 16)
+            out.write(body.size() shr 8)
+            out.write(body.size())
+            out.write(body.toByteArray())
+        }
+        out.write(opening, Flac.HEADER_BYTES, opening.size - Flac.HEADER_BYTES)
+        var at = 0
+        var number = 0L
+        while (at < frames) {
+            val count = minOf(block, frames - at)
+            out.write(Flac.plainFrame(samples.copyOfRange(at * channels, (at + count) * channels), count, channels, sampleRate, number))
+            at += count
+            number++
+        }
+        file.writeBytes(out.toByteArray())
     }
 
     /**
