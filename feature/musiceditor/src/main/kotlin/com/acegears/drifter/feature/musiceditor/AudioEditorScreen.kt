@@ -101,6 +101,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     // Joining another sound: chosen from the library's list, shown in the editor's place, or as a file.
     val home: MusicEditorHomeViewModel = viewModel()
     var picking by remember { mutableStateOf(Picking.NOTHING) }
+    val shown = remember { ShownPart() }
     val addFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { viewModel.addSource(uri.toString(), home.adopt(uri)) }
     }
@@ -172,6 +173,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     edit = edit,
                     isPlaying = isPlaying,
                     position = position,
+                    shown = shown,
                     onVolume = { volumeDialog = true },
                     onInsertSilence = { silenceDialog = true },
                     onTempo = { tempoDialog = true },
@@ -285,6 +287,16 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     }
 }
 
+/**
+ * The part of the sound the waveform shows. Held above the workspace, so that it is still
+ * there after the library's list was shown in the workspace's place.
+ */
+private class ShownPart {
+    var start by mutableLongStateOf(0L)
+    var frames by mutableLongStateOf(0L)
+    var all by mutableStateOf(true)
+}
+
 @Composable
 private fun Workspace(
     viewModel: AudioEditorViewModel,
@@ -292,6 +304,7 @@ private fun Workspace(
     edit: AudioEdit,
     isPlaying: Boolean,
     position: Long,
+    shown: ShownPart,
     onVolume: () -> Unit,
     onInsertSilence: () -> Unit,
     onTempo: () -> Unit,
@@ -306,20 +319,13 @@ private fun Workspace(
     val peaks = ui.peaks ?: return
     val total = edit.frames.coerceAtLeast(1)
     // The window on screen. It is kept inside the sound as the sound changes length.
-    var windowStart by remember { mutableLongStateOf(0L) }
-    var windowFrames by remember { mutableLongStateOf(total) }
-    var showsAll by remember { mutableStateOf(true) }
-    LaunchedEffect(total) {
-        windowFrames = if (showsAll) total else windowFrames.coerceIn(minOf(MIN_WINDOW_FRAMES, total), total)
-        windowStart = windowStart.coerceIn(0, total - windowFrames)
-    }
-    val frames = windowFrames.coerceIn(1, total)
-    val start = windowStart.coerceIn(0, total - frames)
+    val frames = (if (shown.all) total else shown.frames).coerceIn(minOf(MIN_WINDOW_FRAMES, total), total)
+    val start = shown.start.coerceIn(0, total - frames)
     val setWindow: (Long, Long) -> Unit = { newStart, newFrames ->
         val clamped = newFrames.coerceIn(minOf(MIN_WINDOW_FRAMES, total), total)
-        windowFrames = clamped
-        windowStart = newStart.coerceIn(0, total - clamped)
-        showsAll = clamped == total
+        shown.frames = clamped
+        shown.start = newStart.coerceIn(0, total - clamped)
+        shown.all = clamped == total
     }
     val zoomBy: (Float, Long) -> Unit = { factor, anchor ->
         val newFrames = (frames / factor).toLong()
@@ -345,7 +351,7 @@ private fun Workspace(
                 onSelect = viewModel::select,
                 onTransform = { zoom, anchor, pan ->
                     if (zoom != 1f) zoomBy(zoom, anchor)
-                    if (pan != 0L) setWindow(windowStart + pan, windowFrames)
+                    if (pan != 0L) setWindow(shown.start + pan, frames)
                 },
             ),
             modifier = Modifier
@@ -373,13 +379,21 @@ private fun Workspace(
             TextButton(onClick = { zoomBy(0.5f, start + frames / 2) }, enabled = frames < total) { Text("Zoom out") }
             TextButton(onClick = { zoomBy(2f, start + frames / 2) }, enabled = frames > MIN_WINDOW_FRAMES) { Text("Zoom in") }
         }
+        // While the sound plays, the playhead is moved once, when the slider is let go: moving it
+        // at every step of a drag would start the sound again at every step.
+        var dragged by remember { mutableStateOf<Float?>(null) }
+        val playheadAt = dragged?.toLong() ?: position
         Slider(
-            value = position.toFloat().coerceIn(0f, total.toFloat()),
-            onValueChange = { viewModel.seek(it.toLong()) },
+            value = playheadAt.toFloat().coerceIn(0f, total.toFloat()),
+            onValueChange = { if (isPlaying) dragged = it else viewModel.seek(it.toLong()) },
+            onValueChangeFinished = {
+                dragged?.let { viewModel.seek(it.toLong()) }
+                dragged = null
+            },
             valueRange = 0f..total.toFloat(),
             modifier = Modifier.padding(horizontal = Spacing.lg).semantics {
                 contentDescription = "Playhead"
-                stateDescription = timecode(position, edit.sampleRate)
+                stateDescription = timecode(playheadAt, edit.sampleRate)
             },
         )
         val selectionText = if (ui.hasSelection) {

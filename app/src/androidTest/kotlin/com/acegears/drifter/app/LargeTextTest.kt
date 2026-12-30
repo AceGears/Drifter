@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -155,6 +156,47 @@ class LargeTextTest {
         // Names the user gave (projects, exported files) may be shortened; Drifter's own words may not.
         val ownWords = found.mapValues { (_, cut) -> cut.filterNot { it.startsWith("Drifter test") || " · changed " in it } }
         val problems = ownWords.filterValues { it.isNotEmpty() }
+        assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
+    }
+
+    /**
+     * The same check on the recorders' screens and text-to-speech, which no other test opens:
+     * each opened from its mode's home, scrolled through, and left again.
+     */
+    @Test
+    fun atTheLargestFontSizeTheRecordersAndSpeechStillFit() {
+        val found = LinkedHashMap<String, List<String>>()
+        val back = hasContentDescription("Back")
+        fun survey(mode: AppMode, row: String) {
+            compose.onNode(hasText(mode.shortLabel) and isSelectable()).performClick()
+            compose.waitFor("the row \"$row\" on ${mode.shortLabel}'s home") {
+                // The pager may also hold the neighbouring modes' lists: the row is in one of them.
+                val lists = compose.onAllNodes(hasScrollToNodeAction())
+                (0 until lists.fetchSemanticsNodes().size).any { runCatching { lists[it].performScrollToNode(hasText(row)) }.isSuccess }
+            }
+            compose.onAllNodes(hasText(row)).onFirst().performClick()
+            compose.waitFor("the screen \"$row\"") { compose.onAllNodes(back).fetchSemanticsNodes().isNotEmpty() }
+            found[row] = cutOffDownTheList()
+            compose.onAllNodes(back).onFirst().performClick()
+            compose.waitFor("the screen \"$row\" to close") { compose.onAllNodes(back).fetchSemanticsNodes().isEmpty() }
+        }
+        try {
+            shell("settings put system font_scale 2.0")
+            Thread.sleep(1_500)
+            ActivityScenario.launch(MainActivity::class.java).use {
+                compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+                survey(AppMode.MUSIC_EDITOR, "Voice recorder")
+                survey(AppMode.MUSIC_EDITOR, "Text-to-speech")
+                survey(AppMode.VIDEO_EDITOR, "Screen recorder")
+            }
+        } finally {
+            shell("settings put system font_scale 1.0")
+            val report = found.entries.joinToString("\n") { (screen, cut) -> "$screen: " + if (cut.isEmpty()) "nothing" else cut.joinToString(" | ") }
+            TestMedia.writeReport(appContext, "large-text-recorders.txt", "At the largest font size (200 %), scrolled through:\n$report")
+        }
+        assertEquals("not every screen was reached", 3, found.size)
+        // Names the user gave (projects) may be shortened; Drifter's own words may not.
+        val problems = found.mapValues { (_, cut) -> cut.filterNot { it.startsWith("Drifter test") || " · changed " in it } }.filterValues { it.isNotEmpty() }
         assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
     }
 }

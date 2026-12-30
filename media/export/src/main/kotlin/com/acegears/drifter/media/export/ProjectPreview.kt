@@ -60,8 +60,11 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     private var shown: Project? = null
     private var startWatch: Job? = null
 
-    /** True while the watch is putting a new player in the old one's place: it must not be stopped by its own work. */
+    /** True while a new player is being put in the old one's place: the watch must not be stopped by its own work. */
     private var replacing = false
+
+    /** How many players in a row were replaced without one of them playing. */
+    private var replacements = 0
 
     private val _state = MutableStateFlow(PreviewState())
     val state: StateFlow<PreviewState> = _state.asStateFlow()
@@ -124,8 +127,15 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         val exo = player ?: return
         if (loaded.isEmpty()) return
         when (exo.playbackState) {
-            // After an error: try again from where it stopped.
-            Player.STATE_IDLE -> exo.prepare()
+            // After an error: try again from where it stopped, with a new player. One that has
+            // reported an error has not been seen to play again when asked to.
+            Player.STATE_IDLE -> if (exo.playerError != null) {
+                replace(thenPlay = true)
+                watchTheStart()
+                return
+            } else {
+                exo.prepare()
+            }
             Player.STATE_ENDED -> exo.seekTo(0)
             else -> Unit
         }
@@ -133,30 +143,37 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         watchTheStart()
     }
 
+    /** A new player in the old one's place, given the same project at the same place. */
+    private fun replace(thenPlay: Boolean) {
+        val project = shown ?: return
+        val at = _positionMs.value
+        val view = surface
+        replacing = true
+        try {
+            release()
+            surface = view
+            show(project, at)
+            if (thenPlay) player?.play()
+        } finally {
+            replacing = false
+        }
+    }
+
     /**
      * Twice, on the Android 10 emulator, Play was pressed after several edits in a row and the
-     * player never began: no error, no picture moving, for a minute and a half. Why is not
-     * known. So a player that has not begun a while after Play is replaced by a new one given
-     * the same project at the same place, once; if that one does not begin either, the screen
-     * says so instead of showing a Play button that does nothing.
+     * player never began: no error, no picture moving, for a minute and a half. A third time
+     * the player had reported a timeout of its own (see [listener]), which points at one of
+     * its inner players not letting go of the picture or not ending in the time the library
+     * allows, after which it does not play again. So a player that has not begun a while after
+     * Play is replaced by a new one given the same project at the same place, once; if that one
+     * does not begin either, the screen says so instead of showing a Play button that does nothing.
      */
     private fun watchTheStart() {
         startWatch?.cancel()
         startWatch = scope.launch {
             delay(START_PATIENCE_MS)
             if (!stuck()) return@launch
-            val project = shown ?: return@launch
-            val at = _positionMs.value
-            val view = surface
-            replacing = true
-            try {
-                release()
-                surface = view
-                show(project, at)
-                player?.play()
-            } finally {
-                replacing = false
-            }
+            replace(thenPlay = true)
             delay(START_PATIENCE_MS)
             if (stuck()) {
                 player?.pause()
@@ -196,7 +213,10 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     fun release() {
         ticker?.cancel()
         ticker = null
-        if (!replacing) startWatch?.cancel()
+        if (!replacing) {
+            startWatch?.cancel()
+            replacements = 0
+        }
         player?.let { exo ->
             exo.removeListener(listener)
             exo.release()
@@ -236,6 +256,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             ticker?.cancel()
             ticker = null
             if (isPlaying) {
+                replacements = 0
                 ticker = scope.launch {
                     while (true) {
                         player?.let(::notePosition)
@@ -246,6 +267,25 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // An error that is not about a file or its format is the player's own. Two have been
+            // seen, both on emulators after a project was loaded again following several edits: a
+            // timeout (Android 10: an inner player did not let go of the picture, or did not end,
+            // in the time the library allows) and a failure in drawing the picture (Android 11).
+            // Nothing is wrong with the project then, and the player does not play again: a new
+            // one takes its place, at most twice running, before the error is shown.
+            if (error.errorCode !in FILE_ERRORS && replacements < MAX_REPLACEMENTS) {
+                replacements++
+                val failed = player
+                val wasToPlay = failed?.playWhenReady == true
+                scope.launch {
+                    // Not from inside the failed player's own callback.
+                    delay(REPLACE_AFTER_MS)
+                    if (player !== failed || failed == null) return@launch
+                    replace(thenPlay = wasToPlay)
+                    if (wasToPlay) watchTheStart()
+                }
+                return
+            }
             val index = starts.indexOfLast { it <= _positionMs.value }
             val name = loaded.getOrNull(index)?.sourceName.orEmpty().ifEmpty { "A clip" }
             val reason = when (error.errorCode) {
@@ -258,11 +298,19 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
                 PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
                 -> "this device cannot decode its format."
+                // The library's own words for what gave up or what could not be drawn; no file is named in them.
+                PlaybackException.ERROR_CODE_TIMEOUT,
+                PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED,
+                -> "the preview player failed three times running (${error.errorCodeName}: ${inTheLibrarysWords(error)})."
                 else -> "it could not be opened (${error.errorCodeName})."
             }
             _state.value = _state.value.copy(error = "$name cannot be played: $reason")
         }
     }
+
+    /** The innermost reason the library gives for an error of its own, shortened. */
+    private fun inTheLibrarysWords(error: PlaybackException): String =
+        generateSequence(error as Throwable) { it.cause }.mapNotNull { it.message }.lastOrNull()?.take(100) ?: "no reason given"
 
     private fun notePosition(exo: Player) {
         if (loaded.isEmpty()) return
@@ -287,5 +335,18 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         const val TICK_MS = 50L
         const val END_MARGIN_MS = 40L
         const val START_PATIENCE_MS = 6_000L
+        const val MAX_REPLACEMENTS = 2
+
+        /** Errors that a new player would only meet again. */
+        val FILE_ERRORS = setOf(
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+            PlaybackException.ERROR_CODE_IO_NO_PERMISSION,
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        )
+        const val REPLACE_AFTER_MS = 50L
     }
 }
