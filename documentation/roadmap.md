@@ -81,8 +81,8 @@ version.
 | C3.4 | Track details edited in Drifter (title, artist, album artist, genre, year, track number), kept in the app's database (version 6) and shown in every list, group and search; the files are not written | done: 9 unit tests (the overlay, what counts as an edit, numbers refused in words); the migration tested from versions 1, 4 and 5; through the screen a track is given a new title and artist, shows them, is found by them in search, and is put back (Android 10 to 17); the library's own reading of the phone keeps an edit when the file's row is written again. Not built: the album's name, artwork, editing several tracks at once, writing the details into the file |
 | C3.5a | An album renamed as a whole in Drifter (by Android's album id; database version 7): the album list, the open album's heading and search follow; tracks, their order and artwork unchanged; no file written | done: 2 unit tests; the migration tested from version 6; an album renamed, listed and opened under the new name and put back, through the screen (Android 10 to 17); the library's own reading of the phone keeps the name when a track's row is written again. Not built: moving one track to another album, artwork |
 | C3.5b | A sleep timer for the video player: a chip that says what is left, a sheet with Off and eight lengths; the video is paused when it is over; closing the player ends it | done, verified on the emulators |
-| C3.5c | Frame-by-frame stepping in the video player while paused | next, after stage D's open steps |
-| C3.5d | A still picture saved from the video player to Pictures/Drifter as a new file | pending |
+| C3.5c | Steps of one frame in the video player, forward and back; a playing video is paused first | done, verified on the emulators (the player's place; not the picture on screen) |
+| C3.5d | A picture saved from the video player to Pictures/Drifter as a new JPEG, read from the file at its own size; said in the player | done, verified on the emulators (the moment told by the picture's brightness; never written over) |
 | — | Writing tags into the music files themselves | not built: it overwrites the user's files, which the rules allow only with an explicit yes each time, and needs writers for three tag formats. C3.4 gives the edit without touching a file; the owner can ask for the files to be written |
 
 ## Stage D — the known problems and limitations, sorted (30 December)
@@ -101,15 +101,18 @@ Only the first list can be worked off from here; it comes before the rest of sta
 | D1.4 | A subtitle file's lines up to 0.2 s late: the position is published twenty times a second while a file is shown (0.05 s) | done, builds (not measured) |
 | D1.5 | Loudness figures in an ID3 tag (the kind MP3 files carry) measured, not only FLAC comments | done, verified on the emulators (Android 8.1 and later) |
 | D1.6 | Music Editor: the waveform's zoom kept when the library's list was shown in its place; the playhead slider moved once, when let go, while the sound plays | done, builds |
-| D1.7 | The largest-font check on more screens | done for the voice recorder, text-to-speech and the screen recorder; the screens that need a sound or a video open (Now Playing, the queue, the equalizer, both editors, the video player) are next |
+| D1.7 | The largest-font check on more screens | done: the voice recorder, text-to-speech, the screen recorder; and with a sound or a video open Now Playing, the queue, the equalizer, the lyrics, the sound editor, the video player and its sheets, the Video Editor and its panels. It found three things, all fixed (D1.7b to d). Left: dialogs, export setup, the video recorder, the music library's inner pages |
+| D1.7b | On a small screen at the largest font size the Video Editor's controls were taller than the screen and the lowest could not be reached | done: they scroll where the picture would be left less than a strip |
+| D1.7c | A clip's length label in the timeline lost its end in a narrow block | done: left out where it does not fit (the length is in the clip's spoken description and its line under the timeline) |
+| D1.7d | The Video Editor's home said transitions, text and speed were not built | done |
 | D1.8 | "Play next" under shuffle shown to be obeyed by the real player, not only by the ordering rule | done, verified on the emulators |
 | D1.8c | The Android 10 emulator gave the app 16 MB of memory (the tests ran out of it); the script now states the memory and every job's log says what Android reports | done |
 | D1.8d | On a narrow screen at the largest font size the explanations under the editors' home rows lost their end (found by the new font check) | done |
 | D1.8b | The Video Editor's preview failing by itself on emulators (nothing after Play; a timeout; a drawing failure): a new player takes the failed one's place, at most twice running | done as a remedy; the cause inside the library is not known |
-| D1.9 | The Video Editor's timeline draws every clip; only those in view should be | pending |
+| D1.9 | The Video Editor's timeline draws every clip; only those in view should be | done: only the clips on screen or within a screen's width of it are drawn; verified on the emulators with a timeline several screens long |
 | D1.10 | Rounded widget corners on Android 8 to 11 (shape drawables) | pending (cannot be looked at from here) |
 | D1.11 | The instrumentation tests against the minified build, not only starting it | pending |
-| D1.12 | What a success says in a message at the foot of the screen, said in the page instead (as the Music Editor does) | pending |
+| D1.12 | A message at the foot of the screen lies over a page's lowest buttons and stays long with an accessibility service on | done another way: every message has a button that closes it, and a new one takes the place of one still showing; verified on the emulators. A picture saved from a video is said in the player itself. The other successes (added to a playlist, playing next) are still messages |
 | D1.13 | Features the limitations list names as missing and the roadmap already holds: the video player's sleep timer, frame stepping and saved still (C3.5b to d), settings search, queue drag and drop, project thumbnails, embedded artwork | with stage C |
 
 ### D2 — needs a phone or a person (nothing here can be closed from this workspace)

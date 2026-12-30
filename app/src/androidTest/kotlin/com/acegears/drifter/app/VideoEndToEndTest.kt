@@ -265,6 +265,9 @@ class VideoEndToEndTest {
             assertTrue("a timer that was taken off paused the video", controller.state.value.isPlaying)
         } finally {
             instrumentation.runOnMainSync { controller.close() }
+            // Closing saves the place the video was at, a moment later and on another thread: the
+            // test's database must still be open then (closed too soon, that write failed one run).
+            Thread.sleep(800)
             database.close()
             appContext.deleteDatabase(name)
         }
@@ -336,6 +339,9 @@ class VideoEndToEndTest {
             assertEquals("a step back at the start", 0L, place())
         } finally {
             instrumentation.runOnMainSync { controller.close() }
+            // Closing saves the place the video was at, a moment later and on another thread: the
+            // test's database must still be open then (closed too soon, that write failed one run).
+            Thread.sleep(800)
             database.close()
             appContext.deleteDatabase(name)
         }

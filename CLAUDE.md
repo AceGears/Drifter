@@ -69,13 +69,13 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
-| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository` |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
@@ -168,7 +168,10 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - The recorders and text-to-speech (`RecordingOverlays`) close themselves before opening an
   editor with what they made. The video recorder also closes before the video player opens:
   the camera's picture and the player's are both window surfaces and must not be stacked.
-- Messages (the snackbar) are drawn above the overlays, not inside the scaffold.
+- Messages (the snackbar) are drawn above the overlays, not inside the scaffold. A new one
+  takes the place of one still showing, and each has a button that closes it
+  (`SnackbarHostState.say` in `DrifterRoot`): Android keeps a message up much longer
+  while an accessibility service is on, and it lies over the foot of the screen.
 - The activity handles orientation and size changes itself (`configChanges`), so rotating
   or entering picture-in-picture does not rebuild it.
 - Inside the Music Player: home (carousel) → library (opened at a tab) → collection; search.
@@ -281,6 +284,20 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   new one replaces the old. The player's chip says what is left, anew every second
   while one runs; its sheet offers Off and eight lengths from five minutes to two
   hours. The music player's own timer (`PlayerConnection`) is older and separate.
+- **One frame at a time.** `FrameStep` (pure, tested) gives the place just inside the
+  next or the previous frame from the file's frame rate (thirty a second when the file
+  does not say), stopping at the first and the last. `VideoPlayerController.stepFrame`
+  pauses and seeks there (seeks are exact). Which picture is then on screen is not
+  looked at by a test.
+- **A picture saved from the video.** `VideoStills` (`:media:library`) reads the frame
+  at the player's place from the video file itself (`MediaMetadataRetriever`, the
+  frame nearest the moment, at the file's own size and the right way up), not off the
+  screen, and writes it as a new JPEG named by `FileNames.still` (title and moment to
+  the millisecond): to Pictures/Drifter through MediaStore (Android 10 and later;
+  Android picks a free name), before that to Drifter's own Pictures folder. The player
+  pauses first and says in its own controls where the picture went, until the video
+  plays again. The video is only read; zoom, subtitles and the picture's fit on screen
+  are not in the saved picture.
 - **A subtitle file's timing is kept with its video** (`video_state.subtitle_delay_ms`):
   written whenever it is changed, read back with the file when the video opens, set to
   none when another file is chosen or the file is forgotten. Subtitles inside the video
@@ -408,6 +425,11 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - Timeline times are milliseconds from the start of the first clip. `Timeline` converts
   between them and a place in a clip; `TimelineLayout` converts between them and distance
   on screen, block by block, because a short clip is drawn wider than its length.
+  `TimelineLayout.inView` says which blocks are on screen or within a screen's width of
+  it: `TimelineStrip` draws only those, with the width of the rest kept as space, so
+  the row's length, the playhead's place and the scrolling are as if all were drawn. A
+  block's length label is left out where the block is too narrow for it. Under the
+  picture the controls scroll when they would leave the picture less than 96 dp.
 - Preview: `ProjectPreview` (`@Singleton`, `:media:export`) plays **the same description
   of the clips as the export**: `ProjectComposition` builds each clip (cut, speed, gain,
   crop, flips, turn, fit) for both, and the preview hands the sequence to Media3's
@@ -663,7 +685,8 @@ renderer is the music visualizer:
   back refused.
 - A subtitle file is opened through the system picker; Drifter keeps read access to that
   one document (persistable URI permission) so it can be reopened with the video.
-- Writing: only new files, from an export or a recording. Either a new MediaStore entry in
+- Writing: only new files, from an export, a recording or a picture saved from a video
+  (Pictures/Drifter). Either a new MediaStore entry in
   `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
   the user created with the system picker. No write-storage permission is requested.
 - Private storage: `filesDir/projects` (project files), `filesDir/recordings` (a voice
@@ -783,8 +806,16 @@ Rules learnt in the phase 13 audit:
   lines), and tab labels stop growing at 130 % (`TabLabel`), because four tabs share the
   width; on a narrow screen they step down further until the widest of the four fits
   (`TextFit`, pure, tested; found on the 320 dp emulator). **Do not give Drifter's own words `maxLines = 1`** unless the test still passes;
-  names the user supplied (titles, file names) may be shortened. Other screens have not
-  been checked at large sizes.
+  names the user supplied (titles, file names) may be shortened, and so may a track's
+  line of artist and album, also where it says "Unknown artist".
+- `LargeTextWithMediaTest` does the same check with a sound and a video open: Now
+  Playing, the queue, the equalizer, the lyrics, the sound editor, the video player
+  and its sheets, the Video Editor and each of its panels. Found there: on a small
+  screen the Video Editor's controls were taller than the screen and its lowest rows
+  could not be reached (they scroll now); a clip's length label lost its end in a
+  narrow block (left out there now); the editor's home still said transitions, text
+  and speed were not built. Not checked at large sizes: dialogs, export setup, the
+  video recorder, the music library's inner pages, the widget's settings.
 - High contrast is a setting (`UserPreferences.highContrast`): `ThemeSpec.highContrast()`
   applies `HighContrast.of` (pure, tested for any colours: text pure white or black,
   surfaces and accents moved apart to seven to one) last, after a chosen or artwork
@@ -817,8 +848,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 93 tests; on Android 8.0
-  and 9 twenty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 101 tests; on Android 8.0
+  and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -894,6 +925,14 @@ Rules learnt in the phase 13 audit:
     calls `emptyTheQueue()` (`Ui.kt`) before and after. `onPlayer { }` is there too.
   - A row far down a lazy list does not exist until scrolled to (`performScrollToNode`);
     at the largest font size or on the small screen that is most rows.
+  - A check that scrolls through a screen over a video's picture or a timeline must not
+    swipe (a swipe there is a gesture): `cutOffTextScrollingWithoutTouch` (`Ui.kt`) moves
+    every list by its own scrolling instead. A survey of many screens notes a screen it
+    could not reach and goes on, so that one run says everything (`LargeTextWithMediaTest`).
+    A tap on a clip in the timeline moves the playhead to where the tap was.
+  - A test that builds a `VideoPlayerController` of its own on a database of its own must
+    wait a moment after `close()` before closing that database: closing the player saves
+    the video's place on another thread (one run failed on that write).
   - A sheet over the video player: close it with its "Close sheet" action, not Espresso's
     Back (no window has focus there on Android 10).
   - A granted permission cannot be taken away inside a test run (revoking kills the
@@ -946,8 +985,8 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (459 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 93
+is verified (467 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 101
 instrumentation tests pass (68 on Android 9 and 64 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
@@ -1070,9 +1109,10 @@ sound under the first are done, which is stage C2 as the owner named it (OGG out
 left: possible, not built). Stage C3, the players' features, is under way: the fade
 between tracks, loudness from ReplayGain tags, video playlists and the kept subtitle
 timing (database version 5), track details edited in Drifter (version 6) and albums
-renamed as a whole (version 7) and a sleep timer for the video player are done; left of
-C3.5: frame stepping and a saved still for the video player. Before those came stage D
-(the known problems that can be fixed from here; see the roadmap).
+renamed as a whole (version 7), and for the video player a sleep timer, steps of one
+frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
+Stage D (the known problems that can be fixed from here; see the roadmap) came before the
+last of those. Next is stage C4, the looks.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1087,7 +1127,7 @@ C3.5: frame stepping and a saved still for the video player. Before those came s
    launchers.
 6. Phase 7 leftovers: picture enhancement (spec §7.7), (video playlists and the kept
    subtitle timing are done; drag-and-drop order and adding several videos at once are not),
-   multi-select, background audio for video, screenshots, chapters, frame stepping,
+   multi-select, background audio for video, chapters,
    thumbnail seek preview, audio delay, subtitle fonts,
    partial media access on Android 14+.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
@@ -1115,8 +1155,8 @@ C3.5: frame stepping and a saved still for the video player. Before those came s
    voice search (lint's
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
 13. Phase 14 leftovers: tests for picture in picture and for more of what the equalizer,
-   lyrics, subtitle options and Video Editor do; the largest-font-size check on the
-   screens beyond the first four, Settings and Exports; the four library tests on Android 8.0 and 9;
+   lyrics, subtitle options and Video Editor do; the largest-font-size check on dialogs,
+   export setup and the pages no test reaches; the four library tests on Android 8.0 and 9;
    making the emulator jobs blocking once they have shown themselves steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).

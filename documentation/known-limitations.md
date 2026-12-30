@@ -7,7 +7,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 93 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 101 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -28,12 +28,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 25 of the 93
-  tests are skipped and on Android 8.0 29 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 101
+  tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 93 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 101 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -141,8 +141,17 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - On the Android 10 emulator the Back key did not close the subtitle options while they
   were open over a video (it did on Android 12 to 17); a tap beside them closes them. Not
   understood yet.
-- No picture adjustments (brightness, contrast, colour), no screenshots, chapters,
-  frame-by-frame stepping or audio delay yet.
+- No picture adjustments (brightness, contrast, colour), no chapters or audio delay yet.
+- Steps of one frame (the two buttons beside the sleep timer) go by the frame rate the
+  file states, or thirty a second when it states none; a file whose frames are not
+  evenly spaced can show the same picture twice or skip one. A step back is slower
+  than a step forward on most phones (the player has to decode from an earlier point).
+  The player's place after a step is tested; the picture on screen is not.
+- A picture saved from the video is the frame nearest the player's place, read from the
+  file at the file's own size, as a JPEG in Pictures/Drifter (on Android 8 and 9 in
+  Drifter's own Pictures folder, which the gallery does not list). It is the video's
+  picture, not the screen's: zoom, the fit chosen and subtitles are not in it. HDR
+  videos are saved as the phone converts them. There is no PNG choice.
 - The video player's sleep timer pauses the video when its time is up; it does not
   fade the sound out first, does not close the player or turn the screen off, and ends
   when the player is closed. Lengths are eight fixed ones from five minutes to two hours.
@@ -259,8 +268,8 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   shows as a short pause.
 - After a trim the preview is reloaded and shows the edge that moved; there is no live
   picture while a trim thumb is being dragged.
-- No frame-by-frame stepping, no pinch zoom on the timeline (zoom is by buttons), no
-  dragging of clips (they move one place at a time) and no handles on the clips themselves.
+- No frame-by-frame stepping in the editor, no pinch zoom on the timeline (zoom is by
+  buttons), no dragging of clips (they move one place at a time) and no handles on the clips themselves.
 - Clips smaller than the exported picture are enlarged to fit it; clips of another shape
   get black bars. A joined export always re-encodes every clip.
 - Joining clips with different frame rates, sound formats or HDR depends on the phone's
@@ -270,8 +279,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - Files chosen with the system picker are kept by reference. Android limits how many such
   references an app may hold (as few as 128 on older versions); beyond that a project may
   ask for a file again after a restart.
-- A timeline of several hundred clips has not been tried and may scroll poorly: every clip
-  is drawn, not only those in view.
+- Only the clips on screen or near it are drawn, so a long timeline costs no more than a
+  short one to draw; the preview of a project of several hundred clips has not been
+  tried. A clip too narrow for its length label (a short clip, a large font) shows
+  none: its length is in the line under the timeline when it is selected.
+- With the picture above them the editor's controls scroll when they would leave the
+  picture less than a strip (a small screen, a large font, a tall panel).
 - The project name in the editor's top bar is shortened on narrow screens; tap it to rename.
 
 ## Screen recorder, video recorder and text-to-speech
@@ -329,10 +342,11 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 ## Privacy, accessibility and performance
 
-- A message at the foot of the screen (a failed action, a recovered project) lies over
+- A message at the foot of the screen (a failed action, "added to a playlist") lies over
   the lowest buttons of a page while it shows, and Android keeps messages up longer
-  while an accessibility service is on. The Music Editor's own results are said in the
-  page instead; other screens still use messages.
+  while an accessibility service is on. Each now has a button that closes it, and a new
+  message takes the place of the one showing. The Music Editor's results and a picture
+  saved from a video are said in the page instead.
 - **The two permissions a library used to add are gone.** The widget library (Glance)
   uses Android's WorkManager, which declares "view network connections" and "run at
   startup"; Drifter's manifest now removes both, and the build fails if either returns.
@@ -345,9 +359,9 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - Heat is only known from Android 10 on; on Android 8 and 9 the modes cannot react to it.
 - A finished export is checked by opening it and looking for its picture or sound. That
   catches empty and broken files, not a picture that is wrong.
-- Accessibility has been checked by reading the code, and at the largest font size by a
-  test on the four first screens only. Nothing has been tried with TalkBack, a keyboard or
-  a game controller, and no other screen has been checked at large font sizes.
+- Accessibility has been checked by reading the code, and at the largest font size by
+  tests on most screens (see below). Nothing has been tried with TalkBack, a keyboard or
+  a game controller.
 - **Tab labels grow with the phone's font size only up to 130 %**, and less on a narrow
   screen (about 115 % at 320 dp): four tabs share the screen's width, and beyond that the
   labels lost their second word. Everything else scales fully.
@@ -361,8 +375,13 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   already as wide as the narrowest widget a launcher may give, and enlarging them without
   a launcher to look at risks buttons falling off the edge.
 - "Play … on Drifter" voice search (Assistant, Android Auto) is not built.
-- At the largest font size, Drifter's own text is now checked on the four first screens,
-  on the whole of Settings and on the exports list. Other screens are not checked.
+- At the largest font size, Drifter's own text is checked by tests on the four first
+  screens, Settings, the exports list, the voice recorder, text-to-speech, the screen
+  recorder, Now Playing, the queue, the equalizer, the lyrics, the sound editor, the
+  video player with its sheets and the Video Editor with its panels. Not checked:
+  dialogs, export setup, the video recorder, the music library's inner pages and the
+  widget's settings. A track's line of artist and album is one line and is shortened
+  when it does not fit, also where it says "Unknown artist".
 - Entering picture-in-picture is told where the video is on screen, so that the window
   grows out of it. How that looks has not been seen.
 

@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (459 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (467 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -264,7 +264,9 @@ otherwise.
 | Music pauses when a video starts | By audio focus | Device-dependent | Device-dependent |
 | Favorite from the player | Implemented, builds | None | Unverified |
 | Sleep timer in the video player: eight lengths or off; what is left said on its button; the video paused when it is over | `SleepTimer` verified (4 unit tests); verified on an emulator through the screen and in a player of the test's own | None | Unverified |
-| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, background audio for video, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
+| One frame forward or back from the player's buttons; a playing video is paused first | `FrameStep` verified (4 unit tests); verified on an emulator: the player's place after each step, and the pause through the screen | The picture on screen is not looked at | Unverified |
+| A picture saved from the video as a new JPEG in Pictures/Drifter, at the file's own size; the player says where it went | Verified on an emulator: two moments told apart by brightness, names, size, never written over, the video unchanged; through the screen | Device-dependent (the phone's decoder; HDR) | Unverified |
+| Chapters, thumbnail preview while seeking, audio delay, background audio for video, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
 
 ### Gestures (spec §7.4)
 
