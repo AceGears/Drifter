@@ -7,7 +7,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 104 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 108 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -28,12 +28,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 104
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 108
   tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 104 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 108 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -339,7 +339,16 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   or the widget.
 - With a visualizer in a strip, the artwork is a little smaller; with one round the
   artwork, the artwork steps in to make room.
-- No theme ambience: no embers, stars or particles, although the themes are named for them.
+- Theme ambience (scan lines, aurora, water, embers, stars, grain) is drawn behind the four
+  modes only: not behind Now Playing, Settings or any other screen that opens over them.
+  It was drawn without ever being seen. Tests find that each kind draws, moves and never
+  covers the background by more than 16 %, and that text stays readable over it by the
+  numbers; whether it looks like embers or like dirt is not known. Six themes have one;
+  the other six have none. Its strength, speed and density cannot be set, only on or off.
+  With animations off or reduced motion on it stands still rather than going away.
+  On an AMOLED screen a faint layer over the whole screen lights pixels that pure black
+  would leave off (Midnight AMOLED has no ambience). What it costs in battery while
+  moving has not been measured.
 - A chosen accent colour is adjusted where needed to stay readable, so on some themes it is
   lighter or darker than the swatch suggests. The Adaptive Artwork theme ignores it. The
   home-screen widget has its own accent setting and does not follow it.
@@ -358,8 +367,8 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   The widget tests pass without them on every emulator (Android 8.0 to 17). What that
   cannot show is a real launcher over days: if a widget on a phone ever stops updating
   after a restart until the app is opened, this is the first place to look.
-- **Performance modes change decoration only**: whether visualizers run (and how often)
-  and whether screens move or fade. They do not change video or audio quality, preview
+- **Performance modes change decoration only**: whether visualizers and a theme's ambience
+  run (and how often) and whether screens move or fade. They do not change video or audio quality, preview
   resolution, encoders or how many things run at once.
 - Heat is only known from Android 10 on; on Android 8 and 9 the modes cannot react to it.
 - A finished export is checked by opening it and looking for its picture or sound. That

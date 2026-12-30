@@ -69,8 +69,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion` + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -604,7 +604,26 @@ renderer is the music visualizer:
 - **Resting.** No acquire → no analysis. Style is OFF when animations are off, reduced
   motion is on, the performance plan says so (§19), or the format cannot be read (not
   16-bit mono or stereo). At half rate the loop skips every second screen frame.
-- Not built: theme ambience (embers, stars, particles), a full-screen visualizer. The
+- **Theme ambience.** Six themes ask for a background of their own (`ThemeSpec.ambience`:
+  scan lines for Cybernetic, aurora, water for Oceanic, embers, stars for Celestial,
+  grain for Retro Vinyl). Where every ember, star, band, ripple and speck is at a
+  clock's reading is `AmbienceMotion` (pure, `:core:common`, tested), which remembers
+  nothing. `drawAmbience` (`:core:designsystem`) draws a kind in the theme's own
+  colours, **all of it into one layer laid on at `AmbienceMotion.MAX_OPACITY` (0.16)**,
+  so no overlap of marks covers the background by more; `tools/check-contrast.py`
+  checks primary text (7), secondary text (4.5) and the accent (3) over each such
+  theme's background mixed that far towards every colour a mark may have. A new kind
+  or a higher figure must keep that script green. `AmbienceLayer` is the first thing
+  in `DrifterRoot`'s box, behind the modes, which are see-through; every overlay is
+  opaque, so it is never over a video or the camera's picture. Its frame clock runs
+  only while it may move: it **stands still** (drawn, no frames asked for) when
+  animations are off, reduced motion is on, the performance plan rests decoration
+  (§19; at half rate it redraws every second frame) or an overlay is open, and it is
+  **not drawn** in high contrast or with Settings' "Theme ambience" off (on by
+  default: it is part of those themes, faint by rule, and rests by itself). On the
+  emulators animations are off, so the app's own layer stands still there; that it
+  moves is tested on the drawing (`AmbienceDrawingTest`).
+- Not built: a full-screen visualizer. The
   Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
 
@@ -793,7 +812,8 @@ repeat announce their state, repeat-one changes glyph, the playing queue row is 
 a chosen swatch carries a tick); gestures always have a button or accessibility-action
 alternative (the waveform and the timeline say so and are operated by labelled sliders and
 buttons); every slider has a spoken name; rows that act as buttons say so (`Role.Button`).
-Text contrast of every theme is checked by `tools/check-contrast.py` (AA or better), and
+Text contrast of every theme is checked by `tools/check-contrast.py` (AA or better; for the
+six themes with an ambience also over it at its strongest, §15), and
 an accent colour the user chooses is passed through `AccentColors.derive` (pure, tested for
 every hue on every theme's surfaces) so it cannot break that; system "remove animations"
 is honoured, plus in-app reduced-motion and animations-off settings, which also switch the
@@ -850,14 +870,14 @@ Rules learnt in the phase 13 audit:
 - `./gradlew :app:lintDebug` — Android Lint over every module; CI fails on errors and
   prints the report. Checks switched off, each with its reason, are in `app/build.gradle.kts`.
 - `./gradlew :app:assembleRelease` — the minified build, in CI on every push.
-- `tools/check-contrast.py` — theme contrast (in CI). `tools/render-icons.py` — icon
+- `tools/check-contrast.py` — theme contrast, also over a theme's ambience (in CI). `tools/render-icons.py` — icon
   contact sheet.
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`,
   `feature/visualizer/src/androidTest`), run by
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 104 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 108 tests; on Android 8.0
   and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -938,6 +958,13 @@ Rules learnt in the phase 13 audit:
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
+  - What is on screen can be read as a picture (`captureToImage` on the root, as
+    `SettingsTest` does for the ambience): because the emulator's animations are off,
+    Drifter's decoration stands still and the same screen gives the same picture twice.
+  - A hosted widget's button is pressed with `HostedWidget.press`, which tries for ten
+    seconds: once (Android 14, a run that changed only documents) the Play button the
+    test had just read was not there to press; a widget is drawn again whenever its
+    app says so. Cause not established.
   - While something is queued the music home shows the queue: a test that plays music
     calls `emptyTheQueue()` (`Ui.kt`) before and after. `onPlayer { }` is there too.
   - A row far down a lazy list does not exist until scrolled to (`performScrollToNode`);
@@ -1002,9 +1029,9 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (474 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 104
-instrumentation tests pass (71 on Android 9 and 67 on 8.0, the rest skipped) and the minified build
+is verified (482 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 108
+instrumentation tests pass (75 on Android 9 and 71 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1094,6 +1121,8 @@ See `documentation/known-limitations.md`.
 | Visualizer frames stamped with the time they are heard | Sound is processed up to a second before it plays; stamping by arrival would show the music early |
 | Visualizers drawn with Compose `Canvas` | Bars, rings and lines at screen rate are well within it; redraw is driven from the draw phase, not recomposition |
 | A chosen accent is adjusted, never refused | Any colour can be picked; contrast is kept by moving it only as far as needed |
+| A theme's ambience is drawn into one layer that is laid on at a fixed, small opacity | The rule "never more than 0.16 of the background" then holds whatever is drawn and however marks overlap, and one script can check every theme's text against it. The price: an ambience cannot be made stronger for one theme without a new rule, and a full-screen layer is composited on every frame it moves |
+| Theme ambience on by default, and standing still rather than gone when movement is off | The themes are named for it; it is faint by rule and stops by itself with animations off, reduced motion, battery saver, heat or heavy work. Standing still keeps the theme's look without a single frame asked for. The price: with reduced motion a still pattern remains behind the screens until the setting is switched off |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1130,7 +1159,7 @@ renamed as a whole (version 7), and for the video player a sleep timer, steps of
 frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
 Stage D (the known problems that can be fixed from here; see the roadmap) came before the
 last of those. Stage C4, the looks, is under way: the four remaining visualizer styles
-are done; theme ambience and a custom background are next.
+and theme ambience are done; a custom background is next.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1163,8 +1192,8 @@ are done; theme ambience and a custom background are next.
    touch marks, following rotation, save-folder choice; camera frame rate, bitrate,
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
-11. Phase 12 leftovers: theme ambience (embers, stars, particles); full-screen visualizer
-   (the four remaining styles are done); custom
+11. Phase 12 leftovers: full-screen visualizer
+   (the four remaining styles and theme ambience are done); custom
    backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every

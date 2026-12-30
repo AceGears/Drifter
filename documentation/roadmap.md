@@ -93,8 +93,8 @@ drawing, then a test that draws into a picture of its own and measures what can 
 | Step | What | State |
 |---|---|---|
 | C4.1 | The four remaining visualizer styles: Cybernetic, Particles, Rotating vinyl, Light waves | done: 7 unit tests; 3 emulator tests draw all eleven drawn styles (each draws, follows the sound; the moving ones move; a record stops). Never seen |
-| C4.2 | Theme ambience: the embers, stars and particles the themes are named for, resting under the visualizers' rules | next |
-| C4.3 | A custom background picture, chosen with the system picker and only read, under a shade that keeps text readable | pending |
+| C4.2 | Theme ambience: scan lines, aurora, water, embers, stars and grain behind the four modes of the six themes that name one; never more than 0.16 of the background; a setting; resting under the visualizers' rules | done: 8 unit tests; the contrast script checks text over each ambience; 4 emulator tests (each kind draws, moves and stays within the rule; the app's own layer is on screen behind a mode and goes when switched off; the switch is remembered). Never seen by anyone |
+| C4.3 | A custom background picture, chosen with the system picker and only read, under a shade that keeps text readable | next |
 | C4.4 | A full-screen visualizer; saved custom themes; a font size of Drifter's own | pending |
 
 ## Stage D — the known problems and limitations, sorted (30 December)
