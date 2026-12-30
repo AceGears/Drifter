@@ -7,7 +7,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 112 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 114 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -28,12 +28,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 112
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 114
   tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 112 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 114 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -334,8 +334,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A test draws each into a picture and finds that it draws, follows the sound and, for
   the moving ones, moves; whether any of them looks good is not known. The record of
   Rotating vinyl is a dark disc behind the artwork: it does not turn the artwork
-  itself. Particles are 64 dots; their number cannot be set. There is no full-screen
-  visualizer, and they appear only on Now Playing, not on the home screen, the mini player
+  itself. Particles are 64 dots; their number cannot be set. The visualizer can
+  have the screen to itself (a button on Now Playing): Now Playing's controls are not on
+  screen while it is open, it does not keep the screen on, and the system bars stay.
+  On the emulators it has only ever shown its words for "resting", because animations
+  are off there; the drawing at that size is tested apart from the screen. Otherwise
+  visualizers appear only on Now Playing, not on the home screen, the mini player
   or the widget.
 - With a visualizer in a strip, the artwork is a little smaller; with one round the
   artwork, the artwork steps in to make room.
@@ -366,7 +370,11 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   side, so on a large screen it is enlarged. A test cannot press Android's chooser:
   the loader, the shade, the drawing and the Settings row are tested, the app's own
   screen with a chosen picture is not. Nobody has seen it.
-- No font, font size or saved custom theme of Drifter's own.
+- Drifter's own text size has four steps (85 to 130 %) and is a factor on the phone's
+  font size, not a size of its own: together they stop at twice the normal size, so
+  with the phone at its largest "Larger" changes nothing. Widgets, notifications and
+  the widget's settings screen keep the phone's size.
+- No font of Drifter's own and no saved custom themes.
 
 ## Privacy, accessibility and performance
 

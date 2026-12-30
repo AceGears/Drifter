@@ -69,7 +69,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -87,7 +87,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
-| `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style) |
+| `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style), `FullScreenVisualizer` |
 
 There are no empty modules.
 
@@ -646,7 +646,25 @@ renderer is the music visualizer:
   see: a detail finer than a 256th of the picture's width, and colours the screen
   makes between two neighbouring points when it scales the picture. Text on cards
   and bars is not affected: they are not see-through.
-- Not built: a full-screen visualizer. The
+- **The visualizer with the screen to itself.** A button on Now Playing puts
+  `FullScreenVisualizer` (`:feature:visualizer`) **in the place of** Now Playing's own
+  content, not over it, so nothing under it can be pressed or read out; its own
+  button or Back (a `BackHandler` in Now Playing, which is asked before the root's)
+  brings Now Playing back. It draws the style in use with the same `VisualizerSurface`
+  and the same frame loop over everything between that button and the name of what
+  plays; the round styles go round a middle space (`FULL_SCREEN_INSET` of the shorter
+  side). Where no style is in use it says why in the picture's place
+  (`MusicVisualizer.resting`: none chosen, the performance plan, animations off,
+  reduced motion, a format that cannot be read; Pulsing artwork has no picture of
+  its own and says so). It does not keep the screen on and hides no system bars.
+- **A text size of Drifter's own.** `TextSize` (pure, tested): 85, 100, 115 or 130 %
+  laid on the phone's font size; together never past twice the normal size (what
+  Android itself offers and what the large-text tests cover), never below 0.7 by
+  Drifter's doing, and at 100 % exactly the phone's. `DrifterTheme` applies it once,
+  through `LocalDensity`'s font scale, so everything given in sp inside the theme
+  follows, dialogs and sheets included. Not reached: widgets, notifications and the
+  widget's settings screen, which keep the phone's size.
+- Not built: saved custom themes. The
   Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
 
@@ -902,7 +920,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 112 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 114 tests; on Android 8.0
   and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -1001,6 +1019,12 @@ Rules learnt in the phase 13 audit:
     seconds: once (Android 14, a run that changed only documents) the Play button the
     test had just read was not there to press; a widget is drawn again whenever its
     app says so. Cause not established.
+  - Before Back is pressed a second time, wait until what the first press closed is
+    seen to be gone (a sheet: its "Close sheet" action is no longer there), not for
+    something that is on screen all along. Once, on Android 16, two presses in a row
+    closed neither the queue's sheet nor Now Playing; with the wait in place it has
+    not happened again. Whether a person pressing Back twice quickly could meet the
+    same is not known.
   - While something is queued the music home shows the queue: a test that plays music
     calls `emptyTheQueue()` (`Ui.kt`) before and after. `onPlayer { }` is there too.
   - A row far down a lazy list does not exist until scrolled to (`performScrollToNode`);
@@ -1065,9 +1089,9 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (495 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 112
-instrumentation tests pass (79 on Android 9 and 75 on 8.0, the rest skipped) and the minified build
+is verified (501 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 114
+instrumentation tests pass (81 on Android 9 and 77 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1162,6 +1186,8 @@ See `documentation/known-limitations.md`.
 | One shade over the whole background picture, decided by its worst part | Readable words are promised, not hoped for: the figure comes from a tested rule and holds wherever a word happens to lie. The price: one bright corner dims the whole picture, and a picture that fights the theme is mostly covered. A shade that followed the picture from place to place would show more of it and could promise less |
 | A background picture takes the ambience's place | Text over each was checked alone; both at once would be a third case nobody checked. The price: no embers over one's own picture |
 | The background picture is kept by its address and Android's read permission, never copied | "Original media is never modified" and nothing of the user's is duplicated in Drifter's storage; removing it leaves nothing behind. The price: a picture that is moved or deleted is gone from Drifter too, and Settings can only say so |
+| Drifter's text size is a factor on the phone's font size, applied through the density | One place, every text follows, and the phone's own setting keeps working on top of it. Capped at twice the normal size together: that is what the screens were checked at. The price: at 100 % it is the phone's size, not a size of Drifter's choosing, and widgets and notifications are outside it |
+| The full-screen visualizer takes Now Playing's place instead of lying over it | Nothing covered stays pressable or readable by a screen reader, and one frame loop serves both. The price: Now Playing's controls are not on screen while it is open |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1198,8 +1224,8 @@ renamed as a whole (version 7), and for the video player a sleep timer, steps of
 frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
 Stage D (the known problems that can be fixed from here; see the roadmap) came before the
 last of those. Stage C4, the looks, is under way: the four remaining visualizer styles
-theme ambience and a background picture of the user's are done; a full-screen
-visualizer, saved themes and a font size are next.
+theme ambience, a background picture of the user's, a text size of Drifter's own and
+the visualizer with the screen to itself are done; saved custom themes are next.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1232,9 +1258,9 @@ visualizer, saved themes and a font size are next.
    touch marks, following rotation, save-folder choice; camera frame rate, bitrate,
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
-11. Phase 12 leftovers: full-screen visualizer
-   (the four remaining styles, theme ambience and a background picture are done);
-   fonts, font size, saved custom themes, restore defaults; per-output
+11. Phase 12 leftovers (the four remaining styles, theme ambience, a background picture,
+   a text size and the full-screen visualizer are done):
+   fonts, saved custom themes, restore defaults; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder

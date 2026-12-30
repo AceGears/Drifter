@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (495 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (501 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -531,7 +531,9 @@ and what it costs in battery are unmeasured.
 | Accent colour: the theme's own, ten ready-made, or any hue | Implemented, builds; applies to every screen except under the Adaptive Artwork theme | 4 unit tests: every hue on every theme's three surfaces meets 4.5 : 1, with readable text on it | That logic verified; on screen unverified |
 | Corner radius: the theme's own or four fixed levels | Implemented, builds | None | Unverified |
 | Twelve themes, light/dark follow-the-system, animation on/off, reduced motion, haptics | Earlier phases | Contrast script: 12 themes, 0 failures. Emulator: SettingsTest | Contrast verified; a setting taking effect at once and being remembered verified on an emulator; looks unverified |
-| Background colours and images, typography, font size, artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed, saved custom themes, restore defaults | Pending | — | — |
+| A text size of Drifter's own: 85, 100, 115 or 130 % on top of the phone's font size, together never past twice the normal size | Implemented: `TextSize` verified (6 unit tests); verified on an emulator that the words are larger, that it is remembered and put back | Unit tests; emulator: `SettingsTest` | Verified on an emulator. Widgets and notifications keep the phone's size |
+| The visualizer with the screen to itself, from Now Playing; says why when nothing moves | Implemented; verified on an emulator that it opens in Now Playing's place, says why it rests and what plays, and closes by its button and by Back; every style drawn at that size by a test | Emulator: `MusicEndToEndTest`, `VisualizerDrawingTest` | Opening, closing and the resting words verified on an emulator; never seen moving on a screen |
+| Background colours, typography (a font), artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed, saved custom themes, restore defaults | Pending | — | — |
 
 ### Motion and ambience (spec §12)
 
