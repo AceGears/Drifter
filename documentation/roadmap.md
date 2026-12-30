@@ -85,6 +85,18 @@ version.
 | C3.5d | A picture saved from the video player to Pictures/Drifter as a new JPEG, read from the file at its own size; said in the player | done, verified on the emulators (the moment told by the picture's brightness; never written over) |
 | — | Writing tags into the music files themselves | not built: it overwrites the user's files, which the rules allow only with an explicit yes each time, and needs writers for three tag formats. C3.4 gives the edit without touching a file; the owner can ask for the files to be written |
 
+### Stage C4 in steps (looks)
+
+Nothing here can be looked at from this workspace. Each step is rules test-first, then the
+drawing, then a test that draws into a picture of its own and measures what can be measured.
+
+| Step | What | State |
+|---|---|---|
+| C4.1 | The four remaining visualizer styles: Cybernetic, Particles, Rotating vinyl, Light waves | done: 7 unit tests; 3 emulator tests draw all eleven drawn styles (each draws, follows the sound; the moving ones move; a record stops). Never seen |
+| C4.2 | Theme ambience: the embers, stars and particles the themes are named for, resting under the visualizers' rules | next |
+| C4.3 | A custom background picture, chosen with the system picker and only read, under a shade that keeps text readable | pending |
+| C4.4 | A full-screen visualizer; saved custom themes; a font size of Drifter's own | pending |
+
 ## Stage D — the known problems and limitations, sorted (30 December)
 
 The owner asked for every known problem and limitation to be fixed before building goes

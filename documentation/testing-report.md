@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 467 unit tests of its
-pure logic; 101 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 474 unit tests of its
+pure logic; 104 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 467, all passing
+## 1. Unit tests: 474, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -38,13 +38,14 @@ tests". In short:
 | A step of one frame forward and back at any frame rate, stopping at the first and last frame; the name of a picture saved from a video | 6 |
 | Recording and speech logic | 16 |
 | Sound analysis and visualizer smoothing | 27 |
+| Where the moving visualizers are at a clock's reading: particles spread round the circle and flying out, a record's turn and its running up and down, waves of light; the twelve styles' saved names | 7 |
 | Performance policy; small rules; fitting a label; media access; high-contrast colours | 28 |
 | Video Editor tools: clip volume, fades, speed, turn, flip, crop; transitions; text | 64 |
 | Music Editor tools: the FLAC opening, length and a block written plainly; tempo and pitch (stretcher, resampler, the edit's length, the file format); smoothing at cuts; the equalizer on an edit and its words; joined files (parts, the joined source and its conversions, the joined outline, the file format); a second sound under the edit (its ranges, the mix, repeat, fades, the limit, the file format, its words) | 86 |
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 101, all passing
+## 2. Instrumentation tests on emulators: 104, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -52,17 +53,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 64 | 37 | yes |
-| Android 9 (API 28) | default | 68 | 33 | yes |
-| Android 10 (API 29) | default | 101 | 0 | yes |
-| Android 11 (API 30) | ATD | 101 | 0 | yes |
-| Android 12 (API 31) | ATD | 101 | 0 | yes |
-| Android 13 (API 33) | ATD | 101 | 0 | yes |
-| Android 14 (API 34) | ATD | 101 | 0 | yes |
-| Android 15 (API 35) | ATD | 101 | 0 | yes |
-| Android 16 (API 36) | ATD | 101 | 0 | yes |
-| Android 17 (API 37) | ATD | 101 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 101 | 0 | yes |
+| Android 8.0 (API 26) | default | 67 | 37 | yes |
+| Android 9 (API 28) | default | 71 | 33 | yes |
+| Android 10 (API 29) | default | 104 | 0 | yes |
+| Android 11 (API 30) | ATD | 104 | 0 | yes |
+| Android 12 (API 31) | ATD | 104 | 0 | yes |
+| Android 13 (API 33) | ATD | 104 | 0 | yes |
+| Android 14 (API 34) | ATD | 104 | 0 | yes |
+| Android 15 (API 35) | ATD | 104 | 0 | yes |
+| Android 16 (API 36) | ATD | 104 | 0 | yes |
+| Android 17 (API 37) | ATD | 104 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 104 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -91,6 +92,7 @@ encoded with the emulator's H.264 encoder.
 | `ShuffleEndToEndTest` | 1 | Seven sounds are put on the phone; four are queued and played with shuffle on; three times a sound is added after the playing one, as "Play next" does, and the player told to go on: each time it goes to the added sound (left to chance, about one time in five) |
 | `MoreScreensTest` | 8 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away; and words are typed onto a clip, placed at the top, coloured, changed to other words, played in the preview and removed; and a message (Split pressed with the playhead at the very start) is closed with its own button, the clip uncut; and a project of four clips at the largest zoom draws the first clip and not the last with the playhead at the start, the last and not the first with it at the end, and the first again when it comes back |
 | `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
+| `VisualizerDrawingTest` (`:feature:visualizer`) | 3 | Each of the eleven styles that draw on a surface is drawn into a picture of the test's own from made-up figures: after two seconds of loud sound it has drawn something, and after five seconds of silence the picture is another one. Particles, Rotating vinyl and Light waves are another picture a third of a second later with the sound unchanged. A record says it is still turning just after the sound ends, has come to rest twenty seconds later, and then stays as it is |
 | `SoundExportTest` | 15 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; FLAC export smaller than WAV, saying its own length, and decoded by Android back to exactly the samples; at twice the tempo half the frames, still 440 Hz and as loud; an octave up the same frames at 880 Hz; with the 1 kHz band at -12 dB a 1 kHz tone comes out a quarter as loud and still 1 kHz; a cut from a crest to a trough is a step of nearly the whole height without smoothing and no steeper than the tone with it, and nothing but the 5 ms before the cut differs; M4A export reopened as AAC with the right rate, channels and length; a mono sound at half the rate joined to the stereo one: the first exact, the second at the right length and pitch, as loud, the same in both channels; a joined file that has changed refused by name; a mono sound put under the second half of the stereo one at half its level: the first half exact, and what is added to each channel after it is that sound's pitch at half its height, the same in both; a changed sound under the edit refused by name; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
 | `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |
 | `ClipToolsExportTest` | 8 | The Video Editor's clip tools, measured on the exported file. A picture with four quarters of four brightnesses is exported and a frame read back: as drawn; with the left half cropped (half as wide, only the left quarters left); turned a quarter (upright, the quarters moved clockwise); mirrored; turned and mirrored as seen. Double and half speed give half and double the length, for picture and for sound. Half and double volume give half and double the measured loudness; a fade is quiet at the clip's ends and full in the middle |
@@ -168,7 +170,7 @@ fault in a test, corrected in the test.
 | Voice recorder, video recorder, text-to-speech | The emulator has no usable microphone, camera or speech engine |
 | Screen recorder | Needs Android's consent dialog, which a test cannot answer, and a screen worth recording |
 | Bluetooth, headphone unplugging, audio focus, calls interrupting, headset buttons | Hardware |
-| Gapless playback, crossfade (not built), the equalizer by ear, visualizer timing | Needs ears or measuring equipment; the visualizers rest during the tests because the emulator's animations are off |
+| Gapless playback, crossfade (not built), the equalizer by ear, visualizer timing, how any visualizer looks | Needs ears, eyes or measuring equipment; the app's own visualizers rest during the tests because the emulator's animations are off (their drawing is run by a test of its own) |
 | Hardware decoding and encoding, HDR, 4K, files from real cameras and phones | The emulator's codecs are software and small |
 | MP3, AAC, OGG, Opus playback; H.265; subtitles of any kind on screen | No test file is generated for them yet (WAV and FLAC are played; see `format-compatibility.md`) |
 | Picture in picture, the music playlists' pages, the ten carousel styles, the video recorder | No test opens them yet; their logic is unit-tested where it is pure |

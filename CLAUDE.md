@@ -74,7 +74,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
@@ -592,12 +592,20 @@ renderer is the music visualizer:
   lifecycle is started. It reads the frame, steps `VisualizerSmoother` (pure, tested) and
   bumps a frame counter. `VisualizerSurface` and the artwork's `graphicsLayer` read that
   counter in the draw phase, so a frame redraws without recomposition. Styles are plain
-  `DrawScope` functions; adding one is an enum entry and a function.
+  `DrawScope` functions (`drawVisualizer`); adding one is an enum entry and a function.
+- **The moving styles** (particles, rotating vinyl, light waves) are drawn from two
+  clocks `MusicVisualizer` keeps: one that runs faster the louder the sound is, and a
+  record's, which runs up to speed with sound and slows to a stop without it. Where
+  everything is at a clock's reading is `VisualizerMotion` (pure, tested), which
+  remembers nothing: no particle objects, nothing allocated per frame. Cybernetic is
+  the spectrum drawn both ways from a middle line. All twelve styles of the
+  specification exist. `VisualizerDrawingTest` (the module's own instrumentation
+  tests) draws each into a picture of its own from made-up figures.
 - **Resting.** No acquire → no analysis. Style is OFF when animations are off, reduced
   motion is on, the performance plan says so (§19), or the format cannot be read (not
   16-bit mono or stereo). At half rate the loop skips every second screen frame.
-- Not built: theme ambience (embers, stars, particles), a full-screen visualizer, the four
-  remaining styles. Particles in quantity would be the first reason to leave Compose
+- Not built: theme ambience (embers, stars, particles), a full-screen visualizer. The
+  Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
 
 ## 16. Projects and the export pipeline
@@ -844,11 +852,12 @@ Rules learnt in the phase 13 audit:
 - `./gradlew :app:assembleRelease` — the minified build, in CI on every push.
 - `tools/check-contrast.py` — theme contrast (in CI). `tools/render-icons.py` — icon
   contact sheet.
-- **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
+- **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`,
+  `feature/visualizer/src/androidTest`), run by
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 101 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 104 tests; on Android 8.0
   and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -865,7 +874,11 @@ Rules learnt in the phase 13 audit:
     not exercised. A test that needs them on must not wait for the screen to be idle.
   - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
     permission an Android version does not have instead of throwing.
-  - A library module's tests are an app of their own with their own target version (§6).
+  - A library module's tests are an app of their own with their own target version (§6),
+    and can use what the module keeps `internal`: that is why the visualizers' drawing
+    is tested in `:feature:visualizer` itself. A module with such tests is named in three
+    places: its build file, `tools/run-emulator-tests.sh` and both test-building steps
+    of the workflow.
   - A music file with tags is made by `TestMedia.writeFlac` (uncompressed FLAC with
     comments, or with an ID3 tag in front as MP3 files carry them; checked once against ffmpeg): nothing on a phone writes tags. What the
     player's sound path does to a sound is measured by playing through `DrifterRenderers`
@@ -887,7 +900,11 @@ Rules learnt in the phase 13 audit:
     `TestMedia.quarterBrightness`; an exported file's size with `TestMedia.shownSize`
     (Transformer writes an upright picture lying down with a turn recorded in the file).
   - A test run that gives no output is stopped by the script after 25 minutes, which then
-    prints the last tests the emulator reports (one Android 9 run hung, cause unknown).
+    prints the last tests the emulator reports. Twice an Android 9 run hung like that;
+    the second time the emulator itself had stopped answering (`adb` waited for ever,
+    and the job sat until it was cancelled). The script now asks the emulator whether
+    it still answers before asking anything else of it, and ends the job when it does
+    not. Why that emulator freezes is not known; the run before and the run after passed.
   - **The emulator's memory for an app is stated by the script** (`vm.heapSize` in the
     AVD's settings; each job's log says "Memory an app may use": a 576 MB heap, and on
     the images from Android 11 on their own limit of 192 MB for an ordinary app). Left
@@ -985,9 +1002,9 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (467 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 101
-instrumentation tests pass (68 on Android 9 and 64 on 8.0, the rest skipped) and the minified build
+is verified (474 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 104
+instrumentation tests pass (71 on Android 9 and 67 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1112,7 +1129,8 @@ timing (database version 5), track details edited in Drifter (version 6) and alb
 renamed as a whole (version 7), and for the video player a sleep timer, steps of one
 frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
 Stage D (the known problems that can be fixed from here; see the roadmap) came before the
-last of those. Next is stage C4, the looks.
+last of those. Stage C4, the looks, is under way: the four remaining visualizer styles
+are done; theme ambience and a custom background are next.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1145,8 +1163,8 @@ last of those. Next is stage C4, the looks.
    touch marks, following rotation, save-folder choice; camera frame rate, bitrate,
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
-11. Phase 12 leftovers: theme ambience (embers, stars, particles); four visualizer styles
-   (cybernetic, particles, rotating vinyl, light waves); full-screen visualizer; custom
+11. Phase 12 leftovers: theme ambience (embers, stars, particles); full-screen visualizer
+   (the four remaining styles are done); custom
    backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
