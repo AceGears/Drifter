@@ -66,6 +66,22 @@ measured on the exported samples, then the control with a test through the scree
 | — | MP3 output | **not possible as things are**: Android has no MP3 encoder, and adding one means a third-party library built for the phone. Not done without the owner's say; M4A and FLAC cover small and exact |
 | — | OGG (Opus) output | possible on Android 10 and later with the phone's encoder once C2.2's resampler exists (Opus wants 48 kHz); after C2.2 |
 
+### Stage C3 in steps (player features)
+
+The player's sound goes through one processor of Drifter's own, which Media3 tells where
+in which track each stream begins. What changes loudness per track (a fade, ReplayGain)
+is built there, as pure rules first. What needs stored data comes with one database
+version.
+
+| Step | What | State |
+|---|---|---|
+| C3.1 | Fade between tracks: a track played to its end goes down over its last seconds and the next comes up, 0 to 12 s; exact to the sample in the player's processor | done: 14 unit tests (the curve, when a track "follows", streams announced without sound); a setting with a test (set by its slider, remembered); an emulator test plays a track that follows itself with the fade set and sees it go on playing. **What is heard is not measured**: the emulator cannot listen. Not built: a crossfade in which two tracks are heard at once (needs a second player), fades on pause and play |
+| C3.2 | ReplayGain: the tags read as a file is opened (ID3, Vorbis comments, MP4), a pure rule (track or album gain, preamp, no clipping), applied per track in the same processor | next |
+| C3.3 | Database version 5, hand-written migration: video playlists and collections, the subtitle delay saved per video | pending |
+| C3.4 | Track details edited in Drifter (title, artist, album and the like), kept in the app's database and shown everywhere; the files are not written | pending |
+| C3.5 | The players' other leftovers the emulator can check (`CLAUDE.md` §28 items 4 to 7), one at a time | pending |
+| — | Writing tags into the music files themselves | not built: it overwrites the user's files, which the rules allow only with an explicit yes each time, and needs writers for three tag formats. C3.4 gives the edit without touching a file; the owner can ask for the files to be written |
+
 ## Stage B — cannot be done from here
 
 Kept in `known-limitations.md`, each with the reason: everything under "needs a phone or a

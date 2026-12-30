@@ -52,7 +52,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
@@ -181,6 +181,21 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   It handles 16-bit mono/stereo; anything else passes through unprocessed.
   `AudioEffectsController` holds the settings: the UI writes, the audio thread reads a
   volatile snapshot, and changes are saved 400 ms after the last one.
+- **Fade between tracks.** `TrackFades` and `JoinFader` (pure, `:media:dsp`, tested): a
+  track played to its end goes down over its last seconds (0 to 12, never more than a
+  quarter of the track) and the one that follows comes up over its first; a track chosen,
+  skipped to or seeked in starts full. The two are **not** heard at once: one player
+  plays one track at a time, so this is a fade out and a fade in, not a crossfade (that
+  needs a second player kept in step). It runs in `EffectsAudioProcessor`, after the
+  effects and before the visualizers' tap, and is exact to the sample because Media3
+  1.11 tells a processor at every flush which track the stream belongs to and where in
+  it the stream begins (`AudioProcessor.StreamMetadata`: timeline, period, position;
+  the track's length from the timeline, or from the library when the player has none
+  yet). **The player flushes more than once before a stream's first sound, and after a
+  seek first with position 0**: a stream through which nothing passed is forgotten, and
+  "follows" is decided against the last stream that carried sound. Sound that needs
+  neither effects nor a fade still passes bit for bit. Fades are in the track's own
+  time: at another playback speed they are heard shorter or longer.
 - The same processor feeds the visualizers: after the effects, the samples go to an
   `AudioAnalyzer` (pure, `:media:dsp`) owned through `VisualizerTap`. This is audio-thread
   code: no allocation, no locks, no waiting. While no visualizer is on screen only the
@@ -678,6 +693,10 @@ Rules learnt in the phase 13 audit:
 
 - `DrifterIconButton` is always 48 dp. Do not pass it a smaller `Modifier.size`: the outer
   size wins and the touch target shrinks with the picture.
+- A slider that acts when it is let go must read its value **then**, from state, not
+  from a number worked out when it was last drawn: a screen reader's "set value" moves
+  and lets go in one step. Settings' step sliders saved the old value that way (found by
+  `SettingsTest`, fixed). Test a new slider with `SemanticsActions.SetProgress`.
 - A destructive action is a full-size button followed by a question, never a small cross
   inside another control (the equalizer's saved presets were the exception; fixed).
 - At the phone's largest font size (200 %) a one-line label loses its end. Found by
@@ -719,8 +738,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 73 tests; on Android 8.0
-  and 9 fifteen are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 75 tests; on Android 8.0
+  and 9 sixteen are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -752,7 +771,9 @@ Rules learnt in the phase 13 audit:
     moment after an earlier test ends (`PreferencesTest` failed once on that).
   - `aVideoExportGoesOnAfterLeavingTheApp` failed once on the small screen (no file after
     three minutes) and passed when the job was run again; cause unknown. A second time
-    is a defect to find, not a job to re-run.
+    is a defect to find, not a job to re-run. The same holds for
+    `theClipToolsChangeTheClipAndWhatIsExported`, which failed once on Android 10 (the
+    preview had not started after 90 s) in a build that did not touch the editor.
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
@@ -811,9 +832,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (403 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 73
-instrumentation tests pass (58 on Android 9 and 57 on 8.0, the rest skipped) and the minified build
+is verified (417 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 75
+instrumentation tests pass (59 on Android 9 and 58 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -868,6 +889,7 @@ See `documentation/known-limitations.md`.
 | Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
 | Tempo and pitch as one last stage over the whole edited sound, not a property of a piece | Cuts, selections, the waveform and every existing edit keep meaning what they meant; one stretcher and one resampler, pure and measured, serve preview and export. The price: no speed for a part only |
 | An edit's equalizer is the player's own chain and settings | One equalizer to trust and test; a setting made by ear in the player means the same in the editor. The price: `:core:common` now depends on `:media:dsp` |
+| Between tracks a fade out and a fade in, inside the player's own audio processor, not a crossfade with a second player | Exact to the sample, no second player to keep in step, nothing added to what can fail in playback, and its curve is pure and tested. The price: the two tracks are never heard together, which is what "crossfade" usually means, and it is named for what it is |
 | The second track is one sound under the whole edit, on the edit's clock, not a list of tracks | It is what "music under a voice" needs, it is whole (start, level, repeat, fades, undo, saved, exported), and it left every other part of the model alone. The price: no third sound, and the music cannot be cut or lowered in places |
 | Joined files are one long source that the pieces count frames in, converted as they are read | Every edit, the renderer, smoothing, the waveform and the file format work on joined sounds without knowing of them, and nothing is copied or stored. The price: a file at another rate is filtered each time it is read, and a piece can run across two files |
 | The first file decides a joined edit's rate and channels | An edit has one format because a file has one; taking the first means opening a sound never changes it. The price: a better file added later is brought down to the first one's format |
@@ -919,7 +941,8 @@ toolchain upgrade (item 3) is done too, and most of stage A3 (see the roadmap). 
 clips, text) is done. Stage C2 (the Music Editor's tools) is under way: FLAC output,
 tempo and pitch, the equalizer on an edit, smoothing at cuts, joining files and a second
 sound under the first are done, which is stage C2 as the owner named it (OGG output is
-left: possible, not built). Next is stage C3, the players' features.
+left: possible, not built). Stage C3, the players' features, is under way: the fade
+between tracks is done; next is C3.2 (ReplayGain).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -927,7 +950,7 @@ left: possible, not built). Next is stage C3, the players' features.
    microphone, camera, launchers, and everything judged by eye and ear).
 3. Done 2026-12-29: toolchain at current stable (§5, §6), deprecated APIs replaced. Left
    from it: Kotlin 2.5; Room 3; targetSdk 37, blocked on the decoder failure in §6.
-4. Phase 5 leftovers (play next under shuffle and saved pitch are done): crossfade, play/pause fades, ReplayGain, parametric EQ, virtual
+4. Phase 5 leftovers (play next under shuffle, saved pitch and a fade between tracks are done): a crossfade in which two tracks are heard at once, play/pause fades, ReplayGain, parametric EQ, virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
    corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real

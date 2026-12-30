@@ -19,7 +19,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 | Area | Implementation | Testing | Verification |
 |---|---|---|---|
-| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing; no crossfade or ReplayGain) | Unit tests for the audio maths and parsers. On an emulator: a sound put on the phone is scanned, listed, found by search, played, its position advances, it pauses; Now Playing and the queue open; the playback service accepts the app and starts silent | Audio maths verified; that journey **verified on an Android 14 emulator**; nothing on a phone. Not tested anywhere: Bluetooth, headphones, audio focus, gapless, equalizer by ear, lyrics on screen, visualizers on screen |
+| Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing, a fade between tracks; no overlapping crossfade, no ReplayGain) | Unit tests for the audio maths and parsers. On an emulator: a sound put on the phone is scanned, listed, found by search, played, its position advances, it pauses; Now Playing and the queue open; the playback service accepts the app and starts silent | Audio maths verified; that journey **verified on an Android 14 emulator**; nothing on a phone. Not tested anywhere: Bluetooth, headphones, audio focus, gapless, equalizer by ear, lyrics on screen, visualizers on screen |
 | Music editing | Partial (one track: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, tempo, pitch and an equalizer for the whole sound, smoothed cuts, other sounds joined to the end, one sound mixed under the whole, export to M4A/FLAC/WAV; no mixing desk of tracks, other effects, MP3) | Unit tests for every edit, the renderer, waveform peaks, WAV files. On an emulator: decode a WAV sample-exactly, export an edit as WAV (sample-exact) and M4A (reopened and measured); through the screen: open a library song, duplicate it, export, find the new file twice as long with the original untouched | That logic verified; decode, export and that journey **verified on an emulator**; nothing on a phone. Not tested: preview by ear, the waveform gestures, the voice recorder |
 | Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing. On an emulator: a video put on the phone is listed with its length, opens, plays, and Back returns to the library | That logic verified; that journey **verified on an emulator**; nothing on a phone. Not tested: gestures, subtitles on screen, picture in picture, HDR, real cameras' files |
 | Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; per clip volume, fades, speed, turn, flip, crop; fades through black or white; text on the picture; no extra tracks, images, overlapping transitions, picture effects, colour, stabilisation) | Unit tests for the timeline, the clip tools, transitions and text. On an emulator: trimmed and joined exports reopened; every clip tool, transition and text measured on exported frames or samples; the editor's screen used by tests (preview plays, tools, transition, text, split and undo) | That logic verified; exports and the tools **verified on an emulator** (stage C1 below has each); the preview's picture is looked at by no test; nothing on a phone |
@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (403 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (417 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -153,7 +153,7 @@ and looked at (`tools/render-icons.py`).
 | Play history (recently played, most played) | Implemented, builds | None | Unverified |
 | Sleep timer (fades out, then pauses) | Implemented, builds | None | Unverified |
 | A–B repeat | Implemented, builds | None | Unverified |
-| Crossfade, fade-in/out on play and pause, volume normalization / ReplayGain, bookmarks, auto-resume | Pending | — | — |
+| Crossfade (two tracks heard at once), fade-in/out on play and pause, volume normalization / ReplayGain, bookmarks, auto-resume | Pending. A fade between tracks without overlap is built: stage C3 below | — | — |
 | Library: tracks, albums, artists, genres, folders | Implemented, builds | None | Unverified |
 | Album artists, composers as browse categories | Pending (data is stored) | — | — |
 | Favorites, recently added | Implemented, builds | None | Unverified |
@@ -909,3 +909,10 @@ is skipped.
 | A second sound under the edit: where it starts, its level, repeat, faded ends | `UnderTrack`, `AudioEditor.setUnder`, `UnderMixer` in `EditOutput` (pure); `EditSound` opens and checks its file; "Under: from your library", "Under: a sound file", Level, Start at playhead, Repeat, Fade ends, Remove | 14 unit tests; `SoundExportTest`: what is added from its start is that sound at its level in both channels, nothing before it; a changed file refused; through the screen: put under, level, repeat, fades, removed, undone, exported | The mix **verified on an emulator**; the library route and those controls verified through the screen; "Start at playhead" and the file picker route unverified; by ear unverified |
 | MP3 output | Not built, and not possible without adding a third-party encoder | — | — |
 | OGG (Opus) output | Not built; possible on Android 10 and later with the phone's encoder | — | — |
+
+## Stage C3: player features (begun 2026-12-30)
+
+| Feature | Implementation | Testing | Verification |
+|---|---|---|---|
+| Fade between tracks, 0 to 12 seconds: the ending track goes down, the next comes up; a chosen or skipped-to track starts full | `TrackFades`, `JoinFader` (pure, `:media:dsp`); `EffectsAudioProcessor` applies it per stream from what Media3 says of the stream's track and position; `UserPreferences.trackFadeSeconds`; a slider in Settings | 14 unit tests; `SettingsTest`: set by the slider, remembered, set back; `MusicEndToEndTest`: with the fade set, a track that follows itself goes on playing without an error | The curve and rules verified; the setting **verified on an emulator**; that playback survives a join with the fade on **verified on an emulator**; **what is heard is unverified** (no test can listen, nobody has) |
+| Crossfade in which two tracks are heard at once | Not built: needs a second player kept in step with the first | — | — |

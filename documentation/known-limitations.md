@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 73 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 75 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 73 tests are skipped (those that play, edit or export a file from the media library),
+  of the 75 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 73 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 75 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -57,8 +57,17 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - The ten carousel styles were written without ever being seen on a screen. Expect some to
   need tuning (overlap, rotation direction, the reflection).
 - Audio enhancement works on 16-bit mono and stereo audio. Surround and high-resolution
-  output play, but unprocessed. There is no crossfade, ReplayGain, virtual surround or
-  parametric equalizer yet, and presets are not per output device.
+  output play, but unprocessed. There is no ReplayGain, virtual surround or parametric
+  equalizer yet, and presets are not per output device.
+- The fade between tracks (Settings, 0 to 12 seconds) is a fade out and a fade in: the
+  ending track goes down, then the next comes up. The two are never heard at once, so
+  it is not what is usually called a crossfade. Its curve and its rules are tested as
+  arithmetic, and on the emulator a track was seen to go on playing across a join with
+  the fade on; **nobody has heard it**, and whether the last moments of a track line up
+  with the length the phone reports for it (they may differ by a fraction of a second)
+  is not known. It works on the same sound the equalizer does (16-bit mono and stereo),
+  is counted in the track's own time (shorter at a faster playback speed), and does not
+  fade when playback is paused or started.
 - The sleep timer stops if the app process is killed while paused.
 - Lyrics files (.lrc) sitting beside the music are not picked up automatically: Android
   does not let a music app read non-media files there without all-files access. Import
@@ -354,6 +363,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   had not arrived three minutes later; the same build passed when run again, and it has
   passed every other time on every emulator. The cause is not known, so it may happen on
   a phone: an export that seems stuck can be cancelled and started again from Exports.
+- Once, on the Android 10 emulator, the Video Editor's preview had not started playing
+  a minute and a half after Preview was pressed; the build had not touched the editor
+  and the next one passed. The cause is not known. Closing the project and
+  opening it again makes a new preview player, which is the thing to try.
 
 ## Widget and Android Auto
 

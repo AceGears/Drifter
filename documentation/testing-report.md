@@ -4,8 +4,8 @@ Updated 2026-12-29 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 403 unit tests of its
-pure logic; 73 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 417 unit tests of its
+pure logic; 75 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 403, all passing
+## 1. Unit tests: 417, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -25,6 +25,7 @@ tests". In short:
 | Music library (diffing, folders, sorting, duplicates, duration text, playlists, M3U) | 23 |
 | Lyrics, queue and now-playing snapshots, Android Auto ids, shuffle order after an add | 27 |
 | Equalizer and effects maths | 15 |
+| The fade between tracks: its curve, when a track follows another, streams announced without sound, sound left untouched where nothing fades | 14 |
 | Colours: artwork accents, chosen accents on every theme | 11 |
 | Video player logic (resume, placement, the visible picture, gestures, subtitles, labels) | 36 |
 | Projects, undo, file format, export sums, file names | 28 |
@@ -38,7 +39,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 73, all passing
+## 2. Instrumentation tests on emulators: 75, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -46,16 +47,16 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 57 | 16 | yes |
-| Android 9 (API 28) | default | 58 | 15 | yes |
-| Android 10 (API 29) | default | 73 | 0 | yes |
-| Android 12 (API 31) | ATD | 73 | 0 | yes |
-| Android 13 (API 33) | ATD | 73 | 0 | yes |
-| Android 14 (API 34) | ATD | 73 | 0 | yes |
-| Android 15 (API 35) | ATD | 73 | 0 | yes |
-| Android 16 (API 36) | ATD | 73 | 0 | yes |
-| Android 17 (API 37) | ATD | 73 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 73 | 0 | yes |
+| Android 8.0 (API 26) | default | 58 | 17 | yes |
+| Android 9 (API 28) | default | 59 | 16 | yes |
+| Android 10 (API 29) | default | 75 | 0 | yes |
+| Android 12 (API 31) | ATD | 75 | 0 | yes |
+| Android 13 (API 33) | ATD | 75 | 0 | yes |
+| Android 14 (API 34) | ATD | 75 | 0 | yes |
+| Android 15 (API 35) | ATD | 75 | 0 | yes |
+| Android 16 (API 36) | ATD | 75 | 0 | yes |
+| Android 17 (API 37) | ATD | 75 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 75 | 0 | yes |
 
 No test failed on any of them. The eleven skipped on Android 8.0 and 9 (on 8.0 an eleventh: the fade at a project's end, where that Android gives the test no frame to measure) are the ones that put
 a file into the phone's media library and play, edit or export it: the tests add files the
@@ -72,10 +73,10 @@ encoded with the emulator's H.264 encoder.
 | `DatabaseTest` | 2 | A version 1 database migrated to version 4 with its data, passing Room's schema validation; the export queue's ordering and restart rules |
 | `PreferencesTest` | 1 | Settings are saved and read back |
 | `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
-| `MusicEndToEndTest` | 1 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback |
+| `MusicEndToEndTest` | 2 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback. Second: with a fade between tracks of two seconds set, the track is made to follow itself and playback moved near its end; it starts again and goes on playing, without an error, with time passing (the fade itself is not heard by a test) |
 | `VideoEndToEndTest` | 1 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library |
 | `EditAndExportEndToEndTest` | 7 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Again with two library sounds of different kinds: the second is chosen from the library's list inside the editor and joined; the screen says what the edit is made of and how long it is; Undo and Redo take the sound away and bring it back; the export is the two lengths together, exact in size. Again with the second sound put under the first: the screen says what is under and the length does not change; its level is set by a slider, repeat is switched on and the fades off, each said in words; Remove takes it away and Undo brings it back; the export is as long as the first sound, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
-| `SettingsTest` | 3 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off |
+| `SettingsTest` | 4 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextTest` | 2 | At 200 % font size none of Drifter's own text is cut off: on the four first screens; and, scrolled through from top to bottom, on Settings and on the exports list |
 | `MoreScreensTest` | 6 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away; and words are typed onto a clip, placed at the top, coloured, changed to other words, played in the preview and removed |
@@ -108,6 +109,8 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 
 | Found by | What | Outcome |
 |---|---|---|
+| `SettingsTest`, the new fade slider, every emulator (2026-12-30) | A step slider in Settings that is set in one step, as a screen reader or a switch does ("set value"), showed the new value and saved the old one: the row handed over a number worked out when it was last drawn. A finger was not affected. It held for every step slider in Settings (artwork size, spacing, the video and look sliders) | **Fixed**: the value is read at the moment of letting go. The other sliders that act on letting go already did so |
+| The clip tools test, Android 10, once (2026-12-30) | The editor's preview had not started playing 90 seconds after Preview was pressed (the screen still said Play, 0:00). The change in that build was in the music player and Settings, and the music test ran after it. The next build passed it on every emulator, Android 10 included. Cause unknown | **Open, watched.** A second time is a defect to find |
 | Merged-manifest check (phase 13) | A developer preview screen, exported, in debug builds | Removed |
 | Merged-manifest check (phase 13) | Two permissions added by the widget library (`ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`) | Kept at first; removed once the widget tests ran on every Android version and passed without them |
 | Export tests on Android 15 and 16 (first run there) | **No export ever started on Android 15 or 16**: the foreground-service type was dropped by the support library's helper and Android refused the start, silently. Present since phase 8 | Fixed; both export tests pass on 15 and 16 |
