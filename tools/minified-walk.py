@@ -52,10 +52,17 @@ def shell(command, timeout=60):
 class Node:
     def __init__(self, text, described, bounds):
         self.text, self.described, self.bounds = text, described, bounds
+        # On the Android 12 and 13 emulators the dump names Drifter's four tabs but gives them
+        # no place at all ([0,0][0,0]); everything else on the screen has one.
+        self.placed = bounds != (0, 0, 0, 0)
 
     def middle(self):
         left, top, right, bottom = self.bounds
         return (left + right) // 2, (top + bottom) // 2
+
+
+# The window's width and where it ends at the foot, from the last dump read.
+window = (1080, 2400)
 
 
 def parse(dump):
@@ -65,6 +72,7 @@ def parse(dump):
         root = ET.fromstring(dump)
     except ET.ParseError:
         return nodes
+    global window
     width = None
     for element in root.iter("node"):
         text = element.get("text") or ""
@@ -79,9 +87,10 @@ def parse(dump):
             # height is not taken: on Android 12 and 13 it ends above the system's bar at the
             # foot, under which Drifter's own tabs are drawn.
             width = bounds[2]
+            window = (bounds[2], bounds[3])
         node = Node(text, described, bounds)
         x, y = node.middle()
-        if (text or described) and 0 <= x <= width and y >= 0 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+        if (text or described) and (not node.placed or (0 <= x <= width and y >= 0 and bounds[2] > bounds[0] and bounds[3] > bounds[1])):
             nodes.append(node)
     return nodes
 
@@ -115,9 +124,11 @@ def words(nodes):
     return " | ".join(sorted({node.text or node.described for node in nodes}))
 
 
-def find(nodes, exactly=None, holding=None):
-    """The first node whose words or description are [exactly] that, or hold [holding]."""
+def find(nodes, exactly=None, holding=None, placed=False):
+    """The first node whose words or description are [exactly] that, or hold [holding]; with [placed], only one that has a place on the screen."""
     for node in nodes:
+        if placed and not node.placed:
+            continue
         for said in (node.text, node.described):
             if exactly is not None and said == exactly:
                 return node
@@ -155,7 +166,15 @@ def wait_for(what, found, seconds=40):
 
 
 def tap(node):
-    x, y = node.middle()
+    if node.placed:
+        x, y = node.middle()
+    elif node.text in TABS:
+        # A tab the dump gave no place: pressed where the bar's items lie, each a quarter of
+        # the width, a little above the window's foot. The step after it sees whether it took.
+        width, foot = window
+        x, y = int((TABS.index(node.text) + 0.5) * width / 4), int(foot * 0.97)
+    else:
+        raise Failed("\"%s\" is named on the screen but has no place there to press" % (node.text or node.described))
     shell("input tap %d %d" % (x, y))
 
 
@@ -224,7 +243,7 @@ def walk():
     if with_sound:
         wait_for("the sound on the music home", lambda nodes: find(nodes, holding=TITLE), seconds=90)
         step("found the sound on the phone and lists it")
-        tap(wait_for("a Play button", lambda nodes: find(nodes, exactly="Play")))
+        tap(wait_for("a Play button", lambda nodes: find(nodes, exactly="Play", placed=True)))
         # While it plays the screen's progress keeps moving, and a screen that never comes to
         # rest cannot be read from outside. Android's own record of media sessions says
         # whether it plays, and a media key (as a headset sends) pauses it.
@@ -248,12 +267,13 @@ def walk():
     marks = {"Audio edit": "Music Editor", "Video": "Videos", "Video edit": "Video Editor", "Music": "Search music"}
     for tab in ("Audio edit", "Video", "Video edit", "Music"):
         tap(wait_for("the tab " + tab, lambda nodes: find(nodes, exactly=tab)))
-        wait_for("the first screen of " + tab, lambda nodes: find(nodes, holding=marks[tab]))
+        # Seen on the screen, not only named: the next tab's screen is kept ready beside this one.
+        wait_for("the first screen of " + tab, lambda nodes: find(nodes, holding=marks[tab], placed=True))
         step("opens " + tab)
         if tab == "Audio edit":
             # Its first screen has the Settings button in plain sight.
-            tap(wait_for("the Settings button", lambda nodes: find(nodes, exactly="Settings")))
-            wait_for("Settings", lambda nodes: find(nodes, exactly="Appearance") and find(nodes, holding="Drifter Signature"))
+            tap(wait_for("the Settings button", lambda nodes: find(nodes, exactly="Settings", placed=True)))
+            wait_for("Settings", lambda nodes: find(nodes, exactly="Appearance", placed=True) and find(nodes, holding="Drifter Signature", placed=True))
             step("opens Settings, which has read the saved settings")
             shell("input keyevent 4")
             wait_for("the tabs after Settings", lambda nodes: all(find(nodes, exactly=name) for name in TABS) and not find(nodes, exactly="Appearance"))
