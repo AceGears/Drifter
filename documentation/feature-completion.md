@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (453 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (455 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -923,5 +923,6 @@ is skipped.
 | A subtitle file's timing kept with its video | `video_state.subtitle_delay_ms`; written on every change, read with the file | `DatabaseTest`; `VideoEndToEndTest` | **Verified on an emulator** |
 | Dragging to reorder a playlist, adding several videos at once, saving a video playlist as a file | Not built | — | — |
 | A track's details edited in Drifter: title, artist, album artist, genre, year, track number; shown in every list, group and search; "As in the file" puts them back; the file is never written | `TrackEdits` (pure); database version 6 (`track_edits`, migration 5 to 6); the overlay in `LibrarySyncer` and `MusicRepository.setTrackEdit`; `TrackEditDialog` from a track's menu | 9 unit tests; `DatabaseTest`; `MusicEndToEndTest`: edited, shown, found by search and put back through the screen, and kept when the library writes the file's row again | **Verified on an emulator** (Android 10 to 17). Album artist, genre, year and track number through the screen: implemented, builds, the rules verified |
-| The album's name, artwork, several tracks at once, writing the details into the file | Not built | — | — |
+| An album renamed as a whole in Drifter: the album list, the open album's heading and search follow; the album stays one album with its artwork; "As in the files" puts the name back | `TrackEdits.apply(…, albumTitle)` (pure); database version 7 (`album_edits`, migration 6 to 7); `MusicRepository.setAlbumTitle`; `AlbumRenameDialog` from the album's screen | 2 unit tests; `DatabaseTest`; `MusicEndToEndTest`: renamed, listed, opened and put back through the screen, and kept when a track's row is written again | **Verified on an emulator** (Android 10 to 17) |
+| Moving one track to another album, artwork, several tracks at once, writing the details into the file | Not built | — | — |
 | Crossfade in which two tracks are heard at once | Not built: needs a second player kept in step with the first | — | — |

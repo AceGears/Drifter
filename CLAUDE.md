@@ -50,9 +50,16 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
   therefore holds what is shown, and every list, group, search, playlist, the widget
   and Android Auto read it without knowing of edits. Not seen: a track already in the
   queue (its details were copied when it was queued; right again when queued again or
-  after a restart), Android and other apps (the file is never written). The album's
-  name is not editable: albums are grouped by Android's album id, which artwork follows
-  too. **Anything new that writes `tracks` must lay the edit over the row.**
+  after a restart), Android and other apps (the file is never written).
+  **Anything new that writes `tracks` must lay the edits over the row.**
+- **An album is renamed as a whole** (`album_edits`: Android's album id and the name
+  given), not through a track: `TrackEdits.apply(track, edit, albumTitle)` lays the name
+  over the album name of each of its tracks at the same places, and
+  `MusicRepository.setAlbumTitle` rewrites the album's listed tracks from its files read
+  afresh (`MediaStoreAudioSource.loadAlbum`). The album id is not touched, so it stays
+  one album with its tracks and its artwork; the album list (which takes an album's name
+  from its tracks), the open album's heading (taken from its tracks, not from the route
+  it was opened by) and search follow. A single track cannot be moved to another album.
 
 ## 4. Project structure
 
@@ -407,6 +414,12 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   frame reloads the composition, paused, at the same time; `clearVideoSurfaceView` must be
   given the very view that was set (the player throws otherwise). It is created when a
   project is shown and released when the editor closes.
+- **The preview's start is watched** (`ProjectPreview.watchTheStart`): twice on the
+  Android 10 emulator Play, pressed after several edits in a row, was followed by
+  nothing for ninety seconds, with no error. The cause is not known. A player that has
+  not begun six seconds after Play is replaced by a new one given the same project at
+  the same place, once; if that one does not begin either the screen says so. Whether
+  this cures what was seen is not established.
 - Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
   shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`. One clip is
   handed to Transformer by itself (`start(EditedMediaItem, path)`): its own tracks decide
@@ -789,8 +802,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 85 tests; on Android 8.0
-  and 9 twenty are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 87 tests; on Android 8.0
+  and 9 twenty-one are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -839,9 +852,12 @@ Rules learnt in the phase 13 audit:
     moment after an earlier test ends (`PreferencesTest` failed once on that).
   - `aVideoExportGoesOnAfterLeavingTheApp` failed once on the small screen (no file after
     three minutes) and passed when the job was run again; cause unknown. A second time
-    is a defect to find, not a job to re-run. The same holds for
-    `theClipToolsChangeTheClipAndWhatIsExported`, which failed once on Android 10 (the
-    preview had not started after 90 s) in a build that did not touch the editor.
+    is a defect to find, not a job to re-run. `theClipToolsChangeTheClipAndWhatIsExported` did fail a second time, on Android
+    10 again and in the same way (the preview had not started 90 s after Play, in builds
+    that did not touch the editor; about one run in ten). The cause was not found; the
+    preview now starts afresh once when it has not begun (§13). **If it fails again with
+    that in place, the cause is not a player that a new one replaces: look at whether the
+    press reached the preview, and at audio focus.**
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
@@ -900,9 +916,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (453 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 85
-instrumentation tests pass (65 on Android 9 and 62 on 8.0, the rest skipped) and the minified build
+is verified (455 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 87
+instrumentation tests pass (66 on Android 9 and 63 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -959,7 +975,9 @@ See `documentation/known-limitations.md`.
 | Database version 6 with a hand-written migration | Adds `track_edits` without touching existing rows |
 | An edit is laid over the file's details when the track's row is written, not when it is read | Every query, group and search already reads `tracks`; one overlay at the two places that write it reaches all of them, and sorting and grouping follow the edited words. Laying it on at read time would have meant every query and both group-by's. The price: the row no longer says what the file says, so putting an edit back needs the file read again, and any new writer of `tracks` must remember the overlay |
 | Details are edited in Drifter's database, never written into the music file | "Original media is never modified" is a rule that does not bend; writing tags would also need Android's per-file write request and a tag writer for each format. The price: other apps, and Drifter after a reinstall, show what the file says |
-| The album's name is not editable with the other details | An album here is Android's album id, which its artwork follows; a track given another album name would either split its album or lose its artwork. Renaming an album as a whole, or regrouping albums by name, is its own piece of work |
+| An album's name is changed for the whole album, not for one track | An album here is Android's album id, which its artwork follows; a track given another album name would either split its album or lose its artwork. A name kept by album id changes what the album is called and nothing about what it is. The price: one track cannot be moved to another album |
+| Database version 7 with a hand-written migration | Adds `album_edits` without touching existing rows |
+| A preview that has not begun after Play is replaced by a new player, once | Seen twice on one emulator and never explained; a Play button that does nothing is the worst outcome, and a new player given the same project is cheap. The price: it is a remedy for an unknown cause, and a preview that is merely slow to begin (more than six seconds) is started twice |
 | A schema change comes with the code that uses it, not ahead of it | Version 5 could have carried a table for edited track details too; it would have been a table nothing reads. Nothing has been released that a later version 6 would inconvenience: every build is a debug build installed afresh (§28 item 15) |
 | One kind of video list, called a playlist, for the specification's "playlists" and "custom collections" | Both are a named set of videos chosen by hand; a second kind that differed only in having no order would be a second screen for the same thing |
 | A playlist's videos are written back as a whole list | Places never have gaps or doubles whatever was done, with no renumbering code to get wrong; lists are short. The price: a write per change touches every row of that playlist |
@@ -1021,8 +1039,9 @@ tempo and pitch, the equalizer on an edit, smoothing at cuts, joining files and 
 sound under the first are done, which is stage C2 as the owner named it (OGG output is
 left: possible, not built). Stage C3, the players' features, is under way: the fade
 between tracks, loudness from ReplayGain tags, video playlists and the kept subtitle
-timing (database version 5) and track details edited in Drifter (version 6) are done;
-next is C3.5 (the players' smaller leftovers).
+timing (database version 5), track details edited in Drifter (version 6) and albums
+renamed as a whole (version 7) are done; left of C3.5: a sleep timer, frame stepping and
+a saved still for the video player.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.

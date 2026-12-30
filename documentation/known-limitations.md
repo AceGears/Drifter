@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 85 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 87 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 85 tests are skipped (those that play, edit or export a file from the media library),
+  of the 87 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 85 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 87 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -88,8 +88,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   not implemented.
 - A track's details (title, artist, album artist, genre, year, track number) can be
   changed from its menu, **in Drifter only**: the file is not touched, so other apps
-  show what the file says, and so does Drifter after it is reinstalled. The album's name
-  and the artwork cannot be changed, and tracks are edited one at a time. A track that
+  show what the file says, and so does Drifter after it is reinstalled. An album is
+  renamed as a whole from its own screen (the pencil), also in Drifter only; one track
+  cannot be moved to another album. Artwork cannot be changed, and tracks are edited
+  one at a time. A track that
   is already in the queue keeps its old details in Now Playing, the notification and
   the widget until it is queued again or the app is started again. If Android gives a
   file a new id (after it is moved, or the phone's media index is rebuilt) the edit no
@@ -390,10 +392,13 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   had not arrived three minutes later; the same build passed when run again, and it has
   passed every other time on every emulator. The cause is not known, so it may happen on
   a phone: an export that seems stuck can be cancelled and started again from Exports.
-- Once, on the Android 10 emulator, the Video Editor's preview had not started playing
-  a minute and a half after Preview was pressed; the build had not touched the editor
-  and the next one passed. The cause is not known. Closing the project and
-  opening it again makes a new preview player, which is the thing to try.
+- Twice, on the Android 10 emulator (about one test run in ten), the Video Editor's
+  preview did not start playing after Play was pressed following several edits in a
+  row: no error, nothing moving. The cause is not known. Drifter now starts the preview
+  afresh by itself, once, when it has not begun six seconds after Play, and says so on
+  screen if that does not help either; whether this cures what was seen is not yet
+  known. Closing the project and opening it again also makes a new preview player.
+  Exporting does not depend on the preview.
 
 ## Widget and Android Auto
 
