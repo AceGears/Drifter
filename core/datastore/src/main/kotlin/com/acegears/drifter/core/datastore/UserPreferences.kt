@@ -38,6 +38,8 @@ data class UserPreferences(
     val highContrast: Boolean = false,
     /** The moving background a theme has of its own (embers, stars…). On unless switched off: it is part of those themes, faint by rule, and rests by itself. */
     val themeAmbience: Boolean = true,
+    /** A picture of the user's behind the modes: the address of the document chosen, or empty. Only ever read. */
+    val backgroundPicture: String = "",
     val hapticsEnabled: Boolean = true,
     /** Saved as `PerformanceMode.key`. */
     val performanceMode: String = "automatic",
@@ -142,6 +144,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setReducedMotion(on: Boolean) = store.edit { it[Keys.REDUCED_MOTION] = on }.unit()
     suspend fun setHighContrast(on: Boolean) = store.edit { it[Keys.HIGH_CONTRAST] = on }.unit()
     suspend fun setThemeAmbience(on: Boolean) = store.edit { it[Keys.THEME_AMBIENCE] = on }.unit()
+    suspend fun setBackgroundPicture(uri: String) = store.edit { it[Keys.BACKGROUND_PICTURE] = uri }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
     suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
     suspend fun setOpenLastMode(on: Boolean) = store.edit { it[Keys.OPEN_LAST_MODE] = on }.unit()
@@ -235,6 +238,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
             highContrast = prefs[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             themeAmbience = prefs[Keys.THEME_AMBIENCE] ?: defaults.themeAmbience,
+            backgroundPicture = prefs[Keys.BACKGROUND_PICTURE] ?: defaults.backgroundPicture,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
             performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
             accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
@@ -303,6 +307,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val THEME_AMBIENCE = booleanPreferencesKey("theme_ambience")
+        val BACKGROUND_PICTURE = stringPreferencesKey("background_picture")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val PERFORMANCE = stringPreferencesKey("performance_mode")
         val ACCENT = intPreferencesKey("accent_color")

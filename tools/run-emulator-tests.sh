@@ -105,6 +105,36 @@ until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" =
     fi
     sleep 5
 done
+# On the images up to Android 10 the emulator hands the memory setting over through a service
+# that starts beside Android's own first process. When that process is the quicker one it
+# keeps the built-in 16 MB for every app, whatever the setting reads afterwards (seen once
+# with the setting in place: "heap 576m" here and "growth limit 16777216" in the tests).
+# Starting Android's processes again makes them read it. Needs root, which these images give.
+api="$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')"
+if [ "${api:-99}" -le 29 ]; then
+    if timeout 60 "$ADB" root > /dev/null 2>&1 && sleep 3 && timeout 60 "$ADB" wait-for-device; then
+        "$ADB" shell setprop sys.boot_completed 0 || true
+        "$ADB" shell stop || true
+        sleep 3
+        "$ADB" shell start || true
+        again=$((SECONDS + 300))
+        until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = "1" ] \
+            && timeout 20 "$ADB" shell pm path android > /dev/null 2>&1; do
+            if [ "$SECONDS" -ge "$again" ]; then
+                echo "Android did not come back within 5 minutes of its processes being started again:"
+                tail -n 40 emulator.log
+                exit 1
+            fi
+            sleep 5
+        done
+        timeout 60 "$ADB" unroot > /dev/null 2>&1 || true
+        sleep 3
+        timeout 60 "$ADB" wait-for-device || true
+        echo "Android's processes were started again, so that they read the memory setting"
+    else
+        echo "Could not become root on this image: an app's memory is as the first start left it"
+    fi
+fi
 echo "Screen: $("$ADB" shell wm size | tr -d '\r'), $("$ADB" shell wm density | tr -d '\r')"
 echo "Memory an app may use: heap $("$ADB" shell getprop dalvik.vm.heapsize | tr -d '\r'), growth limit $("$ADB" shell getprop dalvik.vm.heapgrowthlimit | tr -d '\r') (empty: the image does not say)"
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')) started after ${SECONDS}s"
@@ -140,6 +170,9 @@ fi
 
 echo "===== INSTRUMENTATION TEST RESULTS ====="
 python3 tools/summarize-android-tests.py || true
+if grep -rqs "growth limit 16777216" app/build/outputs/androidTest-results app/build/reports/androidTests 2> /dev/null; then
+    echo "===== THIS EMULATOR GAVE AN APP ONLY 16 MB: the OutOfMemoryError failures above are the emulator's, not the app's ====="
+fi
 
 # Findings the tests wrote down that are not failures (text cut off at the largest font size).
 echo "===== TEST REPORTS ====="

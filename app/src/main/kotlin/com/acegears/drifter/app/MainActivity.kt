@@ -35,6 +35,7 @@ import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.highContrast
+import com.acegears.drifter.core.designsystem.rememberBackdrop
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
 import com.acegears.drifter.core.designsystem.withChosenAccent
@@ -198,6 +199,7 @@ class MainActivity : ComponentActivity() {
                                 preferences = loaded,
                                 // High contrast is for reading; nothing is laid behind the text then.
                                 ambienceShown = loaded.themeAmbience && !highContrast,
+                                backdrop = rememberBackdrop(if (highContrast) "" else loaded.backgroundPicture),
                                 ambienceEvery = if (LocalMotion.current.enabled && !LocalMotion.current.reduced) performance.visualizerEvery else 0,
                                 versionName = BuildConfig.VERSION_NAME,
                                 onModeShown = appViewModel::setLastMode,

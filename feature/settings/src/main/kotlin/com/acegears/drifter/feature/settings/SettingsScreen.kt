@@ -210,6 +210,7 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
             onChange = viewModel::setThemeAmbience,
         )
     }
+    item(key = "background-picture") { BackgroundPictureRow(highContrast = prefs.highContrast, viewModel = viewModel) }
     item(key = "nav-labels") {
         SwitchRow(
             title = "Navigation labels",

@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.designsystem.AmbienceLayer
+import com.acegears.drifter.core.designsystem.BackdropLayer
+import com.acegears.drifter.core.designsystem.BackdropPicture
 import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.LocalThemeSpec
 import com.acegears.drifter.core.designsystem.TabLabel
@@ -88,6 +90,7 @@ fun DrifterRoot(
     preferences: UserPreferences,
     ambienceShown: Boolean,
     ambienceEvery: Int,
+    backdrop: BackdropPicture?,
     versionName: String,
     onModeShown: (AppMode) -> Unit,
 ) {
@@ -141,8 +144,12 @@ fun DrifterRoot(
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Behind the modes, which are see-through; every overlay covers it, so it is never
-        // over a video or the camera's picture. Under an overlay it stands still.
-        if (ambienceShown) {
+        // over a video or the camera's picture. A picture of the user's takes the ambience's
+        // place: the two together would be more than the words over them were checked against.
+        if (backdrop != null) {
+            BackdropLayer(backdrop, LocalThemeSpec.current, Modifier.fillMaxSize().clearAndSetSemantics { })
+        } else if (ambienceShown) {
+            // Under an overlay it stands still.
             AmbienceLayer(
                 spec = LocalThemeSpec.current,
                 moving = ambienceEvery > 0 && overlays.isEmpty(),

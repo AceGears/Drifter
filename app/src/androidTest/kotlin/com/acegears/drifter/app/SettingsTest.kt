@@ -200,6 +200,18 @@ class SettingsTest {
     }
 
     @Test
+    fun theBackgroundPictureRowSaysNoneIsChosenAndOffersToChooseOne() {
+        openSettings()
+        settingsList().performScrollToNode(hasText("Background picture"))
+        compose.waitFor("the row to say none is chosen") {
+            compose.onAllNodes(hasText("None chosen.", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        settingsList().performScrollToNode(hasText("Choose a picture"))
+        assertTrue("there is nothing to remove yet", !exists("Remove the picture") && !exists("Choose another picture"))
+        Espresso.pressBack()
+    }
+
+    @Test
     fun loudnessBetweenTracksCanBeChosenAndIsRemembered() {
         val everyTrack = hasText("Every track equally loud") and isSelectable()
         openSettings()
