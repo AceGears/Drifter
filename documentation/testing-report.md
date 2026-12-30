@@ -5,7 +5,7 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 ## In one paragraph
 
 Drifter is tested in three ways, all automatic, all on every push: 511 unit tests of its
-pure logic; 115 instrumentation tests that start the real app and use it, on emulators of
+pure logic; 116 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -49,7 +49,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 115, all passing
+## 2. Instrumentation tests on emulators: 116, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -57,17 +57,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 78 | 37 | yes |
-| Android 9 (API 28) | default | 82 | 33 | yes |
-| Android 10 (API 29) | default | 115 | 0 | yes |
-| Android 11 (API 30) | ATD | 115 | 0 | yes |
-| Android 12 (API 31) | ATD | 115 | 0 | yes |
-| Android 13 (API 33) | ATD | 115 | 0 | yes |
-| Android 14 (API 34) | ATD | 115 | 0 | yes |
-| Android 15 (API 35) | ATD | 115 | 0 | yes |
-| Android 16 (API 36) | ATD | 115 | 0 | yes |
-| Android 17 (API 37) | ATD | 115 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 115 | 0 | yes |
+| Android 8.0 (API 26) | default | 79 | 37 | yes |
+| Android 9 (API 28) | default | 83 | 33 | yes |
+| Android 10 (API 29) | default | 116 | 0 | yes |
+| Android 11 (API 30) | ATD | 116 | 0 | yes |
+| Android 12 (API 31) | ATD | 116 | 0 | yes |
+| Android 13 (API 33) | ATD | 116 | 0 | yes |
+| Android 14 (API 34) | ATD | 116 | 0 | yes |
+| Android 15 (API 35) | ATD | 116 | 0 | yes |
+| Android 16 (API 36) | ATD | 116 | 0 | yes |
+| Android 17 (API 37) | ATD | 116 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 116 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -89,6 +89,7 @@ encoded with the emulator's H.264 encoder.
 | `VideoEndToEndTest` | 9 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library. Second: from a video's menu a new playlist is made with that video in it (shown ticked); the Playlists tab lists it with "1 video"; opened, it shows the video, which plays from there; taken out, the playlist is empty; deleted after its question, it is gone and the video is still in the library. Third: with a subtitle file kept for the video (written by the test where a chosen file is kept), the player reads it, its timing is set half a second later, the player is left, and on opening the video again the file and "0.5 s later" are both there; the timing is reset and the file forgotten. Fourth: the sleep timer's button opens its choices; with 15 minutes chosen the button says "Stops in 15 min"; with Off chosen it says the timer is off. Fifth: in a player of the test's own, built as the app builds its one, a timer of a second and a half pauses the playing video where it is (not at its end, and time stands still after); a timer taken off before it is over pauses nothing. Sixth: a step of one frame from the player's buttons pauses the playing video. Seventh: in a player of the test's own, three steps forward from one second land where the rule says (a tenth of a second on), a step back lands a frame earlier, the video stays paused, and a step back at the start stays at the start. Eighth: a picture saved at one second and one at six seconds are two new JPEG files in Pictures/Drifter named after the video and the moment, 320 × 240, the first dark and the second light (the test's video grows brighter); the same moment saved again is one more file, and the video's own file is unchanged. Ninth: "Save picture" in the player pauses the video, and the player says where the picture went; the file is there |
 | `EditAndExportEndToEndTest` | 7 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Again with two library sounds of different kinds: the second is chosen from the library's list inside the editor and joined; the screen says what the edit is made of and how long it is; Undo and Redo take the sound away and bring it back; the export is the two lengths together, exact in size. Again with the second sound put under the first: the screen says what is under and the length does not change; its level is set by a slider, repeat is switched on and the fades off, each said in words; Remove takes it away and Undo brings it back; the export is as long as the first sound, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `AmbienceDrawingTest` | 2 | Each of the six kinds of ambience is drawn into a picture of the test's own in its theme's colours: it draws at least a hundred points, is another picture a second and a half later and the same picture at the same clock, and no point is covered by more than the rule (0.16, one step of 255 allowed for rounding); a theme without ambience draws nothing |
+| `AccessibilityTreeTest` | 1 | The first screen is read the way a screen reader reads it (Android's accessibility tree through `UiAutomation`, not Compose's test tree): each of the four tabs is told of, has a place on the screen that is not empty, and is told as visible |
 | `BackdropTest` | 3 | Three picture files made by the test (bright, dark, half white and half black) are read by the app's loader (a copy 256 across gives the samples); for each of the twelve themes the picture that fights its text gets at least half the shade, the one that suits it at most a fifth, the half-and-half one about as much as the worse; each is drawn at its shade over the theme's background into a picture of the test's own, and at every point drawn both texts have at least 4.5 and the accent at least 3, and no point is see-through. A picture of three upright bands fills a square area with its middle band, unstretched, and with all of the shade nothing of it is left. A file 3000 across is read at 600 to 1500 in its own shape; a file that is not there and a file of words are not read, and Settings' own question about them gets the same answer |
 | `SettingsTest` | 10 | The look in use is saved under a name typed into the dialog and is marked as the one in use; with another theme and the largest text size chosen it is no longer marked; taking it up brings the first theme and the phone's text size back together; it is renamed, then deleted after a question that says the picture's file is not touched, and the look in use stays as it was. With "Largest (130 %)" chosen for Drifter's text size the words of a row are at least 1.15 times as high as before, still so and still chosen after a rebuild, and exactly as high as before once put back; the Background picture row says none is chosen and offers to choose one, with nothing to remove; with the Cybernetic theme chosen through Settings, the screen behind the Music Editor's home is read as a picture: switching "Theme ambience" off changes more than a hundredth of the screen's points, and switching it on again gives the first picture back (fewer than a tenth as many points differ); the switch starts on, is switched off, is still off after a rebuild, and is switched on again; tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
 | `LoudnessTagsTest` | 3 | Two FLAC files made in the test hold the same tone; one is tagged as 12 dB too loud. Played one after the other through the music player's own sound path, with "every track equally loud" the tagged one is heard at a quarter of the level (within 0.012 of 0.092) and the untagged one after it as recorded (0.366); with the setting off both are heard as recorded. Third: the same figures written as an ID3 tag in front of the file (the kind MP3 files carry, names in lower case) turn the track down to the same quarter. Skipped on Android 8.0, where the player has no FLAC decoder |
@@ -105,8 +106,10 @@ encoded with the emulator's H.264 encoder.
 | `TransitionExportTest` | 4 | Frames of an export read back at chosen moments. With a fade through black between two clips the bright quarter is dimmer half way into the fade, nearly black on both sides of the join, and bright again after; with a fade through white the dark quarter is nearly white at the join; a transition after the last clip darkens the project's end; without a transition the join is a straight cut. The second clip starts part way into its file, which is what shows that the fade follows the project's clock |
 | `ClipTextExportTest` | 3 | Large letters are put over one quarter of a still picture and the brightness of that part of exported frames is read back: white letters over the dark quarter make it brighter during the text's time and not before or after, while another quarter does not change; a text on a second clip shows at its own clip's time; black letters over the bright quarter make it darker |
 
-After the tests, the same job installs the **minified** build and checks that it starts,
-does not crash and shows its four tabs. It does. Nothing else of the minified build is tested.
+After the tests, the same job installs the **minified** build and walks through it from
+outside (`tools/minified-walk.py`, through `adb` alone): a sound is put on the phone, the app is started, the sound is listed, played (Android's own record of media sessions says so) and paused at a media key, each of the four modes and Settings is opened, and a crash is looked for after every step.
+Result: on all eleven emulator jobs, Android 8.0 to 17 and the small screen. Nothing else of the minified build is tested, and the
+instrumentation tests cannot run against it (they reach into classes minifying removes).
 
 The emulator job is allowed to fail without failing the run, so that an emulator that
 will not start cannot hold back the APK. Its result therefore has to be read in its own
@@ -186,7 +189,7 @@ fault in a test, corrected in the test.
 | Font sizes in dialogs, export setup, the video recorder, the music library's inner pages, the widget's settings | Not yet surveyed |
 | Android 8–13, 15 and 16; tablets, foldables, small phones | One emulator configuration is run; an early run happened to use a 320 dp wide screen, where the tests of that time passed |
 | The queue restored after the app is killed | A test cannot kill its own process; rebuilding the screen is tested instead |
-| The minified build beyond starting and showing its first screen | The instrumentation tests run against the debug build; running them against the minified one needs keep rules for what only the tests use |
+| The minified build beyond the walk through it (editing, export, recording, video, widgets) | The instrumentation tests build the app's and the libraries' classes themselves, and minifying removes what the app does not use; keeping all of that would not be the app that is published |
 | Performance, memory, battery, heat, start-up time, large libraries | Nothing measured: see `performance-report.md` |
 
 ## 6. How to repeat it

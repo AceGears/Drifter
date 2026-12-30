@@ -681,7 +681,7 @@ looked or sounded right.
 | Memory, CPU, GPU, battery, heat, start-up time, large libraries, macrobenchmarks | **Nothing measured** |
 | Process death and restoring the queue after a force-stop | A test cannot kill its own process; rebuilding the activity is tested instead |
 | Other Android versions, other screen sizes | (Since run: see "After the phases". At phase 14:) only Android 14 at 1080 × 2400; one earlier run happened to use a 320 dp wide screen and the same tests passed there |
-| The minified release build | Compiles; since phase 15 the emulator job installs it, starts it and sees its four tabs. Its features are not tested |
+| The minified release build | Compiles; every emulator job installs it and walks through it from outside: a sound is put on the phone, the app is started, the sound is listed, played (Android's own record of media sessions says so) and paused at a media key, each of the four modes and Settings is opened, and a crash is looked for after every step (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). Its other features are not tested |
 
 ## Phase 15 — final builds, documentation, delivery
 

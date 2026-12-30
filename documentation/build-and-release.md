@@ -38,7 +38,9 @@ phone-sized screen (`tools/run-emulator-tests.sh`: the Android SDK's own `sdkman
 `===== INSTRUMENTATION TEST RESULTS =====`, then anything the tests wrote down under
 `===== TEST REPORTS =====`; then it builds the minified release, signs it with the
 throwaway debug key the Android tools made on that machine (only so that the emulator will
-install it; it is not kept or published), starts it and checks that it does not crash and
+install it; it is not kept or published) and walks through it from outside
+(`tools/minified-walk.py`: a sound listed, played and paused, the four modes and Settings
+opened), checking that it does not crash and
 shows its four tabs (`===== MINIFIED BUILD: DOES IT START =====`); then, if anything
 failed, crashes from the emulator's log.
 **This job is allowed to fail without failing the run or holding back the APK**, because an
@@ -118,5 +120,6 @@ repository and none should be.
 
 CI builds the release variant unsigned on every push, so it is known to compile and to
 survive minification, and the emulator job installs it (signed with a throwaway debug key
-for that purpose only), starts it and sees its four tabs. Nothing else about the minified
+for that purpose only) and walks through it: a sound on the phone is listed, played and
+paused, and the four modes and Settings are opened. Nothing else about the minified
 app has been tested. A release for other people needs your own key, as above.

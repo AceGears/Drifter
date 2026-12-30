@@ -34,7 +34,7 @@ Every limitation falls into one of three kinds:
 | A3 | Voice search ("Play … on Drifter") | pending |
 | A3 | Tests that open the Video Editor, equalizer, lyrics, subtitle options; largest-font check on Settings and Exports | done; they found cut theme names, cut settings names on a small screen, and a Back key that does not close a sheet over video on Android 10 |
 | A3 | Largest-font check on the remaining screens | pending |
-| A3 | Instrumentation tests against the minified build, not only starting it | pending |
+| A3 | Instrumentation tests against the minified build, not only starting it | closed another way (D1.11): the tests cannot run against it; it is walked through from outside |
 | A3 | Settings search; queue drag and drop; custom shuffle done above | pending |
 | A3 | A high-contrast option | done (colours verified; switch verified on emulators; looks unseen) |
 | A3 | Widget buttons at 48 dp | not done: needs a launcher to look at (see `known-limitations.md`) |
@@ -125,7 +125,7 @@ Only the first list can be worked off from here; it comes before the rest of sta
 | D1.8b | The Video Editor's preview failing by itself on emulators (nothing after Play; a timeout; a drawing failure): a new player takes the failed one's place, at most twice running | done as a remedy; the cause inside the library is not known |
 | D1.9 | The Video Editor's timeline draws every clip; only those in view should be | done: only the clips on screen or within a screen's width of it are drawn; verified on the emulators with a timeline several screens long |
 | D1.10 | Rounded widget corners on Android 8 to 11 (shape drawables) | pending (cannot be looked at from here) |
-| D1.11 | The instrumentation tests against the minified build, not only starting it | pending |
+| D1.11 | The instrumentation tests against the minified build, not only starting it | done another way: the tests build the app's and the libraries' classes themselves, which minifying removes, so they cannot run against it without keeping what would make it another app. Instead every emulator job walks through the minified build from outside: a sound is put on the phone, the app is started, the sound is listed, played (Android's own record of media sessions says so) and paused at a media key, each of the four modes and Settings is opened, and a crash is looked for after every step (on all eleven emulator jobs, Android 8.0 to 17 and the small screen) |
 | D1.12 | A message at the foot of the screen lies over a page's lowest buttons and stays long with an accessibility service on | done another way: every message has a button that closes it, and a new one takes the place of one still showing; verified on the emulators. A picture saved from a video is said in the player itself. The other successes (added to a playlist, playing next) are still messages |
 | D1.13 | Features the limitations list names as missing and the roadmap already holds: the video player's sleep timer, frame stepping and saved still (C3.5b to d), settings search, queue drag and drop, project thumbnails, embedded artwork | with stage C |
 
@@ -184,7 +184,7 @@ stable debug key are the owner's to create or approve.
    everything about how any of it looks, which nobody has seen.
 
 **After stage C** (the four the owner named, each done as a first version): what can
-still be done from here is D1.10, D1.11 and the rest of D1.13 above, then the leftovers
+still be done from here is D1.10 and the rest of D1.13 above, then the leftovers
 in `CLAUDE.md` §28 in the specification's own priority order. Everything in D2 waits
 for a phone or a person, everything in D3 for the owner.
 

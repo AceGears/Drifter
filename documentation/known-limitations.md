@@ -7,7 +7,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 115 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 116 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,16 +24,26 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   Room 2.8.5, not the new Room 3. The app still targets Android 16 (API 36); it is built
   against Android 17's SDK and its tests pass on an Android 17 emulator (see below).
 - No performance, battery, memory or thermal figure has been measured.
-- The minified release build is only known to compile, install, start and show its first
-  screen on the emulator. Only debug builds are published, and only they are tested
-  further. There is no signing key, so no release build can be handed out.
+- The minified release build is known to compile, install and get through a short walk
+  on the emulators: a sound is put on the phone, the app is started, the sound is listed,
+  played (Android's own record of media sessions says so) and paused at a media key, each of
+  the four modes and Settings is opened,
+  and a crash is looked for after every step
+  (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). Nothing else of it is tested: no editing, no export, no recording, no
+  video played, no widget. The instrumentation tests cannot run against it. Only debug
+  builds are published, and only they are tested further.
+- **Open question, Android 16:** in the tests, a press of Back has three times left the
+  queue's sheet open (once two presses in a row), each time after the full-screen
+  visualizer had been opened and closed earlier, and never before that screen existed.
+  A further press closes it. Whether a person can meet this, or only the test harness,
+  is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 115
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 116
   tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 115 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 116 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
