@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.common.PerformanceMode
+import com.acegears.drifter.core.common.TextSize
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.designsystem.ConfirmDialog
 import com.acegears.drifter.core.designsystem.DrifterIconButton
@@ -211,6 +212,21 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
         )
     }
     item(key = "background-picture") { BackgroundPictureRow(highContrast = prefs.highContrast, viewModel = viewModel) }
+    item(key = "text-size") {
+        InfoRow(
+            title = "Text size",
+            subtitle = "Drifter's own, on top of the phone's font size; together never more than twice the normal " +
+                "size. Widgets and notifications keep the phone's size.",
+        )
+    }
+    items(TextSize.STEPS, key = { "text-size-$it" }) { size ->
+        RadioRow(
+            label = TextSize.inWords(size),
+            selected = TextSize.nearest(prefs.textSize) == size,
+            enabled = true,
+            onSelect = { viewModel.setTextSize(size) },
+        )
+    }
     item(key = "nav-labels") {
         SwitchRow(
             title = "Navigation labels",

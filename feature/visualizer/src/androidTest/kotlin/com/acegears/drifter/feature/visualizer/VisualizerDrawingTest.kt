@@ -108,6 +108,35 @@ class VisualizerDrawingTest {
     }
 
     @Test
+    fun atAFullScreensSizeEveryStyleUsesTheScreenAndTheRestingOnesSayWhy() {
+        val wide = 540
+        val high = 1100
+        val problems = ArrayList<String>()
+        for (style in drawnStyles) {
+            val visualizer = MusicVisualizer()
+            visualizer.style = style
+            visualizer.barCount = settings.bars
+            visualizer.run(120, loud = true, from = 1_000_000_000L)
+            val image = ImageBitmap(wide, high)
+            CanvasDrawScope().draw(Density(2f), LayoutDirection.Ltr, Canvas(image), Size(wide.toFloat(), high.toFloat())) {
+                drawVisualizer(visualizer, accent, quiet, artworkInsetPx = minOf(wide, high) * FULL_SCREEN_INSET, path = Path())
+            }
+            val pixels = IntArray(wide * high)
+            image.asAndroidBitmap().getPixels(pixels, 0, wide, 0, 0, wide, high)
+            val columns = (0 until wide).count { x -> (0 until high).any { y -> pixels[y * wide + x] ushr 24 != 0 } }
+            // Whatever its shape, a style reaches across more than half of the screen's width.
+            if (columns <= wide / 2) problems += "${style.key} is drawn in only $columns of $wide columns"
+        }
+        assertTrue("$problems", problems.isEmpty())
+
+        // In place of a picture the full screen says why there is none; with a picture it says nothing.
+        assertEquals("", fullScreenWords(VisualizerStyle.SPECTRUM, ""))
+        assertEquals("Visualizers rest while animations are off.", fullScreenWords(VisualizerStyle.OFF, "Visualizers rest while animations are off."))
+        assertTrue(fullScreenWords(VisualizerStyle.OFF, "").isNotEmpty())
+        assertTrue(fullScreenWords(VisualizerStyle.PULSING_ARTWORK, "").startsWith("Pulsing artwork"))
+    }
+
+    @Test
     fun aRecordSlowsToAStopWhenTheSoundEnds() {
         val visualizer = MusicVisualizer()
         visualizer.style = VisualizerStyle.VINYL

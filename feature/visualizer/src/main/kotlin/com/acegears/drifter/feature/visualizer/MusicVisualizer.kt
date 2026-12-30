@@ -110,6 +110,10 @@ class MusicVisualizer internal constructor() {
     /** The style in use; OFF while the visualizer is resting or switched off. */
     var style by mutableStateOf(VisualizerStyle.OFF)
         internal set
+
+    /** Why no style is in use, in words for the screen; empty while one is. */
+    var resting by mutableStateOf("")
+        internal set
     internal var barCount by mutableIntStateOf(32)
     internal var rainbow by mutableStateOf(false)
 
@@ -204,6 +208,15 @@ fun rememberMusicVisualizer(isPlaying: Boolean): MusicVisualizer {
     val resting = !motion.enabled || motion.reduced || plan.visualizerEvery == 0 || !available
     val style = if (resting) VisualizerStyle.OFF else settings.style
     visualizer.style = style
+    visualizer.resting = when {
+        settings.style == VisualizerStyle.OFF -> "No visualizer is chosen. Choose a style in Settings."
+        plan.visualizerEvery == 0 ->
+            "Visualizers rest while the phone saves battery or is hot, and during an export or a recording, as chosen under Performance in Settings."
+        !motion.enabled -> "Visualizers rest while animations are off."
+        motion.reduced -> "Visualizers rest while reduced motion is on."
+        !available -> "This sound cannot be drawn: visualizers read 16-bit mono and stereo sound."
+        else -> ""
+    }
     visualizer.barCount = settings.bars
     visualizer.rainbow = settings.rainbow
 

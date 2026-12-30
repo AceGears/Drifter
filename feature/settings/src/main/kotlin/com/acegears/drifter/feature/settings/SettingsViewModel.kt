@@ -73,6 +73,7 @@ class SettingsViewModel @Inject constructor(
     fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
     fun setHighContrast(on: Boolean) = save { preferences.setHighContrast(on) }
     fun setThemeAmbience(on: Boolean) = save { preferences.setThemeAmbience(on) }
+    fun setTextSize(size: Float) = save { preferences.setTextSize(size) }
 
     /**
      * What Settings says about the background picture: none chosen, the name of the one

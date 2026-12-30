@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.acegears.drifter.core.common.TextSize
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.acegears.drifter.core.model.AppMode
@@ -38,6 +39,8 @@ data class UserPreferences(
     val highContrast: Boolean = false,
     /** The moving background a theme has of its own (embers, stars…). On unless switched off: it is part of those themes, faint by rule, and rests by itself. */
     val themeAmbience: Boolean = true,
+    /** A text size of Drifter's own, on top of the phone's font size: one of `TextSize.STEPS`. */
+    val textSize: Float = 1f,
     /** A picture of the user's behind the modes: the address of the document chosen, or empty. Only ever read. */
     val backgroundPicture: String = "",
     val hapticsEnabled: Boolean = true,
@@ -144,6 +147,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setReducedMotion(on: Boolean) = store.edit { it[Keys.REDUCED_MOTION] = on }.unit()
     suspend fun setHighContrast(on: Boolean) = store.edit { it[Keys.HIGH_CONTRAST] = on }.unit()
     suspend fun setThemeAmbience(on: Boolean) = store.edit { it[Keys.THEME_AMBIENCE] = on }.unit()
+    suspend fun setTextSize(size: Float) = store.edit { it[Keys.TEXT_SIZE] = TextSize.nearest(size) }.unit()
     suspend fun setBackgroundPicture(uri: String) = store.edit { it[Keys.BACKGROUND_PICTURE] = uri }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
     suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
@@ -239,6 +243,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             highContrast = prefs[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             themeAmbience = prefs[Keys.THEME_AMBIENCE] ?: defaults.themeAmbience,
             backgroundPicture = prefs[Keys.BACKGROUND_PICTURE] ?: defaults.backgroundPicture,
+            textSize = TextSize.nearest(prefs[Keys.TEXT_SIZE] ?: defaults.textSize),
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
             performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
             accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
@@ -308,6 +313,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val THEME_AMBIENCE = booleanPreferencesKey("theme_ambience")
         val BACKGROUND_PICTURE = stringPreferencesKey("background_picture")
+        val TEXT_SIZE = floatPreferencesKey("text_size")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val PERFORMANCE = stringPreferencesKey("performance_mode")
         val ACCENT = intPreferencesKey("accent_color")

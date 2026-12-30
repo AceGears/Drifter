@@ -3,6 +3,7 @@ package com.acegears.drifter.feature.musicplayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import com.acegears.drifter.core.designsystem.contentColorOn
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.rememberDrifterHaptics
 import com.acegears.drifter.core.model.RepeatMode
+import com.acegears.drifter.feature.visualizer.FullScreenVisualizer
 import com.acegears.drifter.feature.visualizer.VisualizerSurface
 import com.acegears.drifter.feature.visualizer.rememberMusicVisualizer
 import com.acegears.drifter.media.dsp.VisualizerPlacement
@@ -68,6 +70,7 @@ fun NowPlayingScreen(
     val isFavorite by playback.isCurrentFavorite.collectAsStateWithLifecycle()
     val haptics = rememberDrifterHaptics()
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var fullScreen by rememberSaveable { mutableStateOf(false) }
 
     // Nothing left to show (queue cleared): leave rather than present an empty player.
     LaunchedEffect(state.connected, state.hasMedia) {
@@ -92,6 +95,17 @@ fun NowPlayingScreen(
 
     MaterialTheme(colorScheme = adapted) {
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
+        // The visualizer with the screen to itself takes the place of everything else here,
+        // so that nothing under it can be pressed or read out; Back returns to it all.
+        if (fullScreen) {
+            BackHandler { fullScreen = false }
+            FullScreenVisualizer(
+                visualizer = visualizer,
+                title = state.title,
+                artist = unknownIfEmpty(state.artist, "artist"),
+                onClose = { fullScreen = false },
+            )
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -101,7 +115,10 @@ fun NowPlayingScreen(
             TopAppBar(
                 title = { Text("Now playing", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = { DrifterIconButton(DrifterIcons.ChevronDown, "Close Now Playing", onClick = onCollapse) },
-                actions = { DrifterIconButton(DrifterIcons.Queue, "Show queue", onClick = { queueOpen = true }) },
+                actions = {
+                    DrifterIconButton(DrifterIcons.Aspect, "Full-screen visualizer", onClick = { fullScreen = true })
+                    DrifterIconButton(DrifterIcons.Queue, "Show queue", onClick = { queueOpen = true })
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
 

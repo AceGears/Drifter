@@ -328,6 +328,19 @@ class MusicEndToEndTest {
         val lowest = names.fetchSemanticsNodes().withIndex().maxByOrNull { it.value.boundsInRoot.top }!!.index
         names[lowest].performClick()
         compose.waitFor("Now Playing") { shows("Now playing") && says("Show queue") && says("Artwork for $title") }
+        // The visualizer has the screen to itself when asked, with nothing of Now Playing left
+        // under it; Back brings Now Playing back. On the emulator animations are off, so it
+        // says why nothing moves where the picture would be.
+        compose.onNode(hasContentDescription("Full-screen visualizer")).performClick()
+        compose.waitFor("the full-screen visualizer") { says("Close the full-screen visualizer") && !says("Show queue") }
+        assertTrue("it does not say why it rests: ${compose.screenText()}", shows("Visualizers rest while animations are off."))
+        assertTrue("it does not name what plays: ${compose.screenText()}", shows(title))
+        Espresso.pressBack()
+        compose.waitFor("Now Playing after the full-screen visualizer") { shows("Now playing") && says("Show queue") && !says("Close the full-screen visualizer") }
+        compose.onNode(hasContentDescription("Full-screen visualizer")).performClick()
+        compose.waitFor("the full-screen visualizer again") { says("Close the full-screen visualizer") }
+        compose.onNode(hasContentDescription("Close the full-screen visualizer")).performClick()
+        compose.waitFor("Now Playing after the visualizer's own button") { says("Show queue") && !says("Close the full-screen visualizer") }
         compose.onNode(hasContentDescription("Show queue")).performClick()
         compose.waitFor("the queue with the tone in it") {
             compose.onAllNodes(hasText(title, substring = true) or hasContentDescription(title, substring = true)).fetchSemanticsNodes().size >= 2

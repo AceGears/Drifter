@@ -8,9 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.acegears.drifter.core.common.TextSize
 
 /** The active theme, for the few places that need more than the Material colour scheme. */
 val LocalThemeSpec = staticCompositionLocalOf { ThemeCatalog.spec(ThemeId.SIGNATURE) }
@@ -64,6 +67,7 @@ fun DrifterTheme(
     spec: ThemeSpec,
     animationsEnabled: Boolean = true,
     reducedMotion: Boolean = false,
+    textSize: Float = TextSize.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val colors = remember(spec) { spec.toColorScheme() }
@@ -71,7 +75,11 @@ fun DrifterTheme(
     val motion = remember(spec.motion, animationsEnabled, reducedMotion) {
         MotionSettings(enabled = animationsEnabled, reduced = reducedMotion, durationScale = spec.motion.durationScale)
     }
-    CompositionLocalProvider(LocalThemeSpec provides spec, LocalMotion provides motion) {
+    // Drifter's own text size is laid on the phone's here, once, for everything drawn inside
+    // the theme (dialogs and sheets included): every size given in sp follows.
+    val phone = LocalDensity.current
+    val density = remember(phone.density, phone.fontScale, textSize) { Density(phone.density, TextSize.applied(phone.fontScale, textSize)) }
+    CompositionLocalProvider(LocalThemeSpec provides spec, LocalMotion provides motion, LocalDensity provides density) {
         MaterialTheme(colorScheme = colors, shapes = shapes, typography = drifterTypography, content = content)
     }
 }

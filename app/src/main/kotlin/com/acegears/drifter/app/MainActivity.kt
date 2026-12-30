@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.Log as MediaLog
 import com.acegears.drifter.core.common.PerformancePlan
+import com.acegears.drifter.core.common.TextSize
 import com.acegears.drifter.core.datastore.PerformanceMonitor
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
@@ -191,6 +192,7 @@ class MainActivity : ComponentActivity() {
                 spec = spec,
                 animationsEnabled = (loaded?.animationsEnabled ?: true) && !systemAnimationsOff,
                 reducedMotion = (loaded?.reducedMotion ?: false) || performance.reduceMotion,
+                textSize = loaded?.textSize ?: TextSize.DEFAULT,
             ) {
                 CompositionLocalProvider(LocalHapticsEnabled provides (loaded?.hapticsEnabled ?: true)) {
                     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {

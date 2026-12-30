@@ -211,6 +211,42 @@ class SettingsTest {
         Espresso.pressBack()
     }
 
+    /** How tall the words [text] are drawn, by themselves (not the row they stand in). */
+    private fun heightOf(text: String): Int =
+        compose.onAllNodes(hasText(text), useUnmergedTree = true).onFirst().fetchSemanticsNode().size.height
+
+    @Test
+    fun driftersOwnTextSizeMakesTheWordsLargerAndIsRemembered() {
+        val largest = hasText("Largest (130 %)") and isSelectable()
+        val asThePhone = hasText("As the phone has it (100 %)") and isSelectable()
+        openSettings()
+        settingsList().performScrollToNode(asThePhone)
+        compose.onNode(asThePhone).assertIsSelected()
+        val before = heightOf("As the phone has it (100 %)")
+        settingsList().performScrollToNode(largest)
+        compose.onNode(largest).performClick()
+        compose.waitForIdle()
+        settingsList().performScrollToNode(asThePhone)
+        val larger = heightOf("As the phone has it (100 %)")
+        assertTrue("the words were $before high and are $larger high at the largest size", larger >= before * 1.15f)
+        Espresso.pressBack()
+
+        // Still chosen, and still larger, after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("the four tabs in larger words") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        openSettings()
+        settingsList().performScrollToNode(largest)
+        compose.onNode(largest).assertIsSelected()
+        settingsList().performScrollToNode(asThePhone)
+        assertTrue("after a rebuild the words are ${heightOf("As the phone has it (100 %)")} high", heightOf("As the phone has it (100 %)") >= before * 1.15f)
+        compose.onNode(asThePhone).performClick()
+        compose.waitForIdle()
+        settingsList().performScrollToNode(asThePhone)
+        compose.onNode(asThePhone).assertIsSelected()
+        assertTrue("back at the phone's size the words are ${heightOf("As the phone has it (100 %)")} high, as before ($before)", heightOf("As the phone has it (100 %)") == before)
+        Espresso.pressBack()
+    }
+
     @Test
     fun loudnessBetweenTracksCanBeChosenAndIsRemembered() {
         val everyTrack = hasText("Every track equally loud") and isSelectable()
