@@ -15,7 +15,15 @@ import java.io.IOException
  * files one after another, each brought to the edit's rate and channels as it is read. A
  * single file in the edit's own format is read as it is.
  */
-class EditSound(val parts: List<AudioPart>, val decoded: List<DecodedAudio>, val sampleRate: Int, val channels: Int) {
+class EditSound(
+    val parts: List<AudioPart>,
+    val decoded: List<DecodedAudio>,
+    val sampleRate: Int,
+    val channels: Int,
+    /** The sound mixed under the edit, when it has one, and its decoded form. */
+    val underPart: AudioPart? = null,
+    val underDecoded: DecodedAudio? = null,
+) {
     val frames: Long = AudioSources.frames(parts, sampleRate)
 
     /** The outline of the whole, for drawing. */
@@ -23,9 +31,11 @@ class EditSound(val parts: List<AudioPart>, val decoded: List<DecodedAudio>, val
 
     /** A reader over the whole. Each user (player, exporter, analysis) opens its own and closes it. */
     fun openSource(): OpenedSound {
-        val files = ArrayList<FilePcmSource>(decoded.size)
+        val files = ArrayList<FilePcmSource>(decoded.size + 1)
+        var below: FilePcmSource? = null
         try {
             decoded.forEach { files += it.openSource() }
+            below = underDecoded?.openSource()
         } catch (error: IOException) {
             files.forEach { it.close() }
             throw error
@@ -36,12 +46,14 @@ class EditSound(val parts: List<AudioPart>, val decoded: List<DecodedAudio>, val
         } else {
             JoinedSource(decoded.mapIndexed { index, part -> SourcePart(files[index], part.sampleRate) }, sampleRate, channels)
         }
-        return OpenedSound(source, files)
+        // The sound under the edit is read at the edit's rate and channels, like a joined file.
+        val under = if (below == null || underDecoded == null) null else JoinedSource(listOf(SourcePart(below, underDecoded.sampleRate)), sampleRate, channels)
+        return OpenedSound(source, under, files + listOfNotNull(below))
     }
 }
 
 /** An [EditSound] being read. Close it when done. Not for two threads at once. */
-class OpenedSound(private val source: PcmSource, private val files: List<FilePcmSource>) : PcmSource by source, AutoCloseable {
+class OpenedSound(private val source: PcmSource, val under: PcmSource?, private val files: List<FilePcmSource>) : PcmSource by source, AutoCloseable {
     override fun close() = files.forEach { it.close() }
 }
 
@@ -54,17 +66,24 @@ sealed interface EditSoundResult {
  * Opens every file of [parts], decoding those not in working storage yet, and checks that
  * each still decodes to exactly what the edit was made from: an edit only fits those samples.
  */
-suspend fun PcmStore.openEdit(parts: List<AudioPart>, sampleRate: Int, channels: Int, onProgress: (Float) -> Unit = {}): EditSoundResult {
+suspend fun PcmStore.openEdit(
+    parts: List<AudioPart>,
+    sampleRate: Int,
+    channels: Int,
+    under: AudioPart? = null,
+    onProgress: (Float) -> Unit = {},
+): EditSoundResult {
     if (parts.isEmpty()) return EditSoundResult.Failed("This project has no source sound.")
-    val decoded = ArrayList<DecodedAudio>(parts.size)
-    parts.forEachIndexed { index, part ->
-        val audio = when (val opened = open(part.uri) { fraction -> onProgress((index + fraction) / parts.size) }) {
-            is DecodeResult.Failed -> return EditSoundResult.Failed(if (parts.size == 1) opened.message else "\"${part.name}\": ${opened.message}")
+    val all = parts + listOfNotNull(under)
+    val decoded = ArrayList<DecodedAudio>(all.size)
+    all.forEachIndexed { index, part ->
+        val audio = when (val opened = open(part.uri) { fraction -> onProgress((index + fraction) / all.size) }) {
+            is DecodeResult.Failed -> return EditSoundResult.Failed(if (all.size == 1) opened.message else "\"${part.name}\": ${opened.message}")
             is DecodeResult.Ok -> opened.audio
         }
         if (audio.frames != part.frames || audio.channels != part.channels || audio.sampleRate != part.sampleRate) {
             return EditSoundResult.Failed(
-                if (parts.size == 1) {
+                if (all.size == 1) {
                     "The source file has changed since this project was made, so its edits no longer fit it."
                 } else {
                     "\"${part.name}\" has changed since this project was made, so the project's edits no longer fit it."
@@ -73,5 +92,5 @@ suspend fun PcmStore.openEdit(parts: List<AudioPart>, sampleRate: Int, channels:
         }
         decoded += audio
     }
-    return EditSoundResult.Ok(EditSound(parts, decoded, sampleRate, channels))
+    return EditSoundResult.Ok(EditSound(parts, decoded.take(parts.size), sampleRate, channels, under, if (under == null) null else decoded.last()))
 }

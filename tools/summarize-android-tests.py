@@ -5,8 +5,14 @@ The Gradle console only names tests that fail. A list of what ran, and passed, i
 a feature be called verified, so it is printed in the CI log.
 """
 import glob
+import re
 import sys
 import xml.etree.ElementTree as ET
+
+# A failure's message can hold characters XML does not allow (Drifter's own saved settings use
+# U+001F as a separator). Gradle writes them out as they are, and a parser then refuses the
+# whole file: one failing test would hide every result. They are taken out before reading.
+NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 files = sorted(glob.glob("**/build/outputs/androidTest-results/connected/**/*.xml", recursive=True))
 if not files:
@@ -15,7 +21,14 @@ if not files:
 
 counts = {"PASSED": 0, "FAILED": 0, "SKIPPED": 0}
 for path in files:
-    root = ET.parse(path).getroot()
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        text = NOT_XML.sub(" ", handle.read())
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as error:
+        print(f"ANDROID-TEST FAILED (results unreadable) {path}: {error}")
+        counts["FAILED"] += 1
+        continue
     suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
     for suite in suites:
         for case in suite.findall("testcase"):

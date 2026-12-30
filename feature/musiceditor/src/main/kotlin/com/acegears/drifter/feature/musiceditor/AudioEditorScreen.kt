@@ -52,6 +52,8 @@ import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FileNames
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.TimeFormat
+import com.acegears.drifter.core.common.UnderTrack
+import com.acegears.drifter.core.common.UnderTracks
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
@@ -98,11 +100,15 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val saveFlac = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.FLAC.mimeType)) { finishExport(it) }
     // Joining another sound: chosen from the library's list, shown in the editor's place, or as a file.
     val home: MusicEditorHomeViewModel = viewModel()
-    var adding by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(Picking.NOTHING) }
     val addFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { viewModel.addSource(uri.toString(), home.adopt(uri)) }
     }
-    BackHandler(enabled = adding) { adding = false }
+    val underFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.addUnder(uri.toString(), home.adopt(uri)) }
+    }
+    BackHandler(enabled = picking != Picking.NOTHING) { picking = Picking.NOTHING }
+    var underLevelDialog by remember { mutableStateOf(false) }
     var volumeDialog by remember { mutableStateOf(false) }
     var silenceDialog by remember { mutableStateOf(false) }
     var tempoDialog by remember { mutableStateOf(false) }
@@ -118,13 +124,14 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxSize()) {
-        if (adding) {
+        if (picking != Picking.NOTHING) {
             LibraryPicker(
                 viewModel = home,
-                onBack = { adding = false },
+                onBack = { picking = Picking.NOTHING },
                 onPick = { track ->
-                    adding = false
-                    viewModel.addSource(track.uri, track.fileName.ifEmpty { track.title })
+                    val name = track.fileName.ifEmpty { track.title }
+                    if (picking == Picking.TO_JOIN) viewModel.addSource(track.uri, name) else viewModel.addUnder(track.uri, name)
+                    picking = Picking.NOTHING
                 },
                 modifier = Modifier.navigationBarsPadding(),
             )
@@ -170,8 +177,11 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     onTempo = { tempoDialog = true },
                     onPitch = { pitchDialog = true },
                     onTone = { toneDialog = true },
-                    onAddFromLibrary = { adding = true },
+                    onAddFromLibrary = { picking = Picking.TO_JOIN },
                     onAddFile = { addFile.launch(arrayOf("audio/*")) },
+                    onUnderFromLibrary = { picking = Picking.TO_PUT_UNDER },
+                    onUnderFile = { underFile.launch(arrayOf("audio/*")) },
+                    onUnderLevel = { underLevelDialog = true },
                 )
             }
         }
@@ -236,6 +246,20 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
             },
         )
     }
+    val under = ui.edit?.under
+    if (underLevelDialog && under != null) {
+        AmountDialog(
+            title = "Level of the sound under this one",
+            range = 0f..UnderTrack.MAX_LEVEL * 100,
+            initial = under.level * 100,
+            label = { value -> "%.0f %%".format(Locale.US, value) },
+            onDismiss = { underLevelDialog = false },
+            onConfirm = { value ->
+                underLevelDialog = false
+                viewModel.changeUnder { it.copy(level = value / 100f) }
+            },
+        )
+    }
     if (toneDialog) {
         ToneDialog(
             initial = ui.edit?.tone ?: EffectSettings(),
@@ -275,6 +299,9 @@ private fun Workspace(
     onTone: () -> Unit,
     onAddFromLibrary: () -> Unit,
     onAddFile: () -> Unit,
+    onUnderFromLibrary: () -> Unit,
+    onUnderFile: () -> Unit,
+    onUnderLevel: () -> Unit,
 ) {
     val peaks = ui.peaks ?: return
     val total = edit.frames.coerceAtLeast(1)
@@ -434,6 +461,30 @@ private fun Workspace(
         ui.project?.let { AudioSources.inWords(AudioSources.of(it)) }?.let { words ->
             Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
         }
+        ToolTitle("A second sound under this one")
+        val under = edit.under
+        ToolRow {
+            Tool("Under: from your library", ui.busy == null, onUnderFromLibrary)
+            Tool("Under: a sound file", ui.busy == null, onUnderFile)
+            if (under != null) {
+                Tool("Level", true, onUnderLevel)
+                Tool("Start at playhead", true) { viewModel.changeUnder { it.copy(startFrame = position) } }
+                FilterChip(
+                    selected = under.repeats,
+                    onClick = { viewModel.changeUnder { it.copy(repeats = !it.repeats) } },
+                    label = { Text(if (under.repeats) "Repeat on" else "Repeat off") },
+                )
+                FilterChip(
+                    selected = under.fades,
+                    onClick = { viewModel.changeUnder { it.copy(fades = !it.fades) } },
+                    label = { Text(if (under.fades) "Fade ends on" else "Fade ends off") },
+                )
+                Tool("Remove", true, viewModel::removeUnder)
+            }
+        }
+        UnderTracks.inWords(under, edit.sampleRate)?.let { words ->
+            Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
+        }
         Text(
             "Edits are saved automatically and never change the original file. Export makes a new file.",
             style = MaterialTheme.typography.bodySmall,
@@ -442,6 +493,9 @@ private fun Workspace(
         )
     }
 }
+
+/** What the library's list, shown in the editor's place, is choosing a sound for. */
+private enum class Picking { NOTHING, TO_JOIN, TO_PUT_UNDER }
 
 /** "Plays 1.5 times as fast and 2 semitones higher: 0:20.0 long." */
 private fun speedInWords(edit: AudioEdit): String {

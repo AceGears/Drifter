@@ -38,7 +38,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
     suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
         val edit = project.audioEdit ?: return ExportOutcome.Failed("This project has no sound edit to export.")
         // A project is tied to the exact samples it was made from, of every file in it.
-        val decoded = when (val opened = pcm.openEdit(AudioSources.of(project), edit.sampleRate, edit.channels)) {
+        val decoded = when (val opened = pcm.openEdit(AudioSources.of(project), edit.sampleRate, edit.channels, edit.under?.part)) {
             is EditSoundResult.Failed -> return ExportOutcome.Failed(opened.message)
             is EditSoundResult.Ok -> opened.sound
         }
@@ -51,7 +51,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
             }
             opened.use { source ->
                 // The edit as it is heard: its pieces put together, then brought to its tempo and pitch.
-                val renderer = EditOutput(edit, source)
+                val renderer = EditOutput(edit, source, source.under)
                 try {
                     when (project.audio.format) {
                         AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)

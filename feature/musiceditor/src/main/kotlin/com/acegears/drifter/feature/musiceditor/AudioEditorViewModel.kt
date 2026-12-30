@@ -18,6 +18,7 @@ import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectEditor
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
+import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.WaveformPeaks
 import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.export.DecodeResult
@@ -82,7 +83,7 @@ class AudioEditorViewModel @Inject constructor(
     private var audio: EditSound? = null
 
     // The sound for each set of files met in this sitting, so that undoing an added file (and making it again) has its sound at hand.
-    private val sounds = HashMap<List<AudioPart>, EditSound>()
+    private val sounds = HashMap<Pair<List<AudioPart>, AudioPart?>, EditSound>()
     private var clipboard: List<AudioSegment> = emptyList()
     private var loadJob: Job? = null
 
@@ -148,11 +149,51 @@ class AudioEditorViewModel @Inject constructor(
                 _messages.tryEmit("That sound could not be added.")
                 return@launch
             }
-            sounds[joined.parts] = EditSound(joined.parts, now.decoded + decoded, edit.sampleRate, edit.channels)
+            sounds[joined.parts to now.underPart] = EditSound(joined.parts, now.decoded + decoded, edit.sampleRate, edit.channels, now.underPart, now.underDecoded)
             commit({ joined }, selection = null, keepSelection = true)
             _messages.tryEmit(listOfNotNull("Added \"$name\" at the end.", AudioSources.conversion(part, edit.sampleRate, edit.channels)).joinToString(" "))
         }
     }
+
+    /**
+     * Puts a second sound under the edit (music under a voice), in place of any that was
+     * there: from the start, at half loudness, its ends faded. It is decoded like any other.
+     */
+    fun addUnder(uri: String, name: String) {
+        val changes = history ?: return
+        val project = _ui.value.project ?: return
+        if (audio == null || _ui.value.busy != null) return
+        player.pause()
+        _ui.update { it.copy(busy = "Opening the sound to put under") }
+        viewModelScope.launch {
+            val result = pcm.open(uri)
+            _ui.update { it.copy(busy = null) }
+            val decoded = when (result) {
+                is DecodeResult.Failed -> {
+                    _messages.tryEmit(result.message)
+                    return@launch
+                }
+                is DecodeResult.Ok -> result.audio
+            }
+            val edit = changes.current
+            val now = soundFor(project, edit) ?: return@launch
+            val part = AudioPart(uri, name, decoded.sampleRate, decoded.channels, decoded.frames)
+            val under = AudioEditor.setUnder(edit, UnderTrack(part))
+            if (under === edit) {
+                _messages.tryEmit("That sound could not be put under this one.")
+                return@launch
+            }
+            sounds[now.parts to part] = EditSound(now.parts, now.decoded, edit.sampleRate, edit.channels, part, decoded)
+            commit({ under }, selection = null, keepSelection = true)
+            _messages.tryEmit(listOfNotNull("\"$name\" is now under this sound.", AudioSources.conversion(part, edit.sampleRate, edit.channels)).joinToString(" "))
+        }
+    }
+
+    /** Changes the sound under the edit: its level, where it starts, whether it repeats or fades. */
+    fun changeUnder(change: (UnderTrack) -> UnderTrack) =
+        commit({ edit -> edit.under?.let { AudioEditor.setUnder(edit, change(it)) } ?: edit }, selection = null, keepSelection = true)
+
+    fun removeUnder() = commit({ AudioEditor.setUnder(it, null) }, selection = null, keepSelection = true)
 
     /** Reopens a saved Music Editor project. */
     fun openProject(id: String) = open {
@@ -164,7 +205,7 @@ class AudioEditorViewModel @Inject constructor(
             _ui.value = AudioEditorUi(problem = entry.problem ?: "This is not a Music Editor project.")
             return@open
         }
-        val opened = pcm.openEdit(parts, edit.sampleRate, edit.channels) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }
+        val opened = pcm.openEdit(parts, edit.sampleRate, edit.channels, edit.under?.part) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }
         val sound = when (opened) {
             is EditSoundResult.Failed -> {
                 _ui.value = AudioEditorUi(problem = opened.message)
@@ -340,7 +381,7 @@ class AudioEditorViewModel @Inject constructor(
     private fun show(project: Project, sound: EditSound) {
         val edit = project.audioEdit ?: return
         sounds.clear()
-        sounds[sound.parts] = sound
+        sounds[sound.parts to sound.underPart] = sound
         audio = sound
         history = EditHistory(edit)
         player.load(sound, edit)
@@ -348,8 +389,19 @@ class AudioEditorViewModel @Inject constructor(
         _ui.value = AudioEditorUi(project = project, peaks = sound.peaks)
     }
 
-    /** The sound made of the files [edit] is made of. */
-    private fun soundFor(project: Project, edit: AudioEdit): EditSound? = sounds[AudioSources.of(project.copy(audioEdit = edit))]
+    /**
+     * The sound made of the files [edit] is made of, with the sound under it. Every file an
+     * edit in this sitting's history names has been opened in some sound already, so one
+     * not met in this pairing is put together from those.
+     */
+    private fun soundFor(project: Project, edit: AudioEdit): EditSound? {
+        val parts = AudioSources.of(project.copy(audioEdit = edit))
+        val under = edit.under?.part
+        sounds[parts to under]?.let { return it }
+        val files = sounds.values.firstOrNull { it.parts == parts } ?: return null
+        val below = if (under == null) null else sounds.values.firstOrNull { it.underPart == under }?.underDecoded ?: return null
+        return EditSound(parts, files.decoded, edit.sampleRate, edit.channels, under, below).also { sounds[parts to under] = it }
+    }
 
     private fun onSelection(change: (AudioEdit, Long, Long) -> Pair<AudioEdit, Pair<Long, Long>?>) {
         val state = _ui.value
@@ -379,6 +431,11 @@ class AudioEditorViewModel @Inject constructor(
         val project = _ui.value.project ?: return
         val edited = change(changes.current)
         if (edited == changes.current) return
+        // An edit is only made when its sound is at hand; one that is not would be an undo step that plays nothing.
+        if (soundFor(project, edited) == null) {
+            _messages.tryEmit("That could not be done: one of this project's sounds is not open.")
+            return
+        }
         changes.push(edited)
         publish(project, edited, selection, keepSelection, playhead)
     }

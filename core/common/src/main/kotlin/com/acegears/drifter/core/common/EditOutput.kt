@@ -15,12 +15,22 @@ interface SoundStream {
 }
 
 /**
- * An edit as it is heard and exported: its pieces put together by [AudioRenderer], the whole
- * brought to the edit's tempo and pitch, and that put through the edit's equalizer. With a
- * plain speed and no tone it is the renderer's own output, sample for sample.
+ * An edit as it is heard and exported: its pieces put together by [AudioRenderer], its second
+ * sound mixed under them, the whole brought to the edit's tempo and pitch, and that put
+ * through the edit's equalizer. With nothing under it, a plain speed and no tone it is the
+ * renderer's own output, sample for sample.
  */
-class EditOutput(edit: AudioEdit, source: PcmSource) : SoundStream {
-    private val cut = AudioRenderer(edit, source)
+class EditOutput(edit: AudioEdit, source: PcmSource, under: PcmSource? = null) : SoundStream {
+    // The pieces put together and, on the same clock, the second sound mixed under them: [under] is
+    // that sound at the edit's rate and channels, and must be given when the edit has one.
+    private val cut: SoundStream = AudioRenderer(edit, source).let { pieces ->
+        val track = edit.under
+        if (track == null) {
+            pieces
+        } else {
+            UnderMixer(pieces, requireNotNull(under) { "An edit with a sound under it needs that sound" }, track, edit.sampleRate, edit.channels)
+        }
+    }
     private val sped = SpeedRenderer(
         object : PcmSource {
             override val frames: Long get() = cut.frames

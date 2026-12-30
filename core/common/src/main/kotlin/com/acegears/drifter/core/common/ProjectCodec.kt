@@ -46,6 +46,19 @@ object ProjectCodec {
                     "semitones" to edit.speed.semitones,
                     "smooth" to edit.smoothCuts,
                     "tone" to edit.tone.encode(),
+                    "under" to edit.under?.let { track ->
+                        linkedMapOf(
+                            "uri" to track.part.uri,
+                            "name" to track.part.name,
+                            "rate" to track.part.sampleRate.toLong(),
+                            "channels" to track.part.channels.toLong(),
+                            "frames" to track.part.frames,
+                            "start" to track.startFrame,
+                            "level" to track.level,
+                            "repeats" to track.repeats,
+                            "fades" to track.fades,
+                        )
+                    },
                     // The files the source is made of, once there is more than the project's one clip.
                     "parts" to edit.parts.map { part ->
                         linkedMapOf("uri" to part.uri, "name" to part.name, "rate" to part.sampleRate.toLong(), "channels" to part.channels.toLong(), "frames" to part.frames)
@@ -203,7 +216,24 @@ object ProjectCodec {
             )
         }
         if (parts.size > AudioSources.MAX_PARTS || (parts.isNotEmpty() && AudioSources.frames(parts, rate) != frames)) return null
-        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone, parts)
+        // A second sound under the whole, the latest addition. One that cannot be read is damage, not "none".
+        val under = (map["under"] as? Map<*, *>)?.let { row ->
+            val track = UnderTrack(
+                part = AudioPart(
+                    uri = row["uri"] as? String ?: return null,
+                    name = row["name"] as? String ?: "",
+                    sampleRate = row.long("rate")?.toInt()?.takeIf { it in 1..768_000 } ?: return null,
+                    channels = row.long("channels")?.toInt()?.takeIf { it in 1..2 } ?: return null,
+                    frames = row.long("frames")?.takeIf { it > 0 } ?: return null,
+                ),
+                startFrame = row.long("start") ?: 0,
+                level = number(row["level"]) ?: 0.5f,
+                repeats = row["repeats"] == true,
+                fades = row["fades"] != false,
+            )
+            UnderTracks.sanitize(track) ?: return null
+        }
+        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone, parts, under)
     }
 
     /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */

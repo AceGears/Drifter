@@ -108,7 +108,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                 // What is played is the edit at its tempo and pitch, as it will be exported. The
                 // playhead stays in the edit's own frames, where cutting and selecting happen.
                 val speed = edit.speed
-                val renderer = EditOutput(edit, source)
+                val renderer = EditOutput(edit, source, source.under)
                 val block = ShortArray(BLOCK_FRAMES * edit.channels)
                 val playEnd = speed.toOutput(end)
                 val playLoop = if (loopFrom >= 0) speed.toOutput(loopFrom) else -1L

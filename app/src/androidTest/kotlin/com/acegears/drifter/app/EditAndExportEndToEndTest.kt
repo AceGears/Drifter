@@ -277,6 +277,63 @@ class EditAndExportEndToEndTest {
     }
 
     @Test
+    fun aSecondSoundIsPutUnderTheFirstSetAndTakenAwayAgain() {
+        val file = TestMedia.scratch(appContext, "edit-tone.wav")
+        TestMedia.writeWav(file, TestMedia.toneSamples(44_100 * 3, 44_100, 2), 44_100, 2)
+        TestMedia.addToLibrary(appContext, file, "$soundTitle.wav", "audio/x-wav", soundFolder)
+        val other = TestMedia.scratch(appContext, "edit-tone-two.wav")
+        TestMedia.writeWav(other, TestMedia.toneSamples(22_050 * 2, 22_050, 1, hertz = 880.0), 22_050, 1)
+        TestMedia.addToLibrary(appContext, other, "$soundTitle two.wav", "audio/x-wav", soundFolder)
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openMode(AppMode.MUSIC_PLAYER)
+        compose.waitFor("the music library to have scanned", timeoutMs = 60_000) { compose.onAllNodes(hasContentDescription("Search music")).fetchSemanticsNodes().isNotEmpty() }
+        openMode(AppMode.MUSIC_EDITOR)
+        compose.waitFor("the Music Editor's home") { shows("Edit a song from your library") }
+        compose.onNode(hasText("Edit a song from your library")).performClick()
+        compose.waitFor("the tones among the songs to pick", timeoutMs = 60_000) { shows(soundTitle) && shows("$soundTitle two") }
+        compose.onAllNodes(hasText(soundTitle) and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the editor's tools", timeoutMs = 60_000) { shows("Select all") }
+
+        // The page's last line brings its last rows into view; a button in a row is then scrolled to sideways.
+        fun press(label: String) {
+            compose.onNode(hasText("never change the original file", substring = true)).performScrollTo()
+            compose.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        }
+        val name = "$soundTitle two.wav"
+        press("Under: from your library")
+        compose.waitFor("the songs to choose from", timeoutMs = 60_000) { shows("$soundTitle two") && !shows("Select all") }
+        compose.onAllNodes(hasText("$soundTitle two") and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the editor to say what is under", timeoutMs = 60_000) { shows("Under it: $name, from 0:00.0, at 50 %, its ends faded.") }
+        // A sound under the edit does not make it longer.
+        assertTrue(shows("0:00.0 / 0:03.0"))
+
+        press("Level")
+        compose.waitFor("the level dialog") { shows("Level of the sound under this one") }
+        compose.onNode(hasContentDescription("Level of the sound under this one")).performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
+        compose.waitFor("the dialog to say what was chosen") { shows("100 %") }
+        compose.onNode(hasText("Apply")).performClick()
+        compose.waitFor("the new level") { shows("Under it: $name, from 0:00.0, at 100 %, its ends faded.") }
+        press("Repeat off")
+        compose.waitFor("it to repeat") { shows("Under it: $name, from 0:00.0, at 100 %, repeating to the end, its ends faded.") }
+        press("Fade ends on")
+        compose.waitFor("its ends not to fade") { shows("Under it: $name, from 0:00.0, at 100 %, repeating to the end.") }
+        // Taken away, and brought back by Undo.
+        press("Remove")
+        compose.waitFor("nothing under") { !shows("Under it: ", substring = true) }
+        compose.onNode(hasText("Undo")).performClick()
+        compose.waitFor("it to be back") { shows("Under it: $name, from 0:00.0, at 100 %, repeating to the end.") }
+
+        compose.onNode(hasText("Export") and hasClickAction()).performClick()
+        compose.waitFor("the export dialog") { shows("Export the edited sound") }
+        compose.onNode(hasText("WAV (uncompressed, exact)")).performClick()
+        compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
+        assertTrue("length ${made.durationMs} ms", made.durationMs in 2_900L..3_100L)
+        assertEquals(44L + 3 * 44_100 * 4, made.sizeBytes)
+    }
+
+    @Test
     fun aVideoIsShortenedAndExportedAsANewFile() {
         val file = TestMedia.scratch(appContext, "convert-clip.mp4")
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 180))

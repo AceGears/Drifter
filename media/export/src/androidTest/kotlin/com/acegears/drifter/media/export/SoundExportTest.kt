@@ -15,6 +15,7 @@ import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
+import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.testing.TestMedia
 import com.acegears.drifter.media.dsp.EffectSettings
@@ -311,6 +312,36 @@ class SoundExportTest {
         val joined = AudioEditor.appendSource(AudioEditor.initial(rate, channels, frames.toLong()), listOf(firstPart()), remembered)
         val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV).copy(audioEdit = joined), TestMedia.scratch(context, "refused.wav")) {}
         assertTrue("export: $outcome", outcome is ExportOutcome.Failed && outcome.message.contains("tone-high.wav") && outcome.message.contains("has changed"))
+    }
+
+    @Test
+    fun aSecondSoundIsMixedUnderTheFirstFromWhereItIsPut() = runBlocking {
+        val (_, high) = secondSound()
+        // Half a second in, at half its loudness, without fades: the higher tone under the second half.
+        val under = AudioEditor.setUnder(AudioEditor.initial(rate, channels, frames.toLong()), UnderTrack(high, startFrame = frames / 2L, level = 0.5f, fades = false))
+        val output = TestMedia.scratch(context, "under.wav")
+        val outcome = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV).copy(audioEdit = under), output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        val bytes = output.readBytes()
+        val info = Wav.parse(bytes.copyOfRange(0, Wav.HEADER_BYTES))!!
+        // The sound is as long as it was.
+        assertEquals(frames * channels * 2L, info.dataBytes)
+        val all = ShortArray((info.dataBytes / 2).toInt())
+        ByteBuffer.wrap(bytes, Wav.HEADER_BYTES, all.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(all)
+        // Before the second sound begins, nothing is changed.
+        assertArrayEquals(samples.copyOfRange(0, samples.size / 2), all.copyOfRange(0, samples.size / 2))
+        // From there on, what was added to each channel is the second sound: its pitch, half its 16 000, the same in both.
+        val addedLeft = ShortArray(frames / 2) { (all[(frames / 2 + it) * channels] - samples[(frames / 2 + it) * channels]).toShort() }
+        val addedRight = ShortArray(frames / 2) { (all[(frames / 2 + it) * channels + 1] - samples[(frames / 2 + it) * channels + 1]).toShort() }
+        assertEquals(880.0, hertz(addedLeft), 10.0)
+        assertTrue("loudest added ${loudest(addedLeft)}", loudest(addedLeft) in 7_400..8_600)
+        assertArrayEquals(addedLeft, addedRight)
+
+        // A sound under the edit that has changed since is refused by name, like any other file of it.
+        val changed = AudioEditor.setUnder(AudioEditor.initial(rate, channels, frames.toLong()), UnderTrack(high.copy(frames = high.frames - 2)))
+        val refused = AudioEditExporter(pcm).run(secondHalf(AudioFormat.WAV).copy(audioEdit = changed), TestMedia.scratch(context, "under-refused.wav")) {}
+        assertTrue("export: $refused", refused is ExportOutcome.Failed && refused.message.contains("tone-high.wav") && refused.message.contains("has changed"))
     }
 
     @Test

@@ -42,6 +42,8 @@ data class AudioEdit(
     val tone: EffectSettings = EffectSettings(),
     /** The files the source is made of, in order, once there is more than the project's one clip; see [AudioSources]. */
     val parts: List<AudioPart> = emptyList(),
+    /** A second sound mixed under the whole; null means none. */
+    val under: UnderTrack? = null,
 ) {
     val frames: Long get() = segments.sumOf { it.frames }
     val durationMs: Long get() = if (sampleRate <= 0) 0 else frames * 1000 / sampleRate
@@ -85,6 +87,12 @@ object AudioEditor {
             segments = tidy(edit.segments + AudioSegment(edit.sourceFrames, edit.sourceFrames + length)),
             parts = parts + added,
         )
+    }
+
+    /** Puts a second sound under the edit, changes it, or (null) takes it away. An empty sound changes nothing. */
+    fun setUnder(edit: AudioEdit, track: UnderTrack?): AudioEdit {
+        val clean = if (track == null) null else UnderTracks.sanitize(track) ?: return edit
+        return if (clean == edit.under) edit else edit.copy(under = clean)
     }
 
     fun setSmoothCuts(edit: AudioEdit, smooth: Boolean): AudioEdit = if (smooth == edit.smoothCuts) edit else edit.copy(smoothCuts = smooth)
