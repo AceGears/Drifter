@@ -69,8 +69,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion` + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), shared components |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade` + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -623,6 +623,29 @@ renderer is the music visualizer:
   default: it is part of those themes, faint by rule, and rests by itself). On the
   emulators animations are off, so the app's own layer stands still there; that it
   moves is tested on the drawing (`AmbienceDrawingTest`).
+- **A background picture.** Settings → Appearance → Background picture: the user
+  chooses a picture in Android's own chooser; Drifter keeps read access to that one
+  document and stores its address (`UserPreferences.backgroundPicture`), and gives the
+  access back when the picture is removed or replaced. The picture is only read,
+  never copied or changed. `loadBackdrop` (`:core:designsystem`, through Coil, so the
+  right way up) reads it no larger than a screen needs (long side at most 1600) and
+  takes the colours of a copy 256 across. **The shade:** `BackdropShade.needed` (pure,
+  tested on all twelve themes' colours) is the smallest share of the theme's
+  background colour over the picture, in hundredths and one more for the screen's own
+  rounding, from which on primary and secondary text keep 4.5 and the accent 3 over
+  **every** sample; the picture's worst part decides for the whole of it, so a white
+  picture under a dark theme is covered by about four fifths and a dark one not at
+  all. Colours that fail on the plain background get all of it (the picture is not
+  shown). `BackdropLayer` draws the picture's middle cropped to fill
+  (`BackdropCrop`, pure, tested), then the shade, where the ambience is drawn and **in
+  its place** (the two together would be more than the words were checked against);
+  it is hidden until the shade is known and again whenever the theme's colours change
+  (the Adaptive Artwork accent changes with the track). Not drawn in high contrast.
+  A picture that can no longer be read draws nothing and Settings says so
+  (`backdropName` asks the same question the loader does). What the rule does not
+  see: a detail finer than a 256th of the picture's width, and colours the screen
+  makes between two neighbouring points when it scales the picture. Text on cards
+  and bars is not affected: they are not see-through.
 - Not built: a full-screen visualizer. The
   Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
@@ -711,7 +734,9 @@ renderer is the music visualizer:
   Read the result back from Android after asking: with a selection, "all videos" comes
   back refused.
 - A subtitle file is opened through the system picker; Drifter keeps read access to that
-  one document (persistable URI permission) so it can be reopened with the video.
+  one document (persistable URI permission) so it can be reopened with the video. A
+  background picture is kept the same way, and that access is given back when the
+  picture is removed or replaced (§15).
 - Writing: only new files, from an export, a recording or a picture saved from a video
   (Pictures/Drifter). Either a new MediaStore entry in
   `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
@@ -877,7 +902,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 108 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 112 tests; on Android 8.0
   and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -934,7 +959,15 @@ Rules learnt in the phase 13 audit:
     images are of the same kind and have no limit of their own either. Android 10 was
     also where the preview's unexplained failures and Android 9 where a hung run were
     seen; whether those came from the lack of memory is not established.
-    "OutOfMemoryError" in a job's log: read the limit first.
+    "OutOfMemoryError" in a job's log: read the limit first. **With the setting in
+    place the Android 10 image once gave 16 MB all the same** ("heap 576m" in the
+    job's log, "growth limit 16777216" in its tests, in a run that changed only
+    documents). The likely reason: on the images up to Android 10 the emulator hands
+    the setting over through a service that starts beside Android's first process,
+    which keeps the built-in 16 MB when it is the quicker one. The script now becomes
+    root on those images, starts Android's processes again once the setting is there,
+    and gives root up again; it also says so in capitals when a run's results name
+    that limit. This is a remedy for a cause that was reasoned, not observed.
   - A failing test's message can hold characters XML refuses (Drifter's saved settings
     use U+001F); Gradle then cannot read its own results and the job seems to have run
     nothing. `tools/summarize-android-tests.py` takes them out before reading. "Passed 0"
@@ -958,6 +991,9 @@ Rules learnt in the phase 13 audit:
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
+  - A picture file for a test is made with `Bitmap.compress` into the app's cache
+    folder and handed over as a `file:` address (`BackdropTest`): Coil reads it like a
+    chosen document, on every Android version, without the media library.
   - What is on screen can be read as a picture (`captureToImage` on the root, as
     `SettingsTest` does for the ambience): because the emulator's animations are off,
     Drifter's decoration stands still and the same screen gives the same picture twice.
@@ -1029,9 +1065,9 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (482 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 108
-instrumentation tests pass (75 on Android 9 and 71 on 8.0, the rest skipped) and the minified build
+is verified (495 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 112
+instrumentation tests pass (79 on Android 9 and 75 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1123,6 +1159,9 @@ See `documentation/known-limitations.md`.
 | A chosen accent is adjusted, never refused | Any colour can be picked; contrast is kept by moving it only as far as needed |
 | A theme's ambience is drawn into one layer that is laid on at a fixed, small opacity | The rule "never more than 0.16 of the background" then holds whatever is drawn and however marks overlap, and one script can check every theme's text against it. The price: an ambience cannot be made stronger for one theme without a new rule, and a full-screen layer is composited on every frame it moves |
 | Theme ambience on by default, and standing still rather than gone when movement is off | The themes are named for it; it is faint by rule and stops by itself with animations off, reduced motion, battery saver, heat or heavy work. Standing still keeps the theme's look without a single frame asked for. The price: with reduced motion a still pattern remains behind the screens until the setting is switched off |
+| One shade over the whole background picture, decided by its worst part | Readable words are promised, not hoped for: the figure comes from a tested rule and holds wherever a word happens to lie. The price: one bright corner dims the whole picture, and a picture that fights the theme is mostly covered. A shade that followed the picture from place to place would show more of it and could promise less |
+| A background picture takes the ambience's place | Text over each was checked alone; both at once would be a third case nobody checked. The price: no embers over one's own picture |
+| The background picture is kept by its address and Android's read permission, never copied | "Original media is never modified" and nothing of the user's is duplicated in Drifter's storage; removing it leaves nothing behind. The price: a picture that is moved or deleted is gone from Drifter too, and Settings can only say so |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1159,7 +1198,8 @@ renamed as a whole (version 7), and for the video player a sleep timer, steps of
 frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
 Stage D (the known problems that can be fixed from here; see the roadmap) came before the
 last of those. Stage C4, the looks, is under way: the four remaining visualizer styles
-and theme ambience are done; a custom background is next.
+theme ambience and a background picture of the user's are done; a full-screen
+visualizer, saved themes and a font size are next.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1193,8 +1233,8 @@ and theme ambience are done; a custom background is next.
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
 11. Phase 12 leftovers: full-screen visualizer
-   (the four remaining styles and theme ambience are done); custom
-   backgrounds, fonts, font size, saved custom themes, restore defaults; per-output
+   (the four remaining styles, theme ambience and a background picture are done);
+   fonts, font size, saved custom themes, restore defaults; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder

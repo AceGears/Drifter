@@ -7,7 +7,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 108 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 112 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -28,12 +28,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 108
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 112
   tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 108 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 112 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -352,7 +352,21 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - A chosen accent colour is adjusted where needed to stay readable, so on some themes it is
   lighter or darker than the swatch suggests. The Adaptive Artwork theme ignores it. The
   home-screen widget has its own accent setting and does not follow it.
-- No custom background, font, font size or saved custom theme.
+- A background picture is shown behind the four modes only, cropped to fill the screen
+  from its middle (which part is seen cannot be chosen), in place of a theme's ambience,
+  and not in high contrast. **How much of it is seen is decided by its worst part for
+  the theme**: one bright corner under a dark theme, or one dark corner under Pure
+  Light, dims the whole picture; a white picture under a dark theme is covered by about
+  four fifths. There is no setting to show more of it at the cost of readable words.
+  The promise (text at 4.5 to 1, the accent at 3 to 1) is about a copy of the picture
+  256 points across: a brighter detail finer than that, and the in-between colours a
+  screen makes when it scales a picture, are not seen by the rule. A picture that is
+  moved or deleted, or whose access Android takes back, is no longer shown; Settings
+  says so, and it has to be chosen again. It is read at most 1600 points on its long
+  side, so on a large screen it is enlarged. A test cannot press Android's chooser:
+  the loader, the shade, the drawing and the Settings row are tested, the app's own
+  screen with a chosen picture is not. Nobody has seen it.
+- No font, font size or saved custom theme of Drifter's own.
 
 ## Privacy, accessibility and performance
 

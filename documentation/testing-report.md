@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 482 unit tests of its
-pure logic; 108 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 495 unit tests of its
+pure logic; 112 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 482, all passing
+## 1. Unit tests: 495, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -40,13 +40,14 @@ tests". In short:
 | Sound analysis and visualizer smoothing | 27 |
 | Where the moving visualizers are at a clock's reading: particles spread round the circle and flying out, a record's turn and its running up and down, waves of light; the twelve styles' saved names | 7 |
 | Where a theme's ambience is at a clock's reading: the scattering, embers rising and swaying and starting again, stars that twinkle out of step and never go out, aurora bands in the upper half that drift slowly and lie one under another, ripples that widen and fade, the scan line's sweep, grain that holds for a moment and is elsewhere the next; the largest opacity and the strength held to 0..1 | 8 |
+| The shade over a background picture: the picture alone at none and the background at all of it, channel by channel; none for a picture like the background or no picture; most of it for a white picture under light text and for a black one under dark text; the worst part decides; on all twelve themes and six kinds of random picture the rule holds at the shade given and at every deeper one, and two steps less breaks it; no theme hides its worst picture by more than 0.95; all of it when the colours fail by themselves. The part of a picture that fills an area: whole when the shapes agree, the same lost from both sides or from top and foot, always inside the picture | 13 |
 | Performance policy; small rules; fitting a label; media access; high-contrast colours | 28 |
 | Video Editor tools: clip volume, fades, speed, turn, flip, crop; transitions; text | 64 |
 | Music Editor tools: the FLAC opening, length and a block written plainly; tempo and pitch (stretcher, resampler, the edit's length, the file format); smoothing at cuts; the equalizer on an edit and its words; joined files (parts, the joined source and its conversions, the joined outline, the file format); a second sound under the edit (its ranges, the mix, repeat, fades, the limit, the file format, its words) | 86 |
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 108, all passing
+## 2. Instrumentation tests on emulators: 112, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -54,17 +55,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 71 | 37 | yes |
-| Android 9 (API 28) | default | 75 | 33 | yes |
-| Android 10 (API 29) | default | 108 | 0 | yes |
-| Android 11 (API 30) | ATD | 108 | 0 | yes |
-| Android 12 (API 31) | ATD | 108 | 0 | yes |
-| Android 13 (API 33) | ATD | 108 | 0 | yes |
-| Android 14 (API 34) | ATD | 108 | 0 | yes |
-| Android 15 (API 35) | ATD | 108 | 0 | yes |
-| Android 16 (API 36) | ATD | 108 | 0 | yes |
-| Android 17 (API 37) | ATD | 108 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 108 | 0 | yes |
+| Android 8.0 (API 26) | default | 75 | 37 | yes |
+| Android 9 (API 28) | default | 79 | 33 | yes |
+| Android 10 (API 29) | default | 112 | 0 | yes |
+| Android 11 (API 30) | ATD | 112 | 0 | yes |
+| Android 12 (API 31) | ATD | 112 | 0 | yes |
+| Android 13 (API 33) | ATD | 112 | 0 | yes |
+| Android 14 (API 34) | ATD | 112 | 0 | yes |
+| Android 15 (API 35) | ATD | 112 | 0 | yes |
+| Android 16 (API 36) | ATD | 112 | 0 | yes |
+| Android 17 (API 37) | ATD | 112 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 112 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -86,7 +87,8 @@ encoded with the emulator's H.264 encoder.
 | `VideoEndToEndTest` | 9 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library. Second: from a video's menu a new playlist is made with that video in it (shown ticked); the Playlists tab lists it with "1 video"; opened, it shows the video, which plays from there; taken out, the playlist is empty; deleted after its question, it is gone and the video is still in the library. Third: with a subtitle file kept for the video (written by the test where a chosen file is kept), the player reads it, its timing is set half a second later, the player is left, and on opening the video again the file and "0.5 s later" are both there; the timing is reset and the file forgotten. Fourth: the sleep timer's button opens its choices; with 15 minutes chosen the button says "Stops in 15 min"; with Off chosen it says the timer is off. Fifth: in a player of the test's own, built as the app builds its one, a timer of a second and a half pauses the playing video where it is (not at its end, and time stands still after); a timer taken off before it is over pauses nothing. Sixth: a step of one frame from the player's buttons pauses the playing video. Seventh: in a player of the test's own, three steps forward from one second land where the rule says (a tenth of a second on), a step back lands a frame earlier, the video stays paused, and a step back at the start stays at the start. Eighth: a picture saved at one second and one at six seconds are two new JPEG files in Pictures/Drifter named after the video and the moment, 320 × 240, the first dark and the second light (the test's video grows brighter); the same moment saved again is one more file, and the video's own file is unchanged. Ninth: "Save picture" in the player pauses the video, and the player says where the picture went; the file is there |
 | `EditAndExportEndToEndTest` | 7 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Again with two library sounds of different kinds: the second is chosen from the library's list inside the editor and joined; the screen says what the edit is made of and how long it is; Undo and Redo take the sound away and bring it back; the export is the two lengths together, exact in size. Again with the second sound put under the first: the screen says what is under and the length does not change; its level is set by a slider, repeat is switched on and the fades off, each said in words; Remove takes it away and Undo brings it back; the export is as long as the first sound, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `AmbienceDrawingTest` | 2 | Each of the six kinds of ambience is drawn into a picture of the test's own in its theme's colours: it draws at least a hundred points, is another picture a second and a half later and the same picture at the same clock, and no point is covered by more than the rule (0.16, one step of 255 allowed for rounding); a theme without ambience draws nothing |
-| `SettingsTest` | 7 | With the Cybernetic theme chosen through Settings, the screen behind the Music Editor's home is read as a picture: switching "Theme ambience" off changes more than a hundredth of the screen's points, and switching it on again gives the first picture back (fewer than a tenth as many points differ); the switch starts on, is switched off, is still off after a rebuild, and is switched on again; tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
+| `BackdropTest` | 3 | Three picture files made by the test (bright, dark, half white and half black) are read by the app's loader (a copy 256 across gives the samples); for each of the twelve themes the picture that fights its text gets at least half the shade, the one that suits it at most a fifth, the half-and-half one about as much as the worse; each is drawn at its shade over the theme's background into a picture of the test's own, and at every point drawn both texts have at least 4.5 and the accent at least 3, and no point is see-through. A picture of three upright bands fills a square area with its middle band, unstretched, and with all of the shade nothing of it is left. A file 3000 across is read at 600 to 1500 in its own shape; a file that is not there and a file of words are not read, and Settings' own question about them gets the same answer |
+| `SettingsTest` | 8 | The Background picture row says none is chosen and offers to choose one, with nothing to remove; with the Cybernetic theme chosen through Settings, the screen behind the Music Editor's home is read as a picture: switching "Theme ambience" off changes more than a hundredth of the screen's points, and switching it on again gives the first picture back (fewer than a tenth as many points differ); the switch starts on, is switched off, is still off after a rebuild, and is switched on again; tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
 | `LoudnessTagsTest` | 3 | Two FLAC files made in the test hold the same tone; one is tagged as 12 dB too loud. Played one after the other through the music player's own sound path, with "every track equally loud" the tagged one is heard at a quarter of the level (within 0.012 of 0.092) and the untagged one after it as recorded (0.366); with the setting off both are heard as recorded. Third: the same figures written as an ID3 tag in front of the file (the kind MP3 files carry, names in lower case) turn the track down to the same quarter. Skipped on Android 8.0, where the player has no FLAC decoder |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextWithMediaTest` | 2 | At 200 % font size, with a sound open: Now Playing, the queue, the equalizer (switched on), the lyrics and the sound editor; with a video open: the video player paused, its speed, subtitle and sleep-timer sheets, the Video Editor with a clip selected and each of its six panels. Each is scrolled through without touches; none of Drifter's own text may be cut off (a track's artist line and the test's file names may), and every screen must have been reached |
