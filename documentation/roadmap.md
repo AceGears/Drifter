@@ -97,7 +97,7 @@ drawing, then a test that draws into a picture of its own and measures what can 
 | C4.3 | A background picture of the user's behind the four modes: chosen in Android's chooser, only read, under the smallest shade at which text keeps 4.5 and the accent 3 over every part of it; in the ambience's place; not in high contrast | done: 13 unit tests (the rule on all twelve themes; the crop); 4 emulator tests (every theme's shade for a bright, a dark and a half-and-half picture made by the test, and what is drawn measured point by point; crop to fill; a large and an unreadable file; the Settings row). Not reached by a test: the chooser, and so the app's own layer with a picture chosen. Never seen by anyone |
 | C4.4a | A text size of Drifter's own (85, 100, 115, 130 %) on top of the phone's font size, together never past twice the normal size | done: 6 unit tests; an emulator test that the words on screen really are larger, that the choice is remembered and that it is put back. Widgets and notifications keep the phone's size |
 | C4.4b | The visualizer with the screen to itself, opened from Now Playing in its place, closed by its button or Back, saying why when nothing moves | done: an emulator test draws every style at a full screen's size; the end-to-end test opens it, reads why it rests (animations are off on the emulator) and the name of what plays, and closes it both ways. Never seen moving on a screen |
-| C4.4c | Saved custom themes: a named set of theme, accent, corners, ambience, background picture and text size | next |
+| C4.4c | Saved looks: the theme, accent, corners, ambience, text size and background picture kept under a name; taken up in one step, renamed, deleted | done: 10 unit tests (names, the limit of twelve, the look in use, lenient text, when a picture's access may be given back); an emulator test saves the look in use, changes theme and text size, takes the look up again and sees both back, renames it and deletes it. Stage C4 is done |
 
 ## Stage D — the known problems and limitations, sorted (30 December)
 
@@ -178,7 +178,15 @@ stable debug key are the owner's to create or approve.
 3. **Player features**: crossfade, ReplayGain, video playlists, tag editing, and the
    players' other leftovers (§28 items 4–7).
 4. **Looks**: theme ambience, the four remaining visualizer styles, a full-screen
-   visualizer, custom backgrounds, fonts and saved themes.
+   visualizer, custom backgrounds, fonts and saved themes. **Done as a first whole version
+   of each but one** (the steps in the table above, 2026-12-30). Left: a font of Drifter's
+   own, restoring the defaults in one step, a visualizer timing per sound output, and
+   everything about how any of it looks, which nobody has seen.
+
+**After stage C** (the four the owner named, each done as a first version): what can
+still be done from here is D1.10, D1.11 and the rest of D1.13 above, then the leftovers
+in `CLAUDE.md` §28 in the specification's own priority order. Everything in D2 waits
+for a phone or a person, everything in D3 for the owner.
 
 Each step ends the way the phases did: pure logic written test-first, every CI job read
 (the emulator jobs by their logs), and `feature-completion.md`, `known-limitations.md` and

@@ -69,7 +69,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -664,7 +664,23 @@ renderer is the music visualizer:
   through `LocalDensity`'s font scale, so everything given in sp inside the theme
   follows, dialogs and sheets included. Not reached: widgets, notifications and the
   widget's settings screen, which keep the phone's size.
-- Not built: saved custom themes. The
+- **Saved looks.** A look (`Look`, `:core:common`) is what makes up how Drifter looks:
+  theme, chosen accent, corners, ambience on or off, text size and the background
+  picture's address. `SavedLooks` (pure, tested) holds the rules: names tidied, and
+  refused with a reason when empty or taken; at most twelve; which saved look is
+  exactly the look in use; the list as text (`MiniJson`; what cannot be read is
+  dropped or falls back, nothing fails). They are one string in DataStore
+  (`UserPreferences.savedLooks`, no database change); taking one up is **one write**
+  (`UserPreferencesRepository.applyLook`), so half a look is never shown. **A look
+  refers to its picture and copies nothing**, so Drifter's read access to a picture
+  is given back only when neither the background nor any saved look refers to it
+  (`SavedLooks.mayGiveBack`; every place that lets go of a picture asks it:
+  `SettingsViewModel.giveBackIfUnused`). A look whose picture can no longer be read
+  is taken up all the same, and the Background picture row says the picture cannot
+  be read. Settings → Appearance → Saved looks. **A new part of the look (a new
+  appearance setting) belongs in `Look`, `applyLook`, the codec and `UserPreferences.look`.**
+- Not built: a font of Drifter's own, restoring the defaults in one step, a visualizer
+  timing per sound output. The
   Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
 
@@ -920,7 +936,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 114 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 115 tests; on Android 8.0
   and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
@@ -1089,9 +1105,9 @@ As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (501 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 114
-instrumentation tests pass (81 on Android 9 and 77 on 8.0, the rest skipped) and the minified build
+is verified (511 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 115
+instrumentation tests pass (82 on Android 9 and 78 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1188,6 +1204,9 @@ See `documentation/known-limitations.md`.
 | The background picture is kept by its address and Android's read permission, never copied | "Original media is never modified" and nothing of the user's is duplicated in Drifter's storage; removing it leaves nothing behind. The price: a picture that is moved or deleted is gone from Drifter too, and Settings can only say so |
 | Drifter's text size is a factor on the phone's font size, applied through the density | One place, every text follows, and the phone's own setting keeps working on top of it. Capped at twice the normal size together: that is what the screens were checked at. The price: at 100 % it is the phone's size, not a size of Drifter's choosing, and widgets and notifications are outside it |
 | The full-screen visualizer takes Now Playing's place instead of lying over it | Nothing covered stays pressable or readable by a screen reader, and one frame loop serves both. The price: Now Playing's controls are not on screen while it is open |
+| Saved looks as one string in DataStore, written by a tested codec, not a database table | They are settings, a dozen at most, read and written whole; a table would have been a migration for a list nothing queries. The price: the list is rewritten on every change, and a damaged string loses what cannot be read of it |
+| A saved look refers to its background picture; the read access is kept while anything refers to it | Nothing of the user's is copied into Drifter, and a look stays whole for as long as the picture exists. The price: Drifter holds read access to pictures that are only in saved looks, until those looks are deleted |
+| A name that is taken is refused in the dialog; only a name Drifter offers itself gets a number | The user's own word is never changed behind their back. The price: one more thing a dialog can say no to |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1223,9 +1242,14 @@ timing (database version 5), track details edited in Drifter (version 6) and alb
 renamed as a whole (version 7), and for the video player a sleep timer, steps of one
 frame and a picture saved as a new file are done: stage C3 is done as the owner named it.
 Stage D (the known problems that can be fixed from here; see the roadmap) came before the
-last of those. Stage C4, the looks, is under way: the four remaining visualizer styles
-theme ambience, a background picture of the user's, a text size of Drifter's own and
-the visualizer with the screen to itself are done; saved custom themes are next.
+last of those. Stage C4, the looks, is done as the owner named it: the four remaining
+visualizer styles, theme ambience, a background picture of the user's, a text size of
+Drifter's own, the visualizer with the screen to itself and saved looks. **With it the
+four building stages the owner named are each done as a first version.** What the roadmap
+still holds that can be done from here: rounded widget corners on Android 8 to 11
+(D1.10), the tests against the minified build (D1.11), and of D1.13 a search in Settings,
+dragging in the queue, project thumbnails and embedded artwork; after those, the
+inventory below.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1259,8 +1283,8 @@ the visualizer with the screen to itself are done; saved custom themes are next.
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
 11. Phase 12 leftovers (the four remaining styles, theme ambience, a background picture,
-   a text size and the full-screen visualizer are done):
-   fonts, saved custom themes, restore defaults; per-output
+   a text size, the full-screen visualizer and saved looks are done):
+   fonts, restore defaults; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder
