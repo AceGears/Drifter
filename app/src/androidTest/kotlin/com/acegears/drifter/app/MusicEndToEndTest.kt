@@ -346,12 +346,30 @@ class MusicEndToEndTest {
             compose.onAllNodes(hasText(title, substring = true) or hasContentDescription(title, substring = true)).fetchSemanticsNodes().size >= 2
         }
         // The queue is a sheet in its own window: the phone's Back key closes it, then Now Playing.
-        // The sheet must be seen to have gone before Back is pressed again (its button under it
-        // is on screen all along, and once, on Android 16, two presses in a row closed neither).
+        // On Android 16 a press has, three times now, left the sheet open (the first time two
+        // presses in a row). Whether that is the app's doing is not known, so a press that does
+        // nothing is written down with what could be seen of the windows, and pressed again as
+        // a person would; three presses that all do nothing fail the test.
         compose.waitFor("the queue's sheet") { says("Close sheet") }
-        Espresso.pressBack()
-        compose.waitFor("the queue to close") { !says("Close sheet") && says("Show queue") }
-        Espresso.pressBack()
+        var presses = 0
+        val unanswered = StringBuilder()
+        while (says("Close sheet") && presses < 3) {
+            presses++
+            Espresso.pressBack()
+            val until = System.currentTimeMillis() + 5_000
+            while (says("Close sheet") && System.currentTimeMillis() < until) Thread.sleep(250)
+            if (says("Close sheet")) {
+                var focused = false
+                scenario.onActivity { focused = it.hasWindowFocus() }
+                unanswered.append("Press $presses of Back left the queue's sheet open five seconds later; the activity's own window had the focus: $focused. ")
+            }
+        }
+        assertTrue("three presses of Back did not close the queue's sheet. $unanswered On screen: ${compose.screenText()}", !says("Close sheet"))
+        if (unanswered.isNotEmpty()) {
+            TestMedia.writeReport(appContext, "back-and-the-queue.txt", "Android ${android.os.Build.VERSION.RELEASE}. ${unanswered}Press $presses closed it.")
+        }
+        // A press that was only late may have closed Now Playing as well.
+        if (says("Show queue")) Espresso.pressBack()
         compose.waitFor("the music home after Now Playing") { !shows("Now playing") && says("Search music") }
 
         // A widget on the home screen shows the same sound, and its Play button plays it.
