@@ -47,20 +47,20 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
-| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
-| `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
+| `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
@@ -236,11 +236,27 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   `VideoPlayerViewModel`, and hand over a `SurfaceView` with `attach`/`detach`.
 - The video list is **not** in Room. `VideoRepository` reads MediaStore into memory and
   re-reads on change; Room's `video_state` table holds only what the user did (position,
-  completed, last played, favourite, hidden, chosen subtitle file), keyed by video id.
+  completed, last played, favourite, hidden, chosen subtitle file and that file's timing),
+  keyed by video id.
 - Progress is saved by the controller: on pause, on moving to another video, at the end,
   on close and every 5 s. `VideoResume` (pure, tested) decides where to start and what
   "finished" means. Next and previous (`step`) look up the target's saved place first and
   seek there; a video that follows by itself starts from its beginning.
+- **Playlists.** A video playlist is a named list of video ids in the user's order
+  (`video_playlists`, `video_playlist_items`; `VideoPlaylistRepository`; rules in
+  `VideoPlaylists`, pure, tested). It is what the specification calls both a playlist and
+  a custom collection: there is one kind. Every change (add, take out, move) works out
+  the new list and writes it back whole in one transaction, one change at a time, so
+  places are always 0, 1, 2 …. A video that is not in the library for now (deleted,
+  hidden, in a folder left out) keeps its place and is not shown; the playlist says how
+  many are missing. Playing from a playlist hands the player that list, so next and
+  previous follow it. Made from the Playlists tab or a video's menu, whose dialog is
+  ticks that act at once (what was done shows in the tick; no message). Deleting asks
+  and deletes the list only.
+- **A subtitle file's timing is kept with its video** (`video_state.subtitle_delay_ms`):
+  written whenever it is changed, read back with the file when the video opens, set to
+  none when another file is chosen or the file is forgotten. Subtitles inside the video
+  cannot be re-timed, so there is nothing to keep for them.
 - Picture size, zoom and pan are one calculation, `VideoFrame.place` (pure, tested); the
   `SurfaceView` is laid out at the resulting rectangle. Never use `graphicsLayer` on it.
 - Gestures: `Modifier.videoGestures` (taps, then drags and pinch, in that order so a drag
@@ -760,8 +776,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 78 tests; on Android 8.0
-  and 9 sixteen are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 82 tests; on Android 8.0
+  and 9 eighteen are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -782,6 +798,14 @@ Rules learnt in the phase 13 audit:
     comments, checked once against ffmpeg): nothing on a phone writes tags. What the
     player's sound path does to a sound is measured by playing through `DrifterRenderers`
     in a player of the test's own and reading a `VisualizerTap` (`LoudnessTagsTest`).
+  - A test cannot press Android's file chooser. What a chosen file leads to is tested by
+    writing the choice where the app keeps it: a second `Room` connection to the app's own
+    `drifter.db` (same migrations), opened once the app has its database open, used for
+    one write and closed (`VideoEndToEndTest`, the subtitle file). A video paused by the
+    test cannot end under it, and a paused player keeps its controls on screen.
+  - A migration that changes a table is tested from a file in the old shape: the table
+    is rebuilt without the new column by plain SQL (old SQLite cannot drop a column), the
+    version set back, and the file opened by the app's code (`DatabaseTest`).
   - A picture's direction is tested with `TestMedia.writeVideo(quadrants = true)` and
     `TestMedia.quarterBrightness`; an exported file's size with `TestMedia.shownSize`
     (Transformer writes an upright picture lying down with a turn recorded in the file).
@@ -858,9 +882,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (437 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 78
-instrumentation tests pass (62 on Android 9 and 59 on 8.0, the rest skipped) and the minified build
+is verified (444 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 82
+instrumentation tests pass (64 on Android 9 and 61 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -913,6 +937,10 @@ See `documentation/known-limitations.md`.
 | Export to a working file, then copy to its destination | Transformer writes to a path; MediaStore and picked documents are streams. Costs twice the space for a moment |
 | Export in a foreground service, queue in the database | An export must outlive the screen, and an interrupted one must be visible and repeatable after a restart |
 | Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
+| Database version 5 with a hand-written migration | Adds the two video playlist tables and one column (a subtitle file's timing) to `video_state`; existing rows keep everything and get "no delay". Tested from a version 4 file with a row in it |
+| A schema change comes with the code that uses it, not ahead of it | Version 5 could have carried a table for edited track details too; it would have been a table nothing reads. Nothing has been released that a later version 6 would inconvenience: every build is a debug build installed afresh (§28 item 15) |
+| One kind of video list, called a playlist, for the specification's "playlists" and "custom collections" | Both are a named set of videos chosen by hand; a second kind that differed only in having no order would be a second screen for the same thing |
+| A playlist's videos are written back as a whole list | Places never have gaps or doubles whatever was done, with no renumbering code to get wrong; lists are short. The price: a write per change touches every row of that playlist |
 | Tempo and pitch as one last stage over the whole edited sound, not a property of a piece | Cuts, selections, the waveform and every existing edit keep meaning what they meant; one stretcher and one resampler, pure and measured, serve preview and export. The price: no speed for a part only |
 | An edit's equalizer is the player's own chain and settings | One equalizer to trust and test; a setting made by ear in the player means the same in the editor. The price: `:core:common` now depends on `:media:dsp` |
 | Between tracks a fade out and a fade in, inside the player's own audio processor, not a crossfade with a second player | Exact to the sample, no second player to keep in step, nothing added to what can fail in playback, and its curve is pure and tested. The price: the two tracks are never heard together, which is what "crossfade" usually means, and it is named for what it is |
@@ -970,8 +998,8 @@ clips, text) is done. Stage C2 (the Music Editor's tools) is under way: FLAC out
 tempo and pitch, the equalizer on an edit, smoothing at cuts, joining files and a second
 sound under the first are done, which is stage C2 as the owner named it (OGG output is
 left: possible, not built). Stage C3, the players' features, is under way: the fade
-between tracks and loudness from ReplayGain tags are done; next is C3.3 (database
-version 5: video playlists and the saved subtitle delay).
+between tracks, loudness from ReplayGain tags, video playlists and the kept subtitle
+timing (database version 5) are done; next is C3.4 (track details edited in Drifter).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -984,9 +1012,10 @@ version 5: video playlists and the saved subtitle delay).
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
    corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real
    launchers.
-6. Phase 7 leftovers: picture enhancement (spec §7.7), video playlists and collections,
+6. Phase 7 leftovers: picture enhancement (spec §7.7), (video playlists and the kept
+   subtitle timing are done; drag-and-drop order and adding several videos at once are not),
    multi-select, background audio for video, screenshots, chapters, frame stepping,
-   thumbnail seek preview, audio delay, sleep timer, saved subtitle delay, subtitle fonts,
+   thumbnail seek preview, audio delay, sleep timer, subtitle fonts,
    partial media access on Android 14+.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;

@@ -21,7 +21,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 |---|---|---|---|
 | Music playback | Partial (playback, queue, background, equalizer and effects, sleep timer, pitch, A–B repeat, lyrics, carousel, Android Auto browsing, a fade between tracks, loudness from ReplayGain tags; no overlapping crossfade) | Unit tests for the audio maths and parsers. On an emulator: a sound put on the phone is scanned, listed, found by search, played, its position advances, it pauses; Now Playing and the queue open; the playback service accepts the app and starts silent | Audio maths verified; that journey **verified on an Android 14 emulator**; nothing on a phone. Not tested anywhere: Bluetooth, headphones, audio focus, gapless, equalizer by ear, lyrics on screen, visualizers on screen |
 | Music editing | Partial (one track: waveform, selection, trim, cut, silence, duplicate, copy/paste, reverse, volume, normalize, fades, undo, preview, tempo, pitch and an equalizer for the whole sound, smoothed cuts, other sounds joined to the end, one sound mixed under the whole, export to M4A/FLAC/WAV; no mixing desk of tracks, other effects, MP3) | Unit tests for every edit, the renderer, waveform peaks, WAV files. On an emulator: decode a WAV sample-exactly, export an edit as WAV (sample-exact) and M4A (reopened and measured); through the screen: open a library song, duplicate it, export, find the new file twice as long with the original untouched | That logic verified; decode, export and that journey **verified on an emulator**; nothing on a phone. Not tested: preview by ear, the waveform gestures, the voice recorder |
-| Video playback | Partial (library, player, gestures, subtitles, picture in picture; no picture enhancement, playlists, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing. On an emulator: a video put on the phone is listed with its length, opens, plays, and Back returns to the library | That logic verified; that journey **verified on an emulator**; nothing on a phone. Not tested: gestures, subtitles on screen, picture in picture, HDR, real cameras' files |
+| Video playback | Partial (library, player, gestures, subtitles, picture in picture, playlists; no picture enhancement, background audio, screenshots, chapters) | Unit tests for resume rules, picture placement, gesture maths, subtitle parsing. On an emulator: a video put on the phone is listed with its length, opens, plays, and Back returns to the library | That logic verified; that journey **verified on an emulator**; nothing on a phone. Not tested: gestures, subtitles on screen, picture in picture, HDR, real cameras' files |
 | Video editing | Partial (one track of clips: add, split, trim, mute, duplicate, reorder, remove, undo, preview, picture shape, joined export; per clip volume, fades, speed, turn, flip, crop; fades through black or white; text on the picture; no extra tracks, images, overlapping transitions, picture effects, colour, stabilisation) | Unit tests for the timeline, the clip tools, transitions and text. On an emulator: trimmed and joined exports reopened; every clip tool, transition and text measured on exported frames or samples; the editor's screen used by tests (preview plays, tools, transition, text, split and undo) | That logic verified; exports and the tools **verified on an emulator** (stage C1 below has each); the preview's picture is looked at by no test; nothing on a phone |
 | Home-screen widgets | Implemented, builds (one resizable widget with five layouts, per-widget settings) | Unit tests for the saved now-playing state. On an emulator: the widget is registered with its settings screen; placed in a host at three sizes it draws its controls; with a sound queued it shows the title and its Play button starts playback | **Verified on an emulator** in a test host; never placed on a real launcher, so sizes, corners and looks on a home screen are unverified |
 | Recording systems | Partial (voice recorder; screen recorder with microphone sound; camera recorder; text-to-speech to a sound file; no internal sound, floating controls or touch marks) | Unit tests for WAV headers, speech text splitting, voice choice, recording sizes and bitrates, the recording clock | That logic verified; nothing run anywhere (the emulator has no microphone, camera or speech engine worth testing against); all device-dependent |
@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (437 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (444 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -238,7 +238,8 @@ otherwise.
 | Folders left out of the library (exclude from a folder's menu, re-include in Settings) | Implemented, builds | Folder matching tested in phase 3 | That logic verified; on screen unverified |
 | Video details | Implemented, builds | None | Unverified |
 | Library follows changes on the device | Implemented, builds | None | Unverified |
-| Recorded and edited videos, custom collections, video playlists, choosing specific folders to include, custom thumbnails, multi-select and batch actions | Pending | — | — |
+| Custom collections and video playlists | One kind of list, a playlist: stage C3 below | — | — |
+| Recorded and edited videos, choosing specific folders to include, custom thumbnails, multi-select and batch actions | Pending | — | — |
 
 ### Player (spec §7.3, §7.5)
 
@@ -261,7 +262,7 @@ otherwise.
 | Clear messages for unplayable files and for sound the device cannot decode | Implemented, builds | None | Unverified |
 | Music pauses when a video starts | By audio focus | Device-dependent | Device-dependent |
 | Favorite from the player | Implemented, builds | None | Unverified |
-| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, video playlists, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
+| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
 
 ### Gestures (spec §7.4)
 
@@ -281,7 +282,7 @@ otherwise.
 | Subtitle tracks inside the video, when they are text | Implemented, builds | None | Unverified |
 | Subtitle files: SRT, WebVTT, ASS/SSA, MicroDVD `.sub` | Implemented, builds. ASS/SSA styling and positions are dropped; text only | Parsers: 7 unit tests | That logic verified; on screen unverified |
 | The file chosen for a video is remembered for that video | Implemented, builds | None | Unverified |
-| Timing delay (±, in 0.1 s and 0.5 s steps) | Implemented, builds, for subtitle files only; not saved | Unit test | That logic verified; on screen unverified |
+| Timing delay (±, in 0.1 s and 0.5 s steps) | For subtitle files only; kept for each video with its file (stage C3 below) | Unit test for the lookup; `VideoEndToEndTest` sets it, leaves and finds it again | **Verified on an emulator** that it is set, kept and brought back; that the words appear at the shifted time is unverified |
 | Text encoding: automatic, or one of 13 chosen by hand | Implemented, builds | Unit tests | That logic verified; on screen unverified |
 | Appearance: size, four colours, dark outline, background darkness, height above the bottom | Implemented, builds | None | Unverified |
 | Finding a subtitle file next to the video automatically | Blocked by Android storage rules without all-files access; choose the file once instead | — | Blocked |
@@ -917,4 +918,7 @@ is skipped.
 | Fade between tracks, 0 to 12 seconds: the ending track goes down, the next comes up; a chosen or skipped-to track starts full | `TrackFades`, `JoinFader` (pure, `:media:dsp`); `EffectsAudioProcessor` applies it per stream from what Media3 says of the stream's track and position; `UserPreferences.trackFadeSeconds`; a slider in Settings | 14 unit tests; `SettingsTest`: set by the slider, remembered, set back; `MusicEndToEndTest`: with the fade set, a track that follows itself goes on playing without an error | The curve and rules verified; the setting **verified on an emulator**; that playback survives a join with the fade on **verified on an emulator**; **what is heard is unverified** (no test can listen, nobody has) |
 | Loudness between tracks from ReplayGain tags: off, every track equally loud, every album equally loud | `ReplayGain`, `GainRamp` (pure, `:media:dsp`); tags read in `DrifterRenderers`' sink wrapper from the format the player hands over, kept by track; applied in `EffectsAudioProcessor` from a stream's first sample; `UserPreferences.replayGainMode`; three choices in Settings | 20 unit tests; `SettingsTest`: chosen, remembered, set back; `LoudnessTagsTest`: a FLAC tagged -12 dB heard at a quarter, the untagged one after it as recorded, both as recorded with the setting off | The rules verified; the setting and the measured loudness **verified on an emulator** (Android 9 to 17; FLAC files). MP3 and M4A tags: implemented, builds, no test file. **Unheard** |
 | Measuring the loudness of files that have no figures; a preamp for this alone | Not built | — | — |
+| Video playlists (the specification's playlists and custom collections): named lists in the user's order; made from the Playlists tab or a video's menu; played in order; move up and down, take out, rename, delete | `VideoPlaylists` (pure); database version 5 (`video_playlists`, `video_playlist_items`, migration 4 to 5); `VideoPlaylistRepository`; `VideoPlaylistScreens` | 7 unit tests; `DatabaseTest` (migration from versions 1 and 4, order, deletion); `VideoEndToEndTest` makes, opens, plays from, empties and deletes one through the screen | **Verified on an emulator** (Android 10 to 17). Rename and Move through the screen: implemented, builds, the rules verified |
+| A subtitle file's timing kept with its video | `video_state.subtitle_delay_ms`; written on every change, read with the file | `DatabaseTest`; `VideoEndToEndTest` | **Verified on an emulator** |
+| Dragging to reorder a playlist, adding several videos at once, saving a video playlist as a file | Not built | — | — |
 | Crossfade in which two tracks are heard at once | Not built: needs a second player kept in step with the first | — | — |

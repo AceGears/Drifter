@@ -4,8 +4,8 @@ Updated 2026-12-29 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 437 unit tests of its
-pure logic; 78 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 444 unit tests of its
+pure logic; 82 instrumentation tests that start the real app and use it, on emulators of
 nine Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 437, all passing
+## 1. Unit tests: 444, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -29,6 +29,7 @@ tests". In short:
 | Loudness from tags: gains and peaks as taggers write them and what is not one, Opus's figures, which figure each mode takes, no turning up past the peak or without one, the limits; the glide from one loudness to another | 20 |
 | Colours: artwork accents, chosen accents on every theme | 11 |
 | Video player logic (resume, placement, the visible picture, gestures, subtitles, labels) | 36 |
+| Video playlists: names tidied and refused in words, a video added once, taken out, moved and stopped at the ends, what is shown of a list, how a playlist counts its videos | 7 |
 | Projects, undo, file format, export sums, file names | 28 |
 | Sound editing (edits, renderer, waveform, WAV, project format) | 22 |
 | Video timeline and export picture size | 20 |
@@ -40,7 +41,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 78, all passing
+## 2. Instrumentation tests on emulators: 82, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -48,16 +49,16 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 59 | 19 | yes |
-| Android 9 (API 28) | default | 62 | 16 | yes |
-| Android 10 (API 29) | default | 78 | 0 | yes |
-| Android 12 (API 31) | ATD | 78 | 0 | yes |
-| Android 13 (API 33) | ATD | 78 | 0 | yes |
-| Android 14 (API 34) | ATD | 78 | 0 | yes |
-| Android 15 (API 35) | ATD | 78 | 0 | yes |
-| Android 16 (API 36) | ATD | 78 | 0 | yes |
-| Android 17 (API 37) | ATD | 78 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 78 | 0 | yes |
+| Android 8.0 (API 26) | default | 61 | 21 | yes |
+| Android 9 (API 28) | default | 64 | 18 | yes |
+| Android 10 (API 29) | default | 82 | 0 | yes |
+| Android 12 (API 31) | ATD | 82 | 0 | yes |
+| Android 13 (API 33) | ATD | 82 | 0 | yes |
+| Android 14 (API 34) | ATD | 82 | 0 | yes |
+| Android 15 (API 35) | ATD | 82 | 0 | yes |
+| Android 16 (API 36) | ATD | 82 | 0 | yes |
+| Android 17 (API 37) | ATD | 82 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 82 | 0 | yes |
 
 No test failed on any of them. The eleven skipped on Android 8.0 and 9 (on 8.0 an eleventh: the fade at a project's end, where that Android gives the test no frame to measure) are the ones that put
 a file into the phone's media library and play, edit or export it: the tests add files the
@@ -71,11 +72,11 @@ encoded with the emulator's H.264 encoder.
 |---|---|---|
 | `LaunchSmokeTest` | 4 | The app starts; four tabs in the fixed order; each opens its first screen; the open tab survives the screen being rebuilt and the phone being turned |
 | `InstalledAppTest` | 4 | No `INTERNET` permission in Android's record of the installed app; Android refuses the app an internet socket; exactly five components reachable by other apps; one widget registered, with its settings screen, never polling |
-| `DatabaseTest` | 2 | A version 1 database migrated to version 4 with its data, passing Room's schema validation; the export queue's ordering and restart rules |
+| `DatabaseTest` | 4 | A version 1 database migrated to version 5 with its data, passing Room's schema validation; a version 4 database with a video's saved place and favourite in it migrated to version 5 with that row whole and "no delay", and the new column written by itself; a video playlist keeps its order, is rewritten without gaps, is listed by name, and is deleted without taking another playlist or anything remembered about a video; the export queue's ordering and restart rules |
 | `PreferencesTest` | 1 | Settings are saved and read back |
 | `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
 | `MusicEndToEndTest` | 2 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing and the queue open; a widget shows the title and its Play button starts playback. Second: with a fade between tracks of two seconds set, the track is made to follow itself and playback moved near its end; it starts again and goes on playing, without an error, with time passing (the fade itself is not heard by a test) |
-| `VideoEndToEndTest` | 1 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library |
+| `VideoEndToEndTest` | 3 | A video on the phone is listed with its length, opens, plays; the subtitle options open from the controls and close; Back returns to the library. Second: from a video's menu a new playlist is made with that video in it (shown ticked); the Playlists tab lists it with "1 video"; opened, it shows the video, which plays from there; taken out, the playlist is empty; deleted after its question, it is gone and the video is still in the library. Third: with a subtitle file kept for the video (written by the test where a chosen file is kept), the player reads it, its timing is set half a second later, the player is left, and on opening the video again the file and "0.5 s later" are both there; the timing is reset and the file forgotten |
 | `EditAndExportEndToEndTest` | 7 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Again with two library sounds of different kinds: the second is chosen from the library's list inside the editor and joined; the screen says what the edit is made of and how long it is; Undo and Redo take the sound away and bring it back; the export is the two lengths together, exact in size. Again with the second sound put under the first: the screen says what is under and the length does not change; its level is set by a slider, repeat is switched on and the fades off, each said in words; Remove takes it away and Undo brings it back; the export is as long as the first sound, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `SettingsTest` | 5 | Tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
 | `LoudnessTagsTest` | 2 | Two FLAC files made in the test hold the same tone; one is tagged as 12 dB too loud. Played one after the other through the music player's own sound path, with "every track equally loud" the tagged one is heard at a quarter of the level (within 0.012 of 0.092) and the untagged one after it as recorded (0.366); with the setting off both are heard as recorded. Skipped on Android 8.0, where the player has no FLAC decoder |
