@@ -111,7 +111,12 @@ data class VideoState(
     val hidden: Boolean = false,
     /** A subtitle file the user chose for this video, as a document URI; empty when none. */
     val subtitleUri: String = "",
+    /** How much later (negative: earlier) that file's subtitles are shown, in milliseconds. */
+    val subtitleDelayMs: Long = 0,
 )
+
+/** A named list of videos in the order the user gave them, by video id. */
+data class VideoPlaylist(val id: Long, val name: String, val videoIds: List<Long>)
 
 data class VideoFolder(val path: String, val videoCount: Int) {
     val name: String get() = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }

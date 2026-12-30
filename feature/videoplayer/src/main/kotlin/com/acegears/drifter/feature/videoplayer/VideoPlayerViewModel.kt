@@ -87,7 +87,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val _external = MutableStateFlow<ExternalSubtitles?>(null)
     val externalSubtitles: StateFlow<ExternalSubtitles?> = _external.asStateFlow()
 
-    /** Positive shows the picked file's subtitles later, negative earlier. Not saved. */
+    /** Positive shows the picked file's subtitles later, negative earlier. Remembered for each video. */
     private val _subtitleDelayMs = MutableStateFlow(0L)
     val subtitleDelayMs: StateFlow<Long> = _subtitleDelayMs.asStateFlow()
 
@@ -102,8 +102,13 @@ class VideoPlayerViewModel @Inject constructor(
                 _external.value = null
                 _subtitleDelayMs.value = 0
                 if (videoId == null) return@collect
-                val saved = repository.stateOf(videoId)?.subtitleUri.orEmpty()
-                if (saved.isNotEmpty()) loadSubtitles(Uri.parse(saved), videoId, chosenNow = false)
+                val remembered = repository.stateOf(videoId)
+                val saved = remembered?.subtitleUri.orEmpty()
+                if (saved.isNotEmpty()) {
+                    // The timing was set for that file with this video: it comes back with it.
+                    _subtitleDelayMs.value = (remembered?.subtitleDelayMs ?: 0).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+                    loadSubtitles(Uri.parse(saved), videoId, chosenNow = false)
+                }
             }
         }
     }
@@ -156,6 +161,8 @@ class VideoPlayerViewModel @Inject constructor(
     /** Reads a subtitle file the user just picked and remembers it for this video. */
     fun chooseSubtitles(uri: Uri) {
         val videoId = state.value.video?.id ?: return
+        // Another file: the timing found for the one before says nothing about it.
+        setSubtitleDelay(0)
         viewModelScope.launch { loadSubtitles(uri, videoId, chosenNow = true) }
     }
 
@@ -170,15 +177,22 @@ class VideoPlayerViewModel @Inject constructor(
         val videoId = state.value.video?.id ?: return
         _external.value = null
         _subtitleDelayMs.value = 0
-        viewModelScope.launch { repository.setSubtitle(videoId, "") }
+        viewModelScope.launch {
+            repository.setSubtitle(videoId, "")
+            repository.setSubtitleDelay(videoId, 0)
+        }
     }
 
-    fun nudgeSubtitleDelay(deltaMs: Long) {
-        _subtitleDelayMs.value = (_subtitleDelayMs.value + deltaMs).coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
-    }
+    fun nudgeSubtitleDelay(deltaMs: Long) = setSubtitleDelay(_subtitleDelayMs.value + deltaMs)
 
-    fun resetSubtitleDelay() {
-        _subtitleDelayMs.value = 0
+    fun resetSubtitleDelay() = setSubtitleDelay(0)
+
+    private fun setSubtitleDelay(delayMs: Long) {
+        val delay = delayMs.coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
+        _subtitleDelayMs.value = delay
+        // Kept with the video, so the file's timing need not be found again next time.
+        val videoId = state.value.video?.id ?: return
+        viewModelScope.launch { repository.setSubtitleDelay(videoId, delay) }
     }
 
     private suspend fun loadSubtitles(uri: Uri, videoId: Long, chosenNow: Boolean) {

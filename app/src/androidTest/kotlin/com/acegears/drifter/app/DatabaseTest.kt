@@ -9,6 +9,7 @@ import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.ExportEntity
 import com.acegears.drifter.core.database.FavoriteEntity
 import com.acegears.drifter.core.database.LyricsEntity
+import com.acegears.drifter.core.database.VideoPlaylistEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -28,7 +29,7 @@ class DatabaseTest {
 
     private fun open(): DrifterDatabase =
         Room.databaseBuilder(context, DrifterDatabase::class.java, name)
-            .addMigrations(DrifterDatabase.MIGRATION_1_2, DrifterDatabase.MIGRATION_2_3, DrifterDatabase.MIGRATION_3_4)
+            .addMigrations(*DrifterDatabase.MIGRATIONS)
             .build()
 
     @Before
@@ -38,9 +39,10 @@ class DatabaseTest {
     }
 
     /**
-     * Versions 2, 3 and 4 each only added a table. A version 1 file is therefore today's
-     * file without those three tables; it is made that way here, with a favourite in it,
-     * and then opened by the app's own code. Room runs the three migrations and afterwards
+     * Versions 2, 3 and 4 each only added a table, and version 5 two more and a column of a
+     * table version 1 did not have. A version 1 file is therefore today's file without those
+     * five tables; it is made that way here, with a favourite in it,
+     * and then opened by the app's own code. Room runs the four migrations and afterwards
      * compares every table with what the code expects: a migration whose SQL differed from
      * its entity by one column or one NOT NULL would fail right there.
      */
@@ -51,6 +53,8 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE video_playlist_items")
+            raw.execSQL("DROP TABLE video_playlists")
             raw.execSQL("DROP TABLE exports")
             raw.execSQL("DROP TABLE video_state")
             raw.execSQL("DROP TABLE lyrics")
@@ -59,7 +63,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(4, migrated.openHelper.writableDatabase.version)
+            assertEquals(5, migrated.openHelper.writableDatabase.version)
             assertEquals(listOf(7L), migrated.userStateDao().observeFavoriteIds().first())
             // The tables the migrations made can be used through their DAOs.
             migrated.lyricsDao().put(LyricsEntity(trackId = 7, text = "la la", source = "EDITED", offsetMs = 0))
@@ -68,6 +72,86 @@ class DatabaseTest {
             assertEquals("Holiday", migrated.exportDao().find(id)?.title)
         } finally {
             migrated.close()
+        }
+    }
+
+    /**
+     * Version 5 changed a table that holds what the user did: a version 4 file is made with a
+     * video's saved place and favourite in it (the table rebuilt without the new column, as
+     * it was), and opened. The row must come through whole, with "no delay" in the new column.
+     */
+    @Test
+    fun aVersionFourDatabaseKeepsWhatWasRememberedAboutVideos() = runBlocking {
+        open().apply {
+            videoStateDao().saveProgress(videoId = 9, positionMs = 61_000, durationMs = 300_000, playedAtMs = 77, completed = false)
+            videoStateDao().setFavorite(9, true)
+            close()
+        }
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE video_playlist_items")
+            raw.execSQL("DROP TABLE video_playlists")
+            raw.execSQL("ALTER TABLE video_state RENAME TO video_state_now")
+            raw.execSQL(
+                "CREATE TABLE `video_state` (`video_id` INTEGER NOT NULL, `position_ms` INTEGER NOT NULL, " +
+                    "`duration_ms` INTEGER NOT NULL, `last_played_at` INTEGER NOT NULL, `completed` INTEGER NOT NULL, " +
+                    "`favorite` INTEGER NOT NULL, `hidden` INTEGER NOT NULL, `subtitle_uri` TEXT NOT NULL, PRIMARY KEY(`video_id`))",
+            )
+            raw.execSQL(
+                "INSERT INTO video_state SELECT video_id, position_ms, duration_ms, last_played_at, completed, favorite, " +
+                    "hidden, subtitle_uri FROM video_state_now",
+            )
+            raw.execSQL("DROP TABLE video_state_now")
+            raw.version = 4
+        }
+
+        val migrated = open()
+        try {
+            assertEquals(5, migrated.openHelper.writableDatabase.version)
+            val kept = migrated.videoStateDao().find(9)
+            assertEquals(61_000L, kept?.positionMs)
+            assertEquals(true, kept?.favorite)
+            assertEquals(0L, kept?.subtitleDelayMs)
+
+            // The new column is written by itself and leaves the rest of the row alone.
+            migrated.videoStateDao().setSubtitleDelay(9, -500)
+            val delayed = migrated.videoStateDao().find(9)
+            assertEquals(-500L, delayed?.subtitleDelayMs)
+            assertEquals(61_000L, delayed?.positionMs)
+            migrated.videoStateDao().setSubtitleDelay(12, 300)
+            assertEquals(300L, migrated.videoStateDao().find(12)?.subtitleDelayMs)
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun aVideoPlaylistKeepsItsOrderAndGoesWithoutTakingAnythingElse() = runBlocking {
+        val database = open()
+        try {
+            val dao = database.videoPlaylistDao()
+            database.videoStateDao().setFavorite(3, true)
+            val trips = dao.insert(VideoPlaylistEntity(name = "Trips", createdAtMs = 1, updatedAtMs = 1))
+            val kids = dao.insert(VideoPlaylistEntity(name = "kids", createdAtMs = 2, updatedAtMs = 2))
+            dao.setVideos(trips, listOf(3, 1, 2), nowMs = 10)
+            dao.setVideos(kids, listOf(2), nowMs = 10)
+            assertEquals(listOf(3L, 1L, 2L), dao.videoIds(trips))
+            // By name, whatever the letters' case.
+            assertEquals(listOf("kids", "Trips"), dao.observePlaylists().first().map { it.name })
+
+            // Written again as a whole: places have no gaps and nothing is left over.
+            dao.setVideos(trips, listOf(1, 3), nowMs = 20)
+            assertEquals(listOf(1L, 3L), dao.videoIds(trips))
+            assertEquals(listOf(0, 1), dao.observeItems().first().filter { it.playlistId == trips }.map { it.position })
+            dao.rename(trips, "Journeys", nowMs = 30)
+            assertEquals("Journeys", dao.name(trips))
+
+            // Deleting one playlist takes its list and nothing else.
+            dao.delete(trips)
+            assertNull(dao.name(trips))
+            assertEquals(listOf(kids), dao.observeItems().first().map { it.playlistId })
+            assertEquals(true, database.videoStateDao().find(3)?.favorite)
+        } finally {
+            database.close()
         }
     }
 

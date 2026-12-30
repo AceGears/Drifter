@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.rememberBackStack
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.core.model.VideoFolder
+import com.acegears.drifter.core.model.VideoPlaylist
 import com.acegears.drifter.core.model.VideoSort
 import com.acegears.drifter.media.library.VideoLoadState
 
@@ -60,6 +62,11 @@ private object VideoRoute {
     const val SEARCH = "search"
     const val HIDDEN = "hidden"
     private const val FOLDER = "folder:"
+
+    private const val PLAYLIST = "playlist:"
+
+    fun playlist(id: Long) = PLAYLIST + id
+    fun parsePlaylist(route: String): Long? = if (route.startsWith(PLAYLIST)) route.removePrefix(PLAYLIST).toLongOrNull() else null
 
     fun folder(path: String) = FOLDER + path
     fun parseFolder(route: String): String? = if (route.startsWith(FOLDER)) route.removePrefix(FOLDER) else null
@@ -88,6 +95,7 @@ fun VideoMode(
         val stack = rememberBackStack(VideoRoute.HOME)
         BackHandler(enabled = isActive && stack.depth > 1) { stack.pop() }
         var details by remember { mutableStateOf<VideoItem?>(null) }
+        var playlistsFor by remember { mutableStateOf<VideoItem?>(null) }
 
         // Playing a video plays the list it was chosen from, so next and previous follow that list.
         fun play(list: List<VideoItem>, item: VideoItem, fromStart: Boolean) {
@@ -105,12 +113,29 @@ fun VideoMode(
             onHide = { item -> viewModel.setHidden(item.video.id, true) },
             onDetails = { item -> details = item },
             onExport = { item -> onExport(item.video) },
+            onPlaylists = { item -> playlistsFor = item },
             thumbnail = viewModel::thumbnail,
         )
 
         val route = stack.current
         val folderPath = VideoRoute.parseFolder(route)
+        val playlist = VideoRoute.parsePlaylist(route)?.let { ui.playlist(it) }
         when {
+            playlist != null -> PlaylistScreen(
+                playlist = playlist,
+                ui = ui,
+                actionsFor = ::actionsFor,
+                onMove = { item, by -> viewModel.moveInPlaylist(playlist.id, item.video.id, by) },
+                onRemove = { item -> viewModel.setInPlaylist(playlist.id, item.video.id, false) },
+                onRename = { name -> viewModel.renamePlaylist(playlist.id, name) },
+                onDelete = {
+                    viewModel.deletePlaylist(playlist.id)
+                    stack.pop()
+                },
+                onBack = { stack.pop() },
+            )
+            // A playlist that is gone (deleted, or not read yet after a restart): its place shows the library.
+            VideoRoute.parsePlaylist(route) != null && ui.loadState == VideoLoadState.READY -> LaunchedEffect(route) { stack.pop() }
             route == VideoRoute.SEARCH -> SearchScreen(ui = ui, actionsFor = ::actionsFor, onBack = { stack.pop() })
             route == VideoRoute.HIDDEN -> HiddenScreen(
                 ui = ui,
@@ -133,6 +158,7 @@ fun VideoMode(
                 viewModel = viewModel,
                 actionsFor = ::actionsFor,
                 onOpenFolder = { folder -> stack.push(VideoRoute.folder(folder.path)) },
+                onOpenPlaylist = { opened -> stack.push(VideoRoute.playlist(opened.id)) },
                 onSearch = { stack.push(VideoRoute.SEARCH) },
                 onShowHidden = { stack.push(VideoRoute.HIDDEN) },
                 onOpenExports = onOpenExports,
@@ -140,6 +166,15 @@ fun VideoMode(
             )
         }
         details?.let { VideoDetailsDialog(item = it, onDismiss = { details = null }) }
+        playlistsFor?.let { item ->
+            VideoPlaylistsDialog(
+                item = item,
+                playlists = ui.playlists,
+                onSet = { list, inIt -> viewModel.setInPlaylist(list.id, item.video.id, inIt) },
+                onCreate = { name -> viewModel.createPlaylist(name, item.video.id) },
+                onDismiss = { playlistsFor = null },
+            )
+        }
     }
 }
 
@@ -149,6 +184,7 @@ private fun LibraryScreen(
     viewModel: VideoLibraryViewModel,
     actionsFor: (List<VideoItem>) -> VideoActions,
     onOpenFolder: (VideoFolder) -> Unit,
+    onOpenPlaylist: (VideoPlaylist) -> Unit,
     onSearch: () -> Unit,
     onShowHidden: () -> Unit,
     onOpenExports: () -> Unit,
@@ -248,6 +284,7 @@ private fun LibraryScreen(
                 FilledTonalButton(onClick = viewModel::refresh) { Text("Try again") }
             }
             tab == VideoTab.FOLDERS -> FolderList(ui.folders, onOpenFolder)
+            tab == VideoTab.PLAYLISTS -> PlaylistList(ui, onOpenPlaylist, onCreate = { name -> viewModel.createPlaylist(name) })
             else -> {
                 val items = ui.itemsFor(tab)
                 if (items.isEmpty()) {

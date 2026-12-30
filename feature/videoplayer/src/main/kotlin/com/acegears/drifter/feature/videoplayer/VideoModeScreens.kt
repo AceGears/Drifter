@@ -143,7 +143,7 @@ internal fun HiddenScreen(
     onBack: () -> Unit,
 ) {
     // The thumbnail is all these rows need; they offer one action, drawn as a button.
-    val actions = remember(thumbnail) { VideoActions({}, {}, {}, {}, {}, {}, thumbnail) }
+    val actions = remember(thumbnail) { VideoActions({}, {}, {}, {}, {}, {}, {}, thumbnail) }
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text("Hidden videos") },

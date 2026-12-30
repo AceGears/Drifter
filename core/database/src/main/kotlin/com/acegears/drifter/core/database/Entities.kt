@@ -127,6 +127,28 @@ data class VideoStateEntity(
     val favorite: Boolean = false,
     val hidden: Boolean = false,
     @ColumnInfo(name = "subtitle_uri") val subtitleUri: String = "",
+    /** How much later (or, negative, earlier) the chosen subtitle file is shown for this video. */
+    @ColumnInfo(name = "subtitle_delay_ms", defaultValue = "0") val subtitleDelayMs: Long = 0,
+)
+
+/** A list of videos the user put together and named. Its videos are in `video_playlist_items`. */
+@Entity(tableName = "video_playlists")
+data class VideoPlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    @ColumnInfo(name = "created_at") val createdAtMs: Long,
+    @ColumnInfo(name = "updated_at") val updatedAtMs: Long,
+)
+
+/**
+ * One video's place in one playlist. Keyed by MediaStore video id, like `video_state`: a
+ * video that is not on the phone for a while keeps its place.
+ */
+@Entity(tableName = "video_playlist_items", primaryKeys = ["playlist_id", "video_id"])
+data class VideoPlaylistItemEntity(
+    @ColumnInfo(name = "playlist_id") val playlistId: Long,
+    @ColumnInfo(name = "video_id") val videoId: Long,
+    val position: Int,
 )
 
 /**

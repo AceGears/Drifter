@@ -144,6 +144,10 @@ class VideoRepository @Inject constructor(
         if (videoId >= 0) stateDao.setSubtitle(videoId, uri)
     }
 
+    suspend fun setSubtitleDelay(videoId: Long, delayMs: Long) {
+        if (videoId >= 0) stateDao.setSubtitleDelay(videoId, delayMs)
+    }
+
     suspend fun clearWatchHistory() = stateDao.clearWatchHistory()
 
     /**
@@ -281,6 +285,7 @@ class VideoRepository @Inject constructor(
         favorite = favorite,
         hidden = hidden,
         subtitleUri = subtitleUri,
+        subtitleDelayMs = subtitleDelayMs,
     )
 
     companion object {

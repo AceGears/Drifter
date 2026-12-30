@@ -1,19 +1,29 @@
 package com.acegears.drifter.app
 
+import android.content.ContentUris
+import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -31,6 +41,7 @@ class VideoEndToEndTest {
     private val folder = "Movies/DrifterTest"
     private val mime = "video/mp4"
     private var scenario: ActivityScenario<MainActivity>? = null
+    private var videoId = -1L
 
     @Before
     fun putAVideoOnThePhoneAndOpenTheApp() {
@@ -40,7 +51,7 @@ class VideoEndToEndTest {
         val file = TestMedia.scratch(appContext, "clip.mp4")
         // Eight seconds, so that it is still playing while the test looks.
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 240))
-        TestMedia.addToLibrary(appContext, file, "$title.mp4", mime, folder)
+        videoId = ContentUris.parseId(TestMedia.addToLibrary(appContext, file, "$title.mp4", mime, folder))
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
@@ -55,6 +66,125 @@ class VideoEndToEndTest {
 
     private fun says(description: String, substring: Boolean = false) =
         compose.onAllNodes(hasContentDescription(description, substring = substring)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openTheVideoLibrary() {
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(AppMode.VIDEO_PLAYER.shortLabel) and isSelectable()).performClick()
+        compose.waitFor("the test clip in the video library", timeoutMs = 60_000) { says(title, substring = true) }
+    }
+
+    private fun playTheClip() {
+        compose.onAllNodes(hasContentDescription(title, substring = true)).onFirst().performClick()
+        compose.waitFor("the video to play", timeoutMs = 30_000) { says("Pause") }
+    }
+
+    /** Paused, the video cannot end under the test and the player's controls stay on screen. */
+    private fun pauseTheVideo() {
+        compose.onNode(hasContentDescription("Pause")).performClick()
+        compose.waitFor("the video to pause") { says("Play") && !says("Pause") }
+    }
+
+    private fun leaveThePlayer() {
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitFor("the player to close") { !says("Subtitles, ", substring = true) }
+    }
+
+    private fun closeTheSheet() {
+        compose.onNode(hasContentDescription("Close sheet")).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitFor("the sheet to close") { !shows("Choose another file") }
+    }
+
+    private fun openThePlaylistsTab() {
+        // The tabs are in a row that scrolls sideways; this one starts off its edge on a narrow screen.
+        compose.onNode(hasText("Playlists") and isSelectable()).performScrollTo().performClick()
+    }
+
+    @Test
+    fun aVideoIsPutInANewPlaylistPlayedFromItAndThePlaylistDeleted() {
+        val list = "Drifter test list"
+        openTheVideoLibrary()
+
+        // From the video's menu: a new playlist that starts with this video.
+        compose.onAllNodes(hasContentDescription("More for $title", substring = true)).onFirst().performClick()
+        compose.waitFor("the video's menu") { shows("Add to a playlist") }
+        compose.onNode(hasText("Add to a playlist")).performClick()
+        compose.waitFor("the playlists of this video") { shows("Create with this video") }
+        compose.onNode(hasSetTextAction()).performTextInput(list)
+        compose.onNode(hasText("Create with this video")).performClick()
+        // It is listed, ticked: the video is in it.
+        compose.waitFor("the new playlist, ticked") {
+            compose.onAllNodes(hasText(list) and isToggleable() and isOn()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("Done")).performClick()
+
+        // The Playlists tab lists it with its one video; opened, it shows the video.
+        openThePlaylistsTab()
+        compose.waitFor("the playlist with one video") { shows(list) && shows("1 video") }
+        compose.onNode(hasText(list)).performClick()
+        compose.waitFor("the playlist's own screen") { shows("Take out") && says(title, substring = true) }
+
+        // Played from the playlist, and back to it.
+        playTheClip()
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitFor("the playlist again") { shows("Take out") && !says("Pause") }
+
+        // Taken out, the playlist is empty but still there; then it is deleted, after a question.
+        compose.onNode(hasText("Take out")).performClick()
+        compose.waitFor("the empty playlist") { shows("No videos in this playlist") }
+        compose.onNode(hasContentDescription("More for this playlist")).performClick()
+        compose.waitFor("the playlist's menu") { shows("Delete this playlist") }
+        compose.onNode(hasText("Delete this playlist")).performClick()
+        compose.waitFor("the question before deleting") { shows("Delete \"$list\"?") }
+        compose.onNode(hasText("Delete")).performClick()
+        compose.waitFor("the library again") { !shows("Delete this playlist") && compose.onAllNodes(hasText("Playlists") and isSelectable()).fetchSemanticsNodes().isNotEmpty() }
+        openThePlaylistsTab()
+        compose.waitFor("no playlists left") { shows("No playlists yet") }
+        // The video itself is still in the library.
+        compose.onNode(hasText("All videos") and isSelectable()).performScrollTo().performClick()
+        compose.waitFor("the test clip, still listed") { says(title, substring = true) }
+    }
+
+    @Test
+    fun theTimingOfASubtitleFileIsRememberedWithItsVideo() {
+        openTheVideoLibrary()
+        // A subtitle file of the test's own, kept for this video the way a chosen file is. (The
+        // file chooser is Android's and cannot be pressed from here.)
+        val words = TestMedia.scratch(appContext, "Drifter test words.srt")
+        words.writeText("1\n00:00:00,000 --> 00:00:08,000\nDrifter test words\n")
+        Room.databaseBuilder(appContext, DrifterDatabase::class.java, "drifter.db").addMigrations(*DrifterDatabase.MIGRATIONS).build().apply {
+            runBlocking { videoStateDao().setSubtitle(videoId, Uri.fromFile(words).toString()) }
+            close()
+        }
+        try {
+            playTheClip()
+            pauseTheVideo()
+            compose.waitFor("the kept subtitle file to be read") { says("Subtitles, on") }
+            compose.onNode(hasContentDescription("Subtitles, on")).performClick()
+            compose.waitFor("the file's timing") { shows("Timing") && shows("No delay") }
+            compose.onNode(hasText("+0.5 s")).performClick()
+            compose.waitFor("half a second later") { shows("0.5 s later") }
+            closeTheSheet()
+            leaveThePlayer()
+
+            // Opened again, the video has its file and the timing found for it.
+            compose.waitFor("the video library again") { says(title, substring = true) }
+            playTheClip()
+            pauseTheVideo()
+            compose.waitFor("the kept subtitle file to be read again") { says("Subtitles, on") }
+            compose.onNode(hasContentDescription("Subtitles, on")).performClick()
+            compose.waitFor("the timing as it was left") { shows("0.5 s later") }
+            compose.onNode(hasText("Reset timing")).performClick()
+            compose.waitFor("no delay again") { shows("No delay") }
+            // Forgetting the file ends the test as it began.
+            compose.onNode(hasText("Forget this file")).performClick()
+            compose.waitFor("the file to be forgotten") { shows("Choose a subtitle file") }
+            compose.onNode(hasContentDescription("Close sheet")).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitFor("the sheet to close") { !shows("Choose a subtitle file") }
+            leaveThePlayer()
+        } finally {
+            words.delete()
+        }
+    }
 
     @Test
     fun aVideoOnThePhoneIsListedOpensAndPlays() {

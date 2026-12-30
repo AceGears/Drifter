@@ -39,6 +39,15 @@ abstract class VideoStateDao {
     @Query("UPDATE video_state SET subtitle_uri = :uri WHERE video_id = :videoId")
     protected abstract suspend fun updateSubtitle(videoId: Long, uri: String)
 
+    @Query("UPDATE video_state SET subtitle_delay_ms = :delayMs WHERE video_id = :videoId")
+    protected abstract suspend fun updateSubtitleDelay(videoId: Long, delayMs: Long)
+
+    @Transaction
+    open suspend fun setSubtitleDelay(videoId: Long, delayMs: Long) {
+        insertIfAbsent(VideoStateEntity(videoId))
+        updateSubtitleDelay(videoId, delayMs)
+    }
+
     @Transaction
     open suspend fun saveProgress(videoId: Long, positionMs: Long, durationMs: Long, playedAtMs: Long, completed: Boolean) {
         insertIfAbsent(VideoStateEntity(videoId))

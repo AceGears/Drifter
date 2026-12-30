@@ -5,13 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.MediaAccess
 import com.acegears.drifter.core.common.VideoLibrary
+import com.acegears.drifter.core.common.VideoPlaylists
 import com.acegears.drifter.core.common.VideoResume
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.core.model.VideoFolder
+import com.acegears.drifter.core.model.VideoPlaylist
 import com.acegears.drifter.core.model.VideoSort
 import com.acegears.drifter.core.model.VideoState
 import com.acegears.drifter.media.library.VideoLoadState
+import com.acegears.drifter.media.library.VideoPlaylistRepository
 import com.acegears.drifter.media.library.VideoRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -28,6 +31,7 @@ enum class VideoTab(val label: String) {
     MOVIES("Movies"),
     FOLDERS("Folders"),
     FAVORITES("Favorites"),
+    PLAYLISTS("Playlists"),
     RECENTLY_ADDED("Recently added"),
     RECENTLY_PLAYED("Recently played"),
     COMPLETED("Completed"),
@@ -53,9 +57,10 @@ data class VideoLibraryUi(
     val descending: Boolean = true,
     val grid: Boolean = true,
     val excludedFolders: Set<String> = emptySet(),
+    val playlists: List<VideoPlaylist> = emptyList(),
 ) {
     fun itemsFor(tab: VideoTab): List<VideoItem> = when (tab) {
-        VideoTab.ALL, VideoTab.FOLDERS -> items
+        VideoTab.ALL, VideoTab.FOLDERS, VideoTab.PLAYLISTS -> items
         VideoTab.CONTINUE -> items.filter { it.resumeMs > 0 }.sortedByDescending { it.state?.lastPlayedAtMs ?: 0 }
         VideoTab.MOVIES -> items.filter { VideoLibrary.isMovie(it.video) }
         VideoTab.FAVORITES -> items.filter { it.isFavorite }
@@ -66,6 +71,11 @@ data class VideoLibraryUi(
     }
 
     fun inFolder(path: String): List<VideoItem> = items.filter { it.video.folderPath == path }
+
+    fun playlist(id: Long): VideoPlaylist? = playlists.firstOrNull { it.id == id }
+
+    /** The playlist's videos that are in the library now, in the playlist's order. */
+    fun inPlaylist(playlist: VideoPlaylist): List<VideoItem> = VideoPlaylists.inOrder(playlist.videoIds, items.associateBy { it.video.id })
 
     fun search(query: String): List<VideoItem> {
         val matches = VideoLibrary.search(items.map { it.video }, query).mapTo(HashSet()) { it.id }
@@ -80,11 +90,12 @@ data class VideoLibraryUi(
 @HiltViewModel
 class VideoLibraryViewModel @Inject constructor(
     private val repository: VideoRepository,
+    private val playlists: VideoPlaylistRepository,
     private val preferences: UserPreferencesRepository,
 ) : ViewModel() {
 
     val ui: StateFlow<VideoLibraryUi> =
-        combine(repository.videos, repository.states, preferences.preferences, repository.loadState) { videos, states, prefs, load ->
+        combine(repository.videos, repository.states, preferences.preferences, repository.loadState, playlists.playlists) { videos, states, prefs, load, lists ->
             val sorted = VideoLibrary.sort(videos, prefs.videoSort, prefs.videoSortDescending)
             val (hidden, visible) = sorted.map { VideoItem(it, states[it.id]) }.partition { it.state?.hidden == true }
             VideoLibraryUi(
@@ -96,6 +107,7 @@ class VideoLibraryViewModel @Inject constructor(
                 descending = prefs.videoSortDescending,
                 grid = prefs.videoGrid,
                 excludedFolders = prefs.videoExcludedFolders,
+                playlists = lists,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VideoLibraryUi())
 
@@ -126,6 +138,21 @@ class VideoLibraryViewModel @Inject constructor(
     fun setFolderExcluded(path: String, excluded: Boolean) = launch { preferences.setVideoFolderExcluded(path, excluded) }
 
     fun clearWatchHistory() = launch { repository.clearWatchHistory() }
+
+    fun createPlaylist(name: String, firstVideoId: Long? = null) = launch {
+        val id = playlists.create(name)
+        if (id != null && firstVideoId != null) playlists.add(id, firstVideoId)
+    }
+
+    fun renamePlaylist(playlistId: Long, name: String) = launch { playlists.rename(playlistId, name) }
+
+    fun deletePlaylist(playlistId: Long) = launch { playlists.delete(playlistId) }
+
+    fun setInPlaylist(playlistId: Long, videoId: Long, inIt: Boolean) = launch {
+        if (inIt) playlists.add(playlistId, videoId) else playlists.remove(playlistId, videoId)
+    }
+
+    fun moveInPlaylist(playlistId: Long, videoId: Long, by: Int) = launch { playlists.move(playlistId, videoId, by) }
 
     suspend fun thumbnail(video: Video, widthPx: Int): Bitmap? = repository.thumbnail(video, widthPx)
 
