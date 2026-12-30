@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 68 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 71 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 68 tests are skipped (those that play, edit or export a file from the media library),
+  of the 71 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 68 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 71 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -132,8 +132,17 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Never run on a phone. On the emulator a sound was decoded, edited and exported exactly
   as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
   own encoder and the recorder are all untried.
-- One sound at a time. No multi-track mixing, no joining of several files, no effects
-  but the equalizer, no markers. These are still much of the specification's list.
+- One track. No multi-track mixing, no effects but the equalizer, no markers. These are
+  still much of the specification's list.
+- Other sounds can be joined, at the end only (cut and paste move them afterwards); a
+  file cannot be taken out of a project again except by Undo. The first sound decides
+  the project's sample rate and channels: one added at another rate is converted as it
+  is read, a mono one fills both channels, a stereo one in a mono project is mixed to
+  one. The conversion's length, pitch and loudness are measured on the emulator;
+  **nobody has listened to it**, and a better file added to a lesser one is brought down
+  to it. At most 16 sounds, each up to 30 minutes.
+- Choosing a sound to join shows the library's list in the editor's place; coming back,
+  the waveform is zoomed out again.
 - The equalizer is for the whole sound, not for a part of it, and is the player's: ten
   bands, bass, treble and a level. Its effect on loudness is measured on the emulator;
   **nobody has listened to it**. It is not drawn: the waveform shows the sound before
@@ -162,9 +171,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - The playhead shown during preview is corrected for the sound still in the output buffer,
   but can be off by a few hundredths of a second. Dragging the playhead slider while
   playing restarts playback at each step.
-- A project is tied to the exact file it was made from. If the file changes or cannot be
-  read, the project says so and cannot be opened; there is no relinking for sound projects
-  yet.
+- A project is tied to the exact files it was made from. If one of them changes or cannot
+  be read, the project says which and cannot be opened; there is no relinking for sound
+  projects yet.
 - Export is M4A (AAC), FLAC (exact, about half the size of WAV) or 16-bit WAV. No tags or
   artwork are written. If the phone's encoder refuses a sound, the export fails and
   suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
@@ -330,6 +339,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - A sound file saved to a place you chose can only be played from the exports list if that
   place is part of the music library.
 - Projects have no thumbnails.
+- Once, on the small-screen emulator, a video export started just before leaving the app
+  had not arrived three minutes later; the same build passed when run again, and it has
+  passed every other time on every emulator. The cause is not known, so it may happen on
+  a phone: an export that seems stuck can be cancelled and started again from Exports.
 
 ## Widget and Android Auto
 

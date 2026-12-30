@@ -47,7 +47,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -55,7 +55,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
 | `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
 | `:feature:settings` | Android lib | Settings screen |
@@ -222,8 +222,9 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 ## 12. Audio editing architecture
 
 - A Music Editor project is a `Project` of kind AUDIO whose `audioEdit` is set: an
-  `AudioEdit` is an ordered list of `AudioSegment`s, each a range of the one decoded source
-  (or silence) with a straight-line loudness ramp and a reversed flag. `AudioEditor` (pure,
+  `AudioEdit` is an ordered list of `AudioSegment`s, each a range of the edit's source
+  (or silence) with a straight-line loudness ramp and a reversed flag. The source is the
+  edit's sound files one after another, read as one long sound (see Joining below). `AudioEditor` (pure,
   tested) holds every operation; each returns a new edit, and neighbouring pieces that play
   as one are joined again so edits do not pile up fragments. Positions are in frames.
 - The source is decoded once by `PcmStore` (MediaExtractor + MediaCodec) to 16-bit samples
@@ -275,12 +276,29 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   MP3 cannot be made: Android has no MP3 encoder.
 - `EditedWaveform.columns` maps the source's peaks through the edit for drawing, so the
   waveform follows edits without touching the samples.
-- An edit only fits the exact samples it was made from: opening and exporting check the
-  sample rate, channel count and frame count and refuse a file that has changed.
+- **Joining.** An edit's files are its `parts` (`AudioPart`: uri, name, and the rate,
+  channels and frames it decoded to); `AudioSources.of(project)` gives them, and for a
+  project from before joining it is the project's one clip. The first file decides the
+  edit's rate and channels. `AudioEditor.appendSource` adds a file after everything: the
+  source grows by the file's length at the edit's rate and a piece playing it goes at
+  the end (at most 16 files). Nothing else in the model changed: pieces still count
+  frames in one source. `JoinedSource` (pure, tested) reads the files as that source,
+  bringing each to the edit's format as it is read (one channel fills both, two are
+  mixed into one, another rate goes through a windowed-sinc filter narrowed to what the
+  new rate can hold); nothing converted is stored. `JoinedPeaks` joins the outlines.
+  `EditSound` (`:media:export`) holds the decoded files and opens that source;
+  `PcmStore.openEdit` decodes and checks every file. In the view model adding is an edit
+  like any other, and the sound for each set of files met is kept so that undo and redo
+  across an added file find it. Measured by `SoundExportTest` (a mono sound at half the
+  rate joined to a stereo one: right length, right pitch, both channels, the first
+  sound exact).
+- An edit only fits the exact samples it was made from: opening and exporting check each
+  file's sample rate, channel count and frame count and refuse one that has changed,
+  by name when there are several.
 - Export of an audio edit goes through the same queue as video (§16); `ExportCoordinator`
   picks `AudioEditExporter` when `project.audioEdit` is set.
-- Not built: multi-track, joining files, effects other than the equalizer (compression,
-  reverb, noise removal), an equalizer or a speed for one part only, long crossfades,
+- Not built: multi-track, adding a file anywhere but at the end, removing a file from a
+  project, effects other than the equalizer (compression, reverb, noise removal), an equalizer or a speed for one part only, long crossfades,
   MP3 and OGG output, relinking. A speed for a part of the sound would need
   the segment model extended; the whole-sound speed deliberately did not touch it.
 - `CancellationException` is an `IllegalStateException`. Any `catch (IllegalStateException)`
@@ -688,8 +706,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 68 tests; on Android 8.0
-  and 9 thirteen are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 71 tests; on Android 8.0
+  and 9 fourteen are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -711,6 +729,9 @@ Rules learnt in the phase 13 audit:
     (Transformer writes an upright picture lying down with a turn recorded in the file).
   - A test run that gives no output is stopped by the script after 25 minutes, which then
     prints the last tests the emulator reports (one Android 9 run hung, cause unknown).
+  - `aVideoExportGoesOnAfterLeavingTheApp` failed once on the small screen (no file after
+    three minutes) and passed when the job was run again; cause unknown. A second time
+    is a defect to find, not a job to re-run.
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
@@ -760,12 +781,12 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-29 (UTC), after the fifteen phases and the first round of gap fixes
+As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (371 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 68
-instrumentation tests pass (55 on Android 9 and 54 on 8.0, the rest skipped) and the minified build
+is verified (389 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 71
+instrumentation tests pass (57 on Android 9 and 56 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -820,6 +841,8 @@ See `documentation/known-limitations.md`.
 | Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
 | Tempo and pitch as one last stage over the whole edited sound, not a property of a piece | Cuts, selections, the waveform and every existing edit keep meaning what they meant; one stretcher and one resampler, pure and measured, serve preview and export. The price: no speed for a part only |
 | An edit's equalizer is the player's own chain and settings | One equalizer to trust and test; a setting made by ear in the player means the same in the editor. The price: `:core:common` now depends on `:media:dsp` |
+| Joined files are one long source that the pieces count frames in, converted as they are read | Every edit, the renderer, smoothing, the waveform and the file format work on joined sounds without knowing of them, and nothing is copied or stored. The price: a file at another rate is filtered each time it is read, and a piece can run across two files |
+| The first file decides a joined edit's rate and channels | An edit has one format because a file has one; taking the first means opening a sound never changes it. The price: a better file added later is brought down to the first one's format |
 | Smoothing a cut by crossing into what precedes the next piece, inside the piece before | The length never changes, nothing after the cut is altered, and a join that needs no smoothing is left exact. The price: up to 5 ms of what was cut away is heard, faded, before the cut |
 | FLAC by the phone's encoder, with the opening checked or written by Drifter | No library to add; the encoder exists on every supported Android. What differs between versions (how the opening arrives, the missing length) is handled in tested pure code |
 | No MP3 output | Android has no MP3 encoder; one would be a third-party native library, which is the owner's decision. M4A is the small format and FLAC the exact one |
@@ -866,8 +889,8 @@ pitch, resume on next/previous video, picture-in-picture's source rectangle. Nex
 toolchain upgrade (item 3) is done too, and most of stage A3 (see the roadmap). Stage C1
 (the Video Editor's tools: clip volume, fades, speed, turn, flip, crop, fades between
 clips, text) is done. Stage C2 (the Music Editor's tools) is under way: FLAC output,
-tempo and pitch, the equalizer on an edit and smoothing at cuts are done; next is C2.4
-(joining files), then C2.5 (a second track).
+tempo and pitch, the equalizer on an edit, smoothing at cuts and joining files are done;
+next is C2.5 (a second track).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -888,8 +911,8 @@ tempo and pitch, the equalizer on an edit and smoothing at cuts are done; next i
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
    estimated time; resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
-   for the whole sound and smoothing at cuts are done): multi-track mixing, joining
-   files, long crossfades, other effects, compression, markers, level meters; OGG output (MP3 needs an encoder Android does not
+   for the whole sound, smoothing at cuts and joining files at the end are done):
+   multi-track mixing, long crossfades, other effects, compression, markers, level meters; OGG output (MP3 needs an encoder Android does not
    have), tags and artwork; relinking sound projects; M4A bitrate for recordings.
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
