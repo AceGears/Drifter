@@ -53,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     fun setAnimationsEnabled(on: Boolean) = save { preferences.setAnimationsEnabled(on) }
     fun setReducedMotion(on: Boolean) = save { preferences.setReducedMotion(on) }
     fun setHighContrast(on: Boolean) = save { preferences.setHighContrast(on) }
+    fun setThemeAmbience(on: Boolean) = save { preferences.setThemeAmbience(on) }
     fun setHapticsEnabled(on: Boolean) = save { preferences.setHapticsEnabled(on) }
     fun setPerformanceMode(mode: PerformanceMode) = save { preferences.setPerformanceMode(mode.key) }
     fun setAccentColor(rgb: Int) = save { preferences.setAccentColor(rgb) }

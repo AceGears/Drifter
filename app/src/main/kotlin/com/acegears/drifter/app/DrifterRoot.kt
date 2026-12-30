@@ -36,10 +36,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.datastore.UserPreferences
+import com.acegears.drifter.core.designsystem.AmbienceLayer
 import com.acegears.drifter.core.designsystem.LocalMotion
+import com.acegears.drifter.core.designsystem.LocalThemeSpec
 import com.acegears.drifter.core.designsystem.TabLabel
 import com.acegears.drifter.core.designsystem.icon
 import com.acegears.drifter.core.designsystem.label
@@ -83,6 +86,8 @@ internal enum class Overlay {
 @Composable
 fun DrifterRoot(
     preferences: UserPreferences,
+    ambienceShown: Boolean,
+    ambienceEvery: Int,
     versionName: String,
     onModeShown: (AppMode) -> Unit,
 ) {
@@ -135,6 +140,16 @@ fun DrifterRoot(
     val openSettings = { open(Overlay.SETTINGS) }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Behind the modes, which are see-through; every overlay covers it, so it is never
+        // over a video or the camera's picture. Under an overlay it stands still.
+        if (ambienceShown) {
+            AmbienceLayer(
+                spec = LocalThemeSpec.current,
+                moving = ambienceEvery > 0 && overlays.isEmpty(),
+                every = ambienceEvery,
+                modifier = Modifier.fillMaxSize().clearAndSetSemantics { },
+            )
+        }
         Scaffold(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),

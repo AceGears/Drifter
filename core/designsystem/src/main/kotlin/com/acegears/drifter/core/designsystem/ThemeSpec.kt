@@ -27,7 +27,7 @@ enum class ThemeId(val storageKey: String, val displayName: String, val tagline:
     }
 }
 
-/** Background ambience a theme asks for. Rendering arrives with the ambience phase. */
+/** Background ambience a theme asks for; drawn by [AmbienceLayer]. */
 enum class Ambience { NONE, EMBERS, STARS, AURORA, WATER, SCANLINES, VINYL_GRAIN }
 
 /** How a theme moves. [durationScale] multiplies every standard animation duration. */

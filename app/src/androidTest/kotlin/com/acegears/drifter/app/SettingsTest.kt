@@ -1,14 +1,19 @@
 package com.acegears.drifter.app
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -22,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +115,82 @@ class SettingsTest {
         row("High contrast")
         compose.onNode(switch).assertIsOff()
         Espresso.pressBack()
+    }
+
+    @Test
+    fun themeAmbienceCanBeTurnedOffAndIsRemembered() {
+        val switch = hasText("Theme ambience") and isToggleable()
+        openSettings()
+        settingsList().performScrollToNode(hasText("Theme ambience"))
+        compose.onNode(switch).assertIsOn()
+        row("Theme ambience")
+        compose.onNode(switch).assertIsOff()
+        Espresso.pressBack()
+
+        // Still off after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("the four tabs without ambience") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        openSettings()
+        settingsList().performScrollToNode(hasText("Theme ambience"))
+        compose.onNode(switch).assertIsOff()
+        row("Theme ambience")
+        compose.onNode(switch).assertIsOn()
+        Espresso.pressBack()
+    }
+
+    /** What is on screen now, as its pixels. */
+    private fun screen(): IntArray {
+        compose.waitForIdle()
+        val picture = compose.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        val pixels = IntArray(picture.width * picture.height)
+        picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+        return pixels
+    }
+
+    private fun chooseTheme(name: String) {
+        openSettings()
+        settingsList().performScrollToNode(hasText("Drifter Signature"))
+        val themes = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+            hasAnyDescendant(hasText("Drifter Signature"))
+        compose.onNode(themes).performScrollToNode(hasText(name))
+        // The visualizers have a style of the same name as one theme, further down this screen.
+        compose.onNode(hasText(name) and isSelectable() and hasAnyAncestor(themes)).performClick()
+        compose.waitForIdle()
+        // Back to its start, so that the next look for the row finds the first theme in it.
+        compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
+            hasAnyDescendant(hasText(name))).performScrollToNode(hasText("Drifter Signature"))
+        Espresso.pressBack()
+    }
+
+    private fun switchAmbience() {
+        openSettings()
+        row("Theme ambience")
+        Espresso.pressBack()
+    }
+
+    @Test
+    fun aThemesAmbienceIsDrawnBehindTheModeAndGoesWhenSwitchedOff() {
+        // Cybernetic's ambience is fine lines over the whole screen. On the emulator animations
+        // are off, so it stands still: the same picture every time it is looked at.
+        chooseTheme("Cybernetic")
+        try {
+            val with = screen()
+            switchAmbience()
+            val without = screen()
+            switchAmbience()
+            val withAgain = screen()
+
+            val gone = with.indices.count { with[it] != without[it] }
+            val back = with.indices.count { with[it] != withAgain[it] }
+            assertTrue("switching the ambience off changed $gone of ${with.size} points on screen", gone > with.size / 100)
+            assertTrue("and switching it on again left $back points different from before (off: $gone)", back < gone / 10)
+        } finally {
+            // If something above failed with Settings open, close it first.
+            runCatching { chooseTheme("Drifter Signature") }.onFailure {
+                Espresso.pressBack()
+                chooseTheme("Drifter Signature")
+            }
+        }
     }
 
     @Test

@@ -34,16 +34,24 @@ internal class HostedWidget private constructor(private val host: AppWidgetHost,
         return seen
     }
 
-    /** Presses the control a screen reader would call [description]. False when there is none to press. */
-    fun press(description: String): Boolean {
-        var pressed = false
-        instrumentation.runOnMainSync {
-            var target: View? = find(view, description)
-            // The description is on the picture; the press belongs to the button around it.
-            while (target != null && !target.hasOnClickListeners()) target = target.parent as? View
-            pressed = target?.performClick() == true
+    /**
+     * Presses the control a screen reader would call [description]. False when there is none
+     * to press within [timeoutMs]: a widget is drawn again whenever its app says so, and once
+     * (Android 14, one run) a button that had just been read was not there to press.
+     */
+    fun press(description: String, timeoutMs: Long = 10_000): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            var pressed = false
+            instrumentation.runOnMainSync {
+                var target: View? = find(view, description)
+                // The description is on the picture; the press belongs to the button around it.
+                while (target != null && !target.hasOnClickListeners()) target = target.parent as? View
+                pressed = target?.performClick() == true
+            }
+            if (pressed || System.currentTimeMillis() >= deadline) return pressed
+            Thread.sleep(250)
         }
-        return pressed
     }
 
     fun remove() {

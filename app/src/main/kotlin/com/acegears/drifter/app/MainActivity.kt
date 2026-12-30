@@ -31,6 +31,7 @@ import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.DrifterTheme
 import com.acegears.drifter.core.designsystem.LocalHapticsEnabled
+import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.highContrast
@@ -195,6 +196,9 @@ class MainActivity : ComponentActivity() {
                         if (loaded != null) {
                             DrifterRoot(
                                 preferences = loaded,
+                                // High contrast is for reading; nothing is laid behind the text then.
+                                ambienceShown = loaded.themeAmbience && !highContrast,
+                                ambienceEvery = if (LocalMotion.current.enabled && !LocalMotion.current.reduced) performance.visualizerEvery else 0,
                                 versionName = BuildConfig.VERSION_NAME,
                                 onModeShown = appViewModel::setLastMode,
                             )

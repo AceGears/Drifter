@@ -36,6 +36,8 @@ data class UserPreferences(
     val reducedMotion: Boolean = false,
     /** Text in pure white or black, and every theme colour pulled apart to seven to one. */
     val highContrast: Boolean = false,
+    /** The moving background a theme has of its own (embers, stars…). On unless switched off: it is part of those themes, faint by rule, and rests by itself. */
+    val themeAmbience: Boolean = true,
     val hapticsEnabled: Boolean = true,
     /** Saved as `PerformanceMode.key`. */
     val performanceMode: String = "automatic",
@@ -139,6 +141,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setAnimationsEnabled(on: Boolean) = store.edit { it[Keys.ANIMATIONS] = on }.unit()
     suspend fun setReducedMotion(on: Boolean) = store.edit { it[Keys.REDUCED_MOTION] = on }.unit()
     suspend fun setHighContrast(on: Boolean) = store.edit { it[Keys.HIGH_CONTRAST] = on }.unit()
+    suspend fun setThemeAmbience(on: Boolean) = store.edit { it[Keys.THEME_AMBIENCE] = on }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
     suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
     suspend fun setOpenLastMode(on: Boolean) = store.edit { it[Keys.OPEN_LAST_MODE] = on }.unit()
@@ -231,6 +234,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             animationsEnabled = prefs[Keys.ANIMATIONS] ?: defaults.animationsEnabled,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: defaults.reducedMotion,
             highContrast = prefs[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
+            themeAmbience = prefs[Keys.THEME_AMBIENCE] ?: defaults.themeAmbience,
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
             performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
             accentColor = prefs[Keys.ACCENT] ?: defaults.accentColor,
@@ -298,6 +302,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val ANIMATIONS = booleanPreferencesKey("animations_enabled")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+        val THEME_AMBIENCE = booleanPreferencesKey("theme_ambience")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val PERFORMANCE = stringPreferencesKey("performance_mode")
         val ACCENT = intPreferencesKey("accent_color")

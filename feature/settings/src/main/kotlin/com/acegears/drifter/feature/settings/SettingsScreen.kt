@@ -200,6 +200,16 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
             onChange = viewModel::setHighContrast,
         )
     }
+    item(key = "theme-ambience") {
+        SwitchRow(
+            title = "Theme ambience",
+            subtitle = "A faint moving background behind the four modes, in the themes that have one: Cybernetic, " +
+                "Aurora, Oceanic, Ember, Celestial and Retro Vinyl. It stands still when animations are off, reduced " +
+                "motion is on or the phone is saving battery, and is not drawn in high contrast.",
+            checked = prefs.themeAmbience,
+            onChange = viewModel::setThemeAmbience,
+        )
+    }
     item(key = "nav-labels") {
         SwitchRow(
             title = "Navigation labels",
