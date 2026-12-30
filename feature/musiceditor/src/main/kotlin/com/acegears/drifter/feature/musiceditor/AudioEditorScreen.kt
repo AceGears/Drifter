@@ -458,7 +458,7 @@ private fun Workspace(
             Tool("From your library", ui.busy == null, onAddFromLibrary)
             Tool("A sound file", ui.busy == null, onAddFile)
         }
-        ui.project?.let { AudioSources.inWords(AudioSources.of(it)) }?.let { words ->
+        ui.project?.let { AudioSources.inWords(AudioSources.of(it), edit.sampleRate, edit.channels) }?.let { words ->
             Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
         }
         ToolTitle("A second sound under this one")
@@ -482,7 +482,7 @@ private fun Workspace(
                 Tool("Remove", true, viewModel::removeUnder)
             }
         }
-        UnderTracks.inWords(under, edit.sampleRate)?.let { words ->
+        UnderTracks.inWords(under, edit.sampleRate, edit.channels)?.let { words ->
             Text(words, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg))
         }
         Text(

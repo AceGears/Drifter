@@ -150,8 +150,8 @@ class AudioEditorViewModel @Inject constructor(
                 return@launch
             }
             sounds[joined.parts to now.underPart] = EditSound(joined.parts, now.decoded + decoded, edit.sampleRate, edit.channels, now.underPart, now.underDecoded)
+            // The screen's own line says what the edit is now made of; a message would lie over the tools.
             commit({ joined }, selection = null, keepSelection = true)
-            _messages.tryEmit(listOfNotNull("Added \"$name\" at the end.", AudioSources.conversion(part, edit.sampleRate, edit.channels)).joinToString(" "))
         }
     }
 
@@ -185,7 +185,6 @@ class AudioEditorViewModel @Inject constructor(
             }
             sounds[now.parts to part] = EditSound(now.parts, now.decoded, edit.sampleRate, edit.channels, part, decoded)
             commit({ under }, selection = null, keepSelection = true)
-            _messages.tryEmit(listOfNotNull("\"$name\" is now under this sound.", AudioSources.conversion(part, edit.sampleRate, edit.channels)).joinToString(" "))
         }
     }
 

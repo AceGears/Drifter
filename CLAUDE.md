@@ -769,9 +769,12 @@ Rules learnt in the phase 13 audit:
   - `performScrollTo` moves only the nearest thing that scrolls: for a button in a sideways
     row inside a page that scrolls down, scroll the page first (to a line of its own),
     or the press lands outside the page on a small screen.
-  - A message (the snackbar) lies over the foot of the screen for a few seconds; on the
-    small screen that is where a page's last buttons are. After an action that says
-    something, wait for the words to go before pressing there.
+  - A message (the snackbar) lies over the foot of the screen, which on the small screen
+    is where a page's last buttons are, and under the tests it does not go after a few
+    seconds (Android keeps messages up longer while an accessibility service is
+    connected, and the test harness is one; 30 s was not enough). Do not press what is
+    under one and do not wait for it to go. An action in the Music Editor that succeeds
+    says so in the page's own lines, not in a message, for this reason.
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size

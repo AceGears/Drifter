@@ -33,11 +33,11 @@ object UnderTracks {
     }
 
     /** "Under it: music.mp3, from 0:12.0, at 50 %, repeating to the end, its ends faded."; null when there is none. */
-    fun inWords(track: UnderTrack?, sampleRate: Int): String? {
+    fun inWords(track: UnderTrack?, sampleRate: Int, channels: Int): String? {
         if (track == null) return null
         val tenths = if (sampleRate <= 0) 0 else track.startFrame * 10 / sampleRate
         val parts = arrayListOf(
-            track.part.name.ifEmpty { "a sound" },
+            AudioSources.named(track.part, sampleRate, channels),
             "from ${TimeFormat.duration(tenths * 100)}.${tenths % 10}",
             "at ${(track.level * 100).roundToInt()} %",
         )

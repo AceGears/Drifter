@@ -43,17 +43,15 @@ object AudioSources {
         return "$number kHz " + if (channels == 1) "mono" else "stereo"
     }
 
-    /** What was done to [part] to make it fit an edit at [sampleRate] with [channels]; null when nothing was. */
-    fun conversion(part: AudioPart, sampleRate: Int, channels: Int): String? =
-        if (part.sampleRate == sampleRate && part.channels == channels) {
-            null
-        } else {
-            "It was converted from ${format(part.sampleRate, part.channels)} to this project's ${format(sampleRate, channels)}."
-        }
+    /** [part]'s name, with what was done to make it fit an edit at [sampleRate] with [channels] when anything was. */
+    fun named(part: AudioPart, sampleRate: Int, channels: Int): String {
+        val name = part.name.ifEmpty { "a sound" }
+        return if (part.sampleRate == sampleRate && part.channels == channels) name else "$name (converted from ${format(part.sampleRate, part.channels)})"
+    }
 
-    /** "Made of 2 sounds: one.wav, two.wav."; null for a single sound. */
-    fun inWords(parts: List<AudioPart>): String? =
-        if (parts.size < 2) null else "Made of ${parts.size} sounds: ${parts.joinToString(", ") { it.name.ifEmpty { "a sound" } }}."
+    /** "Made of 2 sounds: one.wav, two.wav (converted from 22.05 kHz mono)."; null for a single sound. */
+    fun inWords(parts: List<AudioPart>, sampleRate: Int, channels: Int): String? =
+        if (parts.size < 2) null else "Made of ${parts.size} sounds: ${parts.joinToString(", ") { named(it, sampleRate, channels) }}."
 
     /** How long [parts] are together at [rate]. */
     fun frames(parts: List<AudioPart>, rate: Int): Long = parts.sumOf { it.framesAt(rate) }

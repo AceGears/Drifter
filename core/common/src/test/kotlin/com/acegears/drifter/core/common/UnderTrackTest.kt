@@ -182,11 +182,16 @@ class UnderTrackTest {
     }
 
     @Test fun itIsSaidInWords() {
-        assertNull(UnderTracks.inWords(null, RATE))
-        assertEquals("Under it: music.wav, from 0:00.0, at 50 %, its ends faded.", UnderTracks.inWords(UnderTrack(music), RATE))
+        assertNull(UnderTracks.inWords(null, RATE, 1))
+        assertEquals("Under it: music.wav, from 0:00.0, at 50 %, its ends faded.", UnderTracks.inWords(UnderTrack(music), RATE, 1))
         assertEquals(
             "Under it: music.wav, from 0:02.5, at 120 %, repeating to the end.",
-            UnderTracks.inWords(UnderTrack(music, startFrame = 20_000, level = 1.2f, repeats = true, fades = false), RATE),
+            UnderTracks.inWords(UnderTrack(music, startFrame = 20_000, level = 1.2f, repeats = true, fades = false), RATE, 1),
+        )
+        // In an edit of another kind it says what was done to make it fit.
+        assertEquals(
+            "Under it: music.wav (converted from 8 kHz mono), from 0:00.0, at 50 %, its ends faded.",
+            UnderTracks.inWords(UnderTrack(music), 44_100, 2),
         )
     }
 }

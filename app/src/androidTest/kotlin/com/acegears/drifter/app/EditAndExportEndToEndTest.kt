@@ -257,7 +257,7 @@ class EditAndExportEndToEndTest {
         compose.waitFor("the songs to add from", timeoutMs = 60_000) { shows("$soundTitle two") && !shows("Select all") }
         compose.onAllNodes(hasText("$soundTitle two") and hasClickAction()).onFirst().performClick()
         compose.waitFor("the two sounds as one", timeoutMs = 60_000) { shows("0:00.0 / 0:05.0") }
-        val words = "Made of 2 sounds: $soundTitle.wav, $soundTitle two.wav."
+        val words = "Made of 2 sounds: $soundTitle.wav, $soundTitle two.wav (converted from 22.05 kHz mono)."
         compose.waitFor("the editor to say what it is made of") { shows(words) }
         // Adding a sound is an edit: it can be taken back and made again.
         compose.onNode(hasText("Undo")).performClick()
@@ -300,15 +300,13 @@ class EditAndExportEndToEndTest {
             compose.onNode(hasText("never change the original file", substring = true)).performScrollTo()
             compose.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
         }
-        val name = "$soundTitle two.wav"
+        val name = "$soundTitle two.wav (converted from 22.05 kHz mono)"
         press("Under: from your library")
         compose.waitFor("the songs to choose from", timeoutMs = 60_000) { shows("$soundTitle two") && !shows("Select all") }
         compose.onAllNodes(hasText("$soundTitle two") and hasClickAction()).onFirst().performClick()
         compose.waitFor("the editor to say what is under", timeoutMs = 60_000) { shows("Under it: $name, from 0:00.0, at 50 %, its ends faded.") }
         // A sound under the edit does not make it longer.
         assertTrue(shows("0:00.0 / 0:03.0"))
-        // The message saying so lies over the foot of a small screen, where the next buttons are, until it goes.
-        compose.waitFor("the message to go", timeoutMs = 30_000) { !shows("is now under this sound", substring = true) }
 
         press("Level")
         compose.waitFor("the level dialog") { shows("Level of the sound under this one") }

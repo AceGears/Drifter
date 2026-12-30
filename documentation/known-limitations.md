@@ -278,6 +278,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 ## Privacy, accessibility and performance
 
+- A message at the foot of the screen (a failed action, a recovered project) lies over
+  the lowest buttons of a page while it shows, and Android keeps messages up longer
+  while an accessibility service is on. The Music Editor's own results are said in the
+  page instead; other screens still use messages.
 - **The two permissions a library used to add are gone.** The widget library (Glance)
   uses Android's WorkManager, which declares "view network connections" and "run at
   startup"; Drifter's manifest now removes both, and the build fails if either returns.

@@ -72,11 +72,17 @@ class AudioSourcesTest {
         assertEquals("44.1 kHz stereo", AudioSources.format(44_100, 2))
         assertEquals("8 kHz mono", AudioSources.format(8_000, 1))
         assertEquals("22.05 kHz mono", AudioSources.format(22_050, 1))
-        assertNull(AudioSources.conversion(first, 8_000, 1))
-        assertEquals("It was converted from 8 kHz mono to this project's 44.1 kHz stereo.", AudioSources.conversion(first, 44_100, 2))
+        // A sound is named with what was done to make it fit the edit, when anything was.
+        assertEquals("one.wav", AudioSources.named(first, 8_000, 1))
+        assertEquals("one.wav (converted from 8 kHz mono)", AudioSources.named(first, 44_100, 2))
+        assertEquals("a sound", AudioSources.named(first.copy(name = ""), 8_000, 1))
         // What an edit is made of, in a line; nothing to say of one sound.
-        assertNull(AudioSources.inWords(listOf(first)))
-        assertEquals("Made of 2 sounds: one.wav, two.wav.", AudioSources.inWords(listOf(first, second)))
+        assertNull(AudioSources.inWords(listOf(first), 8_000, 1))
+        assertEquals("Made of 2 sounds: one.wav, two.wav.", AudioSources.inWords(listOf(first, second), 8_000, 1))
+        assertEquals(
+            "Made of 2 sounds: one.wav, three.wav (converted from 16 kHz stereo).",
+            AudioSources.inWords(listOf(first, AudioPart("u", "three.wav", 16_000, 2, 3_200)), 8_000, 1),
+        )
     }
 
     @Test fun anEditMadeOfOneSoundHasThatSoundAsItsOnlyPart() {
