@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 82 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 85 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 82 tests are skipped (those that play, edit or export a file from the media library),
+  of the 85 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 82 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 85 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -84,8 +84,17 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Imported playlists match tracks by full path, then by file name if exactly one track has
   that name. Relative paths cannot be resolved because the picker does not reveal where
   the playlist file lives.
-- Hiding a track hides it inside Drifter only. Deleting, renaming, moving and tag editing
-  are not implemented.
+- Hiding a track hides it inside Drifter only. Deleting, renaming and moving files are
+  not implemented.
+- A track's details (title, artist, album artist, genre, year, track number) can be
+  changed from its menu, **in Drifter only**: the file is not touched, so other apps
+  show what the file says, and so does Drifter after it is reinstalled. The album's name
+  and the artwork cannot be changed, and tracks are edited one at a time. A track that
+  is already in the queue keeps its old details in Now Playing, the notification and
+  the widget until it is queued again or the app is started again. If Android gives a
+  file a new id (after it is moved, or the phone's media index is rebuilt) the edit no
+  longer finds it, as with favourites. An edit needs the file to be readable in the
+  phone's library at that moment; when it is not, Drifter says so and changes nothing.
 - Settings are not searchable yet.
 - Text on the picture belongs to one clip and cannot run across a join; at a split it
   ends at the cut. There is one typeface (the phone's own), no bold or italic, no
