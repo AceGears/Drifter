@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.common.SubtitleText
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.designsystem.Spacing
@@ -72,6 +73,10 @@ internal fun PlayerSheetHost(sheet: PlayerSheet, viewModel: VideoPlayerViewModel
                     onDismiss()
                 }
                 PlayerSheet.SUBTITLES -> SubtitleSheet(viewModel, state)
+                PlayerSheet.SLEEP -> SleepSheet(viewModel.sleepTimer.collectAsStateWithLifecycle().value != null) { minutes ->
+                    viewModel.setSleepTimer(minutes)
+                    onDismiss()
+                }
                 PlayerSheet.NONE -> Unit
             }
         }
@@ -111,6 +116,18 @@ private fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
         RadioButton(selected = selected, onClick = null)
         Text(label, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/** [running]: a timer is set. Choosing a length sets a new one from now; Off ends it. */
+@Composable
+private fun SleepSheet(running: Boolean, onPick: (Int?) -> Unit) {
+    SheetTitle("Sleep timer")
+    ChoiceRow(label = "Off", selected = !running, onSelect = { onPick(null) })
+    SleepTimer.CHOICES_MINUTES.forEach { minutes ->
+        // None is marked: a running timer is shown by what is left, not by the length it was set to.
+        ChoiceRow(label = SleepTimer.choiceInWords(minutes), selected = false, onSelect = { onPick(minutes) })
+    }
+    SheetNote("The video is paused when the time is up. Closing the player ends the timer.")
 }
 
 @Composable

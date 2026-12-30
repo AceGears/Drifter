@@ -13,6 +13,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.common.VideoResume
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.media.library.VideoRepository
@@ -120,6 +121,32 @@ class VideoPlayerController @Inject constructor(
     private val _abRepeat = MutableStateFlow<AbRepeat?>(null)
     val abRepeat: StateFlow<AbRepeat?> = _abRepeat.asStateFlow()
 
+    private var sleepJob: Job? = null
+    private val _sleepTimer = MutableStateFlow<SleepTimer?>(null)
+
+    /** The sleep timer that will pause the video, or null when none is set. */
+    val sleepTimer: StateFlow<SleepTimer?> = _sleepTimer.asStateFlow()
+
+    /**
+     * Sets the timer that pauses the video when it is over, in place of any other; null for
+     * none. It belongs to the open player: closing the player ends it. A video that has
+     * already been paused by hand when it is over is left paused.
+     */
+    fun setSleepTimer(timer: SleepTimer?) {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleepTimer.value = timer
+        if (timer == null || player == null) {
+            _sleepTimer.value = null
+            return
+        }
+        sleepJob = scope.launch {
+            delay(timer.leftMs(System.currentTimeMillis()))
+            player?.pause()
+            _sleepTimer.value = null
+        }
+    }
+
     /**
      * Starts [videos] at [startIndex]. With [resume], the first video continues from where it
      * was left, and so does one reached with next or previous. A video that follows by
@@ -173,6 +200,7 @@ class VideoPlayerController @Inject constructor(
             exo.release()
         }
         player = null
+        setSleepTimer(null)
         queue = emptyList()
         lastVideoId = -1
         _abRepeat.value = null

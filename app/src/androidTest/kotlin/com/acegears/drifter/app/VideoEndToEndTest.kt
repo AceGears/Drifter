@@ -2,6 +2,7 @@ package com.acegears.drifter.app
 
 import android.content.ContentUris
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,12 +20,22 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.database.DrifterDatabase
+import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.core.testing.TestMedia
+import com.acegears.drifter.media.library.VideoRepository
+import com.acegears.drifter.media.playback.VideoPlayerController
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -183,6 +194,72 @@ class VideoEndToEndTest {
             leaveThePlayer()
         } finally {
             words.delete()
+        }
+    }
+
+    @Test
+    fun aSleepTimerIsSetSaidOnItsButtonAndTakenOff() {
+        openTheVideoLibrary()
+        playTheClip()
+        pauseTheVideo()
+        // The button is in a row that scrolls sideways.
+        compose.onNode(hasContentDescription("Sleep timer, off")).performScrollTo().performClick()
+        compose.waitFor("the sleep timer's choices") { shows("Sleep timer") && shows("15 minutes") && shows("2 hours") }
+        compose.onNode(hasText("15 minutes")).performSemanticsAction(SemanticsActions.OnClick)
+        // What is left is said in whole minutes, rounded up: fifteen for the first minute.
+        compose.waitFor("the timer to be said on its button") { says("Sleep timer. Stops in 15 min") }
+        assertTrue("the choices did not close", !shows("2 hours"))
+
+        compose.onNode(hasContentDescription("Sleep timer. Stops in", substring = true)).performScrollTo().performClick()
+        compose.waitFor("the sleep timer's choices again") { shows("2 hours") }
+        compose.onAllNodes(hasText("Off")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitFor("the timer to be off") { says("Sleep timer, off") }
+        leaveThePlayer()
+    }
+
+    /**
+     * A timer that is over pauses the video. Shown with a player of the test's own, built as
+     * the app builds its one, and a timer of a second and a half: the screen offers nothing
+     * shorter than five minutes.
+     */
+    @Test
+    fun aSleepTimerThatIsOverPausesTheVideo() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val name = "drifter-test-sleep.db"
+        appContext.deleteDatabase(name)
+        val database = Room.databaseBuilder(appContext, DrifterDatabase::class.java, name).addMigrations(*DrifterDatabase.MIGRATIONS).build()
+        val controller = VideoPlayerController(appContext, VideoRepository(appContext, database.videoStateDao(), UserPreferencesRepository(appContext)))
+        try {
+            val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videoId).toString()
+            val video = Video(videoId, uri, title, "$title.mp4", folder, 8_000, 320, 240, 0, mime, 0, 0)
+            instrumentation.runOnMainSync { controller.open(listOf(video), 0, resume = false) }
+            compose.waitFor("the video to play in the test's own player", timeoutMs = 30_000) { controller.state.value.isPlaying }
+
+            instrumentation.runOnMainSync { controller.setSleepTimer(SleepTimer(System.currentTimeMillis() + 1_500)) }
+            assertNotNull("no timer was set", controller.sleepTimer.value)
+            compose.waitFor("the timer to pause the video") { !controller.state.value.isPlaying && controller.sleepTimer.value == null }
+            // Paused where it was, not played to its end: the clip is eight seconds long.
+            assertFalse("the video ended", controller.state.value.ended)
+            var first = 0L
+            var later = 0L
+            instrumentation.runOnMainSync { first = controller.positionMs.value }
+            Thread.sleep(800)
+            instrumentation.runOnMainSync { later = controller.positionMs.value }
+            assertEquals("the video went on after the timer", first, later)
+            assertTrue("it stopped at $first ms, which is not within the clip", first in 1..7_500)
+
+            // A timer taken off before it is over pauses nothing.
+            instrumentation.runOnMainSync {
+                controller.play()
+                controller.setSleepTimer(SleepTimer(System.currentTimeMillis() + 1_000))
+                controller.setSleepTimer(null)
+            }
+            Thread.sleep(1_800)
+            assertTrue("a timer that was taken off paused the video", controller.state.value.isPlaying)
+        } finally {
+            instrumentation.runOnMainSync { controller.close() }
+            database.close()
+            appContext.deleteDatabase(name)
         }
     }
 

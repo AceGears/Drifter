@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,9 +55,10 @@ import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.media.playback.VideoPlayerState
+import kotlinx.coroutines.delay
 
 /** The panels that slide up from the bottom of the player. */
-internal enum class PlayerSheet { NONE, SPEED, AUDIO, SUBTITLES }
+internal enum class PlayerSheet { NONE, SPEED, AUDIO, SUBTITLES, SLEEP }
 
 // The player draws white controls over the picture on dark scrims, whatever the app theme:
 // a light theme's colours would be unreadable on video.
@@ -341,6 +343,22 @@ private fun BottomBar(
                 description = "Playback speed, ${speedLabel(state.speed)}",
                 active = state.speed != 1f,
                 onClick = { onOpenSheet(PlayerSheet.SPEED) },
+            )
+            val sleep by viewModel.sleepTimer.collectAsStateWithLifecycle()
+            // What is left is said anew every second while a timer runs.
+            val now by produceState(System.currentTimeMillis(), sleep) {
+                while (sleep != null) {
+                    value = System.currentTimeMillis()
+                    delay(1_000)
+                }
+            }
+            val sleepText = sleep?.inWords(now) ?: "Sleep timer"
+            ControlChip(
+                icon = DrifterIcons.Timer,
+                text = sleepText,
+                description = if (sleep == null) "Sleep timer, off" else "Sleep timer. $sleepText",
+                active = sleep != null,
+                onClick = { onOpenSheet(PlayerSheet.SLEEP) },
             )
             ControlChip(
                 icon = DrifterIcons.Aspect,

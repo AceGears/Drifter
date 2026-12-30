@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.AspectMode
 import com.acegears.drifter.core.common.SubtitleFormat
+import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.common.SubtitleParser
 import com.acegears.drifter.core.common.SubtitleText
 import com.acegears.drifter.core.common.SubtitleTrack
@@ -135,6 +136,13 @@ class VideoPlayerViewModel @Inject constructor(
     fun next() = controller.next()
     fun previous() = controller.previous()
     fun setSpeed(speed: Float) = controller.setSpeed(speed)
+
+    /** The timer that will pause the video, or null. */
+    val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
+
+    /** Pauses the video [minutes] from now; null for no timer. */
+    fun setSleepTimer(minutes: Int?) =
+        controller.setSleepTimer(minutes?.let { SleepTimer.startingAt(System.currentTimeMillis(), it) })
     fun beginHoldSpeed() = controller.beginHoldSpeed()
     fun endHoldSpeed() = controller.endHoldSpeed()
     fun setLoop(on: Boolean) = controller.setLoop(on)
