@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -191,17 +192,29 @@ private fun ClipBlock(
             clip.muted -> "${TimeFormat.duration(clip.durationMs)} · muted"
             else -> TimeFormat.duration(clip.durationMs)
         }
-        Text(
-            text = label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(Spacing.xs)
-                .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
-                .padding(horizontal = Spacing.xs),
-        )
+        // A label that would lose its end in a narrow block (a short clip, a large font) is
+        // left out: half a length is worse than none, and the whole of it is in the block's
+        // spoken description and in the selected clip's line under the timeline.
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val measurer = rememberTextMeasurer()
+        val roomPx = widthPx - with(density) { (2.dp + Spacing.xs * 4).toPx() }
+        val labelFits = remember(label, labelStyle, roomPx, density) {
+            measurer.measure(label, labelStyle, softWrap = false, maxLines = 1).size.width <= roomPx
+        }
+        if (labelFits) {
+            Text(
+                text = label,
+                color = Color.White,
+                style = labelStyle,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Spacing.xs)
+                    .background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.extraSmall)
+                    .padding(horizontal = Spacing.xs),
+            )
+        }
     }
 }

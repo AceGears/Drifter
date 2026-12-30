@@ -181,9 +181,10 @@ fun VideoEditorMode(
             }
             item(key = "scope") {
                 Note(
-                    "The editor joins clips on one track: add, split, trim, mute, duplicate, reorder and remove them, with undo, " +
-                        "choose the shape of the picture, and export the result as one video. Not built yet: effects, transitions, " +
-                        "text and overlays, speed, colour, stabilisation and extra sound tracks.",
+                    "The editor joins clips on one track: add, split, trim, mute, duplicate, reorder and remove them, with undo; " +
+                        "set a clip's speed, volume and fades, turn, mirror and crop its picture, fade through black or white " +
+                        "between clips, and put words on a clip; choose the shape of the picture, and export the result as one " +
+                        "video. Not built yet: more tracks, picture overlays, effects, colour, stabilisation and extra sound tracks.",
                 )
             }
         }

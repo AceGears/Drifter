@@ -154,6 +154,25 @@ object FileNames {
         return if (base.isEmpty()) DEFAULT else sanitize("$base (Drifter)")
     }
 
+    /**
+     * The name of a picture saved from a video called [videoTitle] at [positionMs]: the title
+     * and the moment to the millisecond ("Holiday at 1.23.456"; hours when there are any), so
+     * that neighbouring frames get names of their own. Without an extension.
+     */
+    fun still(videoTitle: String, positionMs: Long): String {
+        val at = positionMs.coerceAtLeast(0)
+        val hours = at / 3_600_000
+        val minutes = at / 60_000 % 60
+        val seconds = at / 1_000 % 60
+        val millis = at % 1_000
+        val two = { value: Long -> value.toString().padStart(2, '0') }
+        val moment = (if (hours > 0) "$hours.${two(minutes)}" else "$minutes") + ".${two(seconds)}.${millis.toString().padStart(3, '0')}"
+        val ending = " at $moment"
+        val title = forbidden.replace(videoTitle, " ").replace(Regex("\\s+"), " ").trim(' ', '.')
+            .take(MAX_LENGTH - ending.length).trim(' ', '.').ifEmpty { "Video" }
+        return title + ending
+    }
+
     /** "base.ext", or "base (2).ext", "base (3).ext"… when names in [taken] (compared without case) are in the way. */
     fun unique(base: String, extension: String, taken: Set<String>): String {
         val lower = taken.mapTo(HashSet()) { it.lowercase() }

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,7 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -301,6 +304,20 @@ private fun BottomBar(
             .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
     ) {
+        // What became of a picture saved from the video is said here, in the player, until the
+        // video plays again: a message at the foot of the screen would lie over these controls.
+        val stillNote by viewModel.stillNote.collectAsStateWithLifecycle()
+        LaunchedEffect(state.isPlaying, state.video?.id) {
+            if (state.isPlaying) viewModel.clearStillNote()
+        }
+        stillNote?.let { note ->
+            Text(
+                note,
+                color = OnVideo,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(bottom = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         if (state.audioUnsupported) {
             Text(
                 "This video's sound is in a format this device cannot play.",
@@ -359,6 +376,16 @@ private fun BottomBar(
                 description = if (sleep == null) "Sleep timer, off" else "Sleep timer. $sleepText",
                 active = sleep != null,
                 onClick = { onOpenSheet(PlayerSheet.SLEEP) },
+            )
+            ControlChip(
+                icon = null,
+                text = "Save picture",
+                description = "Save this picture as a new file. Pauses the video.",
+                active = false,
+                onClick = {
+                    onInteraction()
+                    viewModel.saveStill()
+                },
             )
             ControlChip(
                 icon = null,

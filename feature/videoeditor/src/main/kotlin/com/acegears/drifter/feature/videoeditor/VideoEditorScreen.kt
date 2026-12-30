@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -59,6 +60,9 @@ import com.acegears.drifter.media.export.PreviewState
 import kotlinx.coroutines.launch
 
 private val SIDE_PANEL_WIDTH = 380.dp
+
+/** What the picture keeps of the height when the controls under it need more than there is. */
+private val MIN_PREVIEW_HEIGHT = 96.dp
 
 /**
  * The Video Editor workspace: a preview of the project as it stands, the clips on a timeline
@@ -187,7 +191,16 @@ fun VideoEditorScreen(
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
                             PreviewPane(project, preview, viewModel, modifier = Modifier.weight(1f).fillMaxWidth())
-                            controls(Modifier.fillMaxWidth())
+                            // The controls take what they need, as before; only where that would leave the
+                            // picture less than a strip do they scroll instead. On a small screen at a large
+                            // font size they are taller than the screen, and their lowest rows could not be
+                            // reached at all.
+                            controls(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = (this@BoxWithConstraints.maxHeight - MIN_PREVIEW_HEIGHT).coerceAtLeast(MIN_PREVIEW_HEIGHT))
+                                    .verticalScroll(rememberScrollState()),
+                            )
                         }
                     }
                 }

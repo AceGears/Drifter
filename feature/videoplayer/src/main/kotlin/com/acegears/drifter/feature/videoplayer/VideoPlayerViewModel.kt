@@ -16,7 +16,9 @@ import com.acegears.drifter.core.common.SubtitleTrack
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Video
+import com.acegears.drifter.media.library.StillResult
 import com.acegears.drifter.media.library.VideoRepository
+import com.acegears.drifter.media.library.VideoStills
 import com.acegears.drifter.media.playback.AbRepeat
 import com.acegears.drifter.media.playback.VideoPlayerController
 import com.acegears.drifter.media.playback.VideoPlayerState
@@ -61,6 +63,7 @@ class VideoPlayerViewModel @Inject constructor(
     private val repository: VideoRepository,
     private val preferencesRepository: UserPreferencesRepository,
     private val pictureInPicture: PictureInPictureState,
+    private val stills: VideoStills,
 ) : ViewModel() {
 
     val state: StateFlow<VideoPlayerState> = controller.state
@@ -136,6 +139,32 @@ class VideoPlayerViewModel @Inject constructor(
     fun next() = controller.next()
     fun previous() = controller.previous()
     fun setSpeed(speed: Float) = controller.setSpeed(speed)
+
+    private val _stillNote = MutableStateFlow<String?>(null)
+
+    /** What became of the last picture saved from the video, in words for the player itself; null when there is nothing to say. */
+    val stillNote: StateFlow<String?> = _stillNote.asStateFlow()
+
+    /**
+     * Saves the picture at the place the video is at as a new file. A playing video is paused
+     * first, so that the picture saved is the one that stays on screen.
+     */
+    fun saveStill() {
+        val video = controller.state.value.video ?: return
+        controller.pause()
+        val at = controller.positionMs.value
+        _stillNote.value = "Saving the picture…"
+        viewModelScope.launch {
+            _stillNote.value = when (val result = stills.save(video, at)) {
+                is StillResult.Saved -> "Picture saved to ${result.where} as ${result.name} (${result.width} × ${result.height})."
+                is StillResult.Failed -> result.message
+            }
+        }
+    }
+
+    fun clearStillNote() {
+        _stillNote.value = null
+    }
 
     /** One picture forward or back; pauses a playing video. */
     fun stepFrame(forward: Boolean) = controller.stepFrame(forward)

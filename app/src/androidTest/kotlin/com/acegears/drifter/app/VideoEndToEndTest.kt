@@ -1,6 +1,8 @@
 package com.acegears.drifter.app
 
 import android.content.ContentUris
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsActions
@@ -29,7 +31,9 @@ import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.core.testing.TestMedia
+import com.acegears.drifter.media.library.StillResult
 import com.acegears.drifter.media.library.VideoRepository
+import com.acegears.drifter.media.library.VideoStills
 import com.acegears.drifter.media.playback.VideoPlayerController
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -60,6 +64,7 @@ class VideoEndToEndTest {
         assumeTrue("these tests add files to the media library the Android 10 way", canAddToLibrary)
         allow(readVideoPermission)
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
+        TestMedia.removeFromLibrary(appContext, "image/jpeg", "Pictures/Drifter", "Drifter test clip at")
         val file = TestMedia.scratch(appContext, "clip.mp4")
         // Eight seconds, so that it is still playing while the test looks.
         assumeTrue("no H.264 encoder that takes frames from memory", TestMedia.writeVideo(file, 320, 240, frames = 240))
@@ -72,6 +77,7 @@ class VideoEndToEndTest {
         if (!canAddToLibrary) return
         scenario?.close()
         TestMedia.removeFromLibrary(appContext, mime, folder, title)
+        TestMedia.removeFromLibrary(appContext, "image/jpeg", "Pictures/Drifter", "Drifter test clip at")
     }
 
     private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
@@ -333,6 +339,77 @@ class VideoEndToEndTest {
             database.close()
             appContext.deleteDatabase(name)
         }
+    }
+
+    private val stillsFolder = "Pictures/Drifter"
+    private val stillsPrefix = "Drifter test clip at"
+
+    /** The mean brightness (0 to 255) of a saved picture, and its size. */
+    private fun brightnessAndSize(uri: String): Triple<Int, Int, Int> {
+        val bitmap = appContext.contentResolver.openInputStream(Uri.parse(uri)).use { BitmapFactory.decodeStream(it) }
+        var sum = 0L
+        for (y in 0 until bitmap.height step 4) {
+            for (x in 0 until bitmap.width step 4) {
+                val pixel = bitmap.getPixel(x, y)
+                sum += (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+            }
+        }
+        val count = ((bitmap.height + 3) / 4) * ((bitmap.width + 3) / 4)
+        return Triple((sum / count).toInt(), bitmap.width, bitmap.height)
+    }
+
+    /**
+     * The test's video grows brighter from its first frame to its last, so a picture saved
+     * early is dark and one saved late is light: that is how the moment is told.
+     */
+    @Test
+    fun aPictureSavedFromAVideoIsANewFileOfTheMomentAsked() {
+        val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videoId).toString()
+        val video = Video(videoId, uri, title, "$title.mp4", folder, 8_000, 320, 240, 0, mime, 0, 0)
+        val before = TestMedia.findInLibrary(appContext, mime, folder, title).map { it.sizeBytes }
+        val stills = VideoStills(appContext)
+        val early = runBlocking { stills.save(video, 1_000) }
+        val late = runBlocking { stills.save(video, 6_000) }
+        assertTrue("the early picture: $early", early is StillResult.Saved)
+        assertTrue("the late picture: $late", late is StillResult.Saved)
+        early as StillResult.Saved
+        late as StillResult.Saved
+        assertEquals("Drifter test clip at 0.01.000.jpg", early.name)
+        assertEquals("Drifter test clip at 0.06.000.jpg", late.name)
+        assertEquals(stillsFolder, early.where)
+        assertTrue("not listed among the phone's pictures", early.inLibrary)
+        assertEquals(2, TestMedia.findInLibrary(appContext, "image/jpeg", stillsFolder, stillsPrefix).size)
+
+        val (dark, width, height) = brightnessAndSize(early.uri)
+        val (light, _, _) = brightnessAndSize(late.uri)
+        assertEquals("the picture's width", 320, width)
+        assertEquals("the picture's height", 240, height)
+        assertEquals("what the result says of its size", 320 to 240, early.width to early.height)
+        // Frame 30 of 240 and frame 180 of 240, on a brightness that runs from 40 to 210.
+        assertTrue("the early picture's brightness $dark", dark in 30..90)
+        assertTrue("the late picture's brightness $light", light in 140..200)
+
+        // The same moment again is one more file, not the first one written over.
+        val again = runBlocking { stills.save(video, 1_000) }
+        assertTrue("the second picture of the same moment: $again", again is StillResult.Saved)
+        assertTrue("the same name twice", (again as StillResult.Saved).name != early.name)
+        assertEquals(2, TestMedia.findInLibrary(appContext, "image/jpeg", stillsFolder, "Drifter test clip at 0.01.000").size)
+        // The video is as it was.
+        assertEquals(before, TestMedia.findInLibrary(appContext, mime, folder, title).map { it.sizeBytes })
+    }
+
+    @Test
+    fun aPictureSavedFromThePlayerIsSaidInThePlayerAndIsThere() {
+        openTheVideoLibrary()
+        playTheClip()
+        // The button is in a row that scrolls sideways. It pauses the video: the picture saved is the one that stays.
+        compose.onNode(hasContentDescription("Save this picture as a new file. Pauses the video.")).performScrollTo().performClick()
+        compose.waitFor("the player to say where the picture went", timeoutMs = 30_000) {
+            compose.onAllNodes(hasText("Picture saved to Pictures/Drifter as Drifter test clip at 0.0", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue("the video was not paused", says("Play") && !says("Pause"))
+        assertEquals(1, TestMedia.findInLibrary(appContext, "image/jpeg", stillsFolder, stillsPrefix).size)
+        leaveThePlayer()
     }
 
     @Test

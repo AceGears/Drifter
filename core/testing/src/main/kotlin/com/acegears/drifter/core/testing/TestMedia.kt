@@ -72,7 +72,9 @@ object TestMedia {
 
     /** The files under [relativePath] whose names start with [namePrefix]. */
     fun findInLibrary(context: Context, mimeType: String, relativePath: String, namePrefix: String): List<LibraryFile> {
-        val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE)
+        // A picture has no length; its place in the answer is filled with its size.
+        val length = if (mimeType.startsWith("image/")) MediaStore.MediaColumns.SIZE else MediaStore.MediaColumns.DURATION
+        val columns = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, length, MediaStore.MediaColumns.SIZE)
         val found = ArrayList<LibraryFile>()
         context.contentResolver.query(
             collectionFor(mimeType),
@@ -109,6 +111,8 @@ object TestMedia {
     private fun collectionFor(mimeType: String): Uri =
         if (mimeType.startsWith("video/")) {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else if (mimeType.startsWith("image/")) {
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         } else {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }

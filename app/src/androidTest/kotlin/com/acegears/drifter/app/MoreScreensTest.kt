@@ -309,7 +309,11 @@ class MoreScreensTest {
         openTheEditorWithOneClip()
         compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
         compose.waitFor("the clip's tools") { shows("Split") }
-        // The playhead is at the very start, where a clip cannot be cut: the editor says so in a message.
+        // The playhead is put at the very start, where a clip cannot be cut: the editor says so in a message.
+        val position = compose.onNode(hasContentDescription("Position in the project"))
+        val range = position.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!!.range
+        position.performSemanticsAction(SemanticsActions.SetProgress) { it(range.start) }
+        compose.waitFor("the playhead at the start") { shows("0:00 / 0:06") }
         press("Split")
         compose.waitFor("the message") { shows("Move the playhead inside a clip", substring = true) }
         // Under a test, as with a screen reader, a message stays for a long time. It has a button that closes it.
