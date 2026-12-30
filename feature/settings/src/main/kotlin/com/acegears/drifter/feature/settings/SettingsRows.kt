@@ -191,7 +191,9 @@ internal fun StepSliderRow(
         Slider(
             value = dragging,
             onValueChange = { dragging = it },
-            onValueChangeFinished = { onChange(shown) },
+            // Read at the moment of letting go: a screen reader's "set value" moves and lets go in
+            // one step, before this row is drawn again, and `shown` would still be the old value.
+            onValueChangeFinished = { onChange((dragging / step).roundToInt() * step) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = (range.last - range.first) / step - 1,
             modifier = Modifier.semantics {
