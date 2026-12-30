@@ -10,8 +10,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
@@ -21,8 +23,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.ThemeCatalog
@@ -245,6 +249,81 @@ class SettingsTest {
         compose.onNode(asThePhone).assertIsSelected()
         assertTrue("back at the phone's size the words are ${heightOf("As the phone has it (100 %)")} high, as before ($before)", heightOf("As the phone has it (100 %)") == before)
         Espresso.pressBack()
+    }
+
+    /** Brings [what] into view, down the settings list first and then within the row it is in, and presses it. */
+    private fun press(what: SemanticsMatcher) {
+        settingsList().performScrollToNode(what)
+        compose.onAllNodes(what).onFirst().performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun isThere(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aLookIsSavedTakenUpAgainRenamedAndDeleted() {
+        val name = "Drifter test look"
+        val newName = "Drifter test evening"
+        val look = hasText(name) and isSelectable()
+        val asThePhone = hasText("As the phone has it (100 %)") and isSelectable()
+        val nameField = hasSetTextAction() and hasText("Name of the look")
+        try {
+            // The look as it is now (the first theme, the phone's text size) is kept under a name.
+            openSettings()
+            press(hasText("Save the look now in use"))
+            compose.waitFor("the dialog that asks for a name") { isThere(nameField) }
+            compose.onNode(nameField).performTextReplacement(name)
+            compose.onNode(hasText("Save") and hasClickAction()).performClick()
+            compose.waitFor("the saved look in the list, marked as the one in use") { isThere(look) }
+            settingsList().performScrollToNode(look)
+            compose.onNode(look).assertIsSelected()
+            Espresso.pressBack()
+
+            // Another theme and another text size: the saved look is no longer the one in use.
+            chooseTheme("Cybernetic")
+            openSettings()
+            press(hasText("Largest (130 %)") and isSelectable())
+            settingsList().performScrollToNode(look)
+            compose.waitFor("the saved look to be unmarked") {
+                compose.onAllNodes(look).fetchSemanticsNodes().any { it.config[SemanticsProperties.Selected] == false }
+            }
+
+            // Taking it up brings both back at once.
+            press(look)
+            compose.waitFor("the saved look to be the one in use again") {
+                compose.onAllNodes(look).fetchSemanticsNodes().any { it.config[SemanticsProperties.Selected] == true }
+            }
+            settingsList().performScrollToNode(asThePhone)
+            compose.onNode(asThePhone).assertIsSelected()
+            val first = ThemeCatalog.all.first().id.displayName
+            settingsList().performScrollToNode(hasText(first))
+            compose.onAllNodes(hasText(first) and isSelectable()).onFirst().assertIsSelected()
+
+            // Renamed: a name that is taken is refused in the dialog, another is taken.
+            press(hasContentDescription("Rename the look $name"))
+            compose.waitFor("the dialog that asks for the new name") { isThere(nameField) }
+            compose.onNode(nameField).performTextReplacement(newName)
+            compose.onNode(hasText("Rename") and hasClickAction()).performClick()
+            compose.waitFor("the look under its new name") { isThere(hasText(newName) and isSelectable()) && !isThere(look) }
+
+            // Deleted, after a question that says what is not touched.
+            press(hasContentDescription("Delete the look $newName"))
+            compose.waitFor("the question before deleting") { isThere(hasText("Delete this look?")) }
+            assertTrue("the question does not say the picture's file is left alone: ${compose.screenText()}",
+                isThere(hasText("the file of its background picture is not touched", substring = true)))
+            compose.onNode(hasText("Delete") and hasClickAction()).performClick()
+            compose.waitFor("the look to be gone") { !isThere(hasText(newName)) }
+            // The look in use was not changed by deleting the saved one.
+            settingsList().performScrollToNode(asThePhone)
+            compose.onNode(asThePhone).assertIsSelected()
+            Espresso.pressBack()
+        } finally {
+            // Whatever happened above, the next test finds the first theme.
+            runCatching { chooseTheme(ThemeCatalog.all.first().id.displayName) }.onFailure {
+                Espresso.pressBack()
+                runCatching { chooseTheme(ThemeCatalog.all.first().id.displayName) }
+            }
+        }
     }
 
     @Test

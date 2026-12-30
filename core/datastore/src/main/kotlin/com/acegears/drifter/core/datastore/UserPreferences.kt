@@ -9,6 +9,9 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.acegears.drifter.core.common.Look
+import com.acegears.drifter.core.common.SavedLook
+import com.acegears.drifter.core.common.SavedLooks
 import com.acegears.drifter.core.common.TextSize
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -41,6 +44,8 @@ data class UserPreferences(
     val themeAmbience: Boolean = true,
     /** A text size of Drifter's own, on top of the phone's font size: one of `TextSize.STEPS`. */
     val textSize: Float = 1f,
+    /** Looks kept under a name to go back to (`SavedLooks`). */
+    val savedLooks: List<SavedLook> = emptyList(),
     /** A picture of the user's behind the modes: the address of the document chosen, or empty. Only ever read. */
     val backgroundPicture: String = "",
     val hapticsEnabled: Boolean = true,
@@ -124,6 +129,9 @@ data class UserPreferences(
 ) {
     /** The mode to show at launch. */
     val startMode: AppMode get() = if (openLastMode) lastMode else defaultMode
+
+    /** How Drifter looks now, as what a saved look holds. */
+    val look: Look get() = Look(themeKey, accentColor, cornerRadiusDp, themeAmbience, textSize, backgroundPicture)
 }
 
 private val Context.drifterDataStore: DataStore<Preferences> by preferencesDataStore(name = "drifter_preferences")
@@ -149,6 +157,17 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setThemeAmbience(on: Boolean) = store.edit { it[Keys.THEME_AMBIENCE] = on }.unit()
     suspend fun setTextSize(size: Float) = store.edit { it[Keys.TEXT_SIZE] = TextSize.nearest(size) }.unit()
     suspend fun setBackgroundPicture(uri: String) = store.edit { it[Keys.BACKGROUND_PICTURE] = uri }.unit()
+    suspend fun setSavedLooks(looks: List<SavedLook>) = store.edit { it[Keys.SAVED_LOOKS] = SavedLooks.encode(looks) }.unit()
+
+    /** Makes Drifter look as [look] says, all of it in one write, so that no half of a look is ever shown. */
+    suspend fun applyLook(look: Look) = store.edit {
+        it[Keys.THEME] = look.themeKey
+        it[Keys.ACCENT] = look.accentColor
+        it[Keys.CORNERS] = look.cornerRadiusDp
+        it[Keys.THEME_AMBIENCE] = look.themeAmbience
+        it[Keys.TEXT_SIZE] = TextSize.nearest(look.textSize)
+        it[Keys.BACKGROUND_PICTURE] = look.backgroundPicture
+    }.unit()
     suspend fun setHapticsEnabled(on: Boolean) = store.edit { it[Keys.HAPTICS] = on }.unit()
     suspend fun setPerformanceMode(key: String) = store.edit { it[Keys.PERFORMANCE] = key }.unit()
     suspend fun setOpenLastMode(on: Boolean) = store.edit { it[Keys.OPEN_LAST_MODE] = on }.unit()
@@ -243,6 +262,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             highContrast = prefs[Keys.HIGH_CONTRAST] ?: defaults.highContrast,
             themeAmbience = prefs[Keys.THEME_AMBIENCE] ?: defaults.themeAmbience,
             backgroundPicture = prefs[Keys.BACKGROUND_PICTURE] ?: defaults.backgroundPicture,
+            savedLooks = SavedLooks.decode(prefs[Keys.SAVED_LOOKS].orEmpty()),
             textSize = TextSize.nearest(prefs[Keys.TEXT_SIZE] ?: defaults.textSize),
             hapticsEnabled = prefs[Keys.HAPTICS] ?: defaults.hapticsEnabled,
             performanceMode = prefs[Keys.PERFORMANCE] ?: defaults.performanceMode,
@@ -313,6 +333,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val THEME_AMBIENCE = booleanPreferencesKey("theme_ambience")
         val BACKGROUND_PICTURE = stringPreferencesKey("background_picture")
+        val SAVED_LOOKS = stringPreferencesKey("saved_looks")
         val TEXT_SIZE = floatPreferencesKey("text_size")
         val HAPTICS = booleanPreferencesKey("haptics_enabled")
         val PERFORMANCE = stringPreferencesKey("performance_mode")

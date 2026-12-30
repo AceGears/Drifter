@@ -227,6 +227,7 @@ private fun LazyListScope.appearance(prefs: UserPreferences, viewModel: Settings
             onSelect = { viewModel.setTextSize(size) },
         )
     }
+    savedLooks(prefs, viewModel)
     item(key = "nav-labels") {
         SwitchRow(
             title = "Navigation labels",

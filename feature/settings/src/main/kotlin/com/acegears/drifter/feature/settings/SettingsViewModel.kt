@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.PerformanceMode
+import com.acegears.drifter.core.common.SavedLooks
 import com.acegears.drifter.core.datastore.UserPreferences
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.backdropName
@@ -104,14 +105,49 @@ class SettingsViewModel @Inject constructor(
             // back, and Settings then says that it can no longer be read.
         }
         preferences.setBackgroundPicture(uri.toString())
-        if (before.isNotEmpty() && before != uri.toString()) giveBack(before)
+        giveBackIfUnused(before)
     }
 
     /** No background picture any more. The file itself is not touched; only the right to read it is given back. */
     fun removeBackgroundPicture() = save {
         val before = preferences.preferences.first().backgroundPicture
         preferences.setBackgroundPicture("")
-        if (before.isNotEmpty()) giveBack(before)
+        giveBackIfUnused(before)
+    }
+
+    /** Keeps how Drifter looks now under [name]. A look refers to its background picture; it copies nothing. */
+    fun saveLook(name: String) = save {
+        val now = preferences.preferences.first()
+        preferences.setSavedLooks(SavedLooks.add(now.savedLooks, name, now.look))
+    }
+
+    /** Makes Drifter look as the saved look at [index] says, all at once. */
+    fun applyLook(index: Int) = save {
+        val now = preferences.preferences.first()
+        val saved = now.savedLooks.getOrNull(index) ?: return@save
+        preferences.applyLook(saved.look)
+        giveBackIfUnused(now.backgroundPicture)
+    }
+
+    fun renameLook(index: Int, name: String) = save {
+        preferences.setSavedLooks(SavedLooks.rename(preferences.preferences.first().savedLooks, index, name))
+    }
+
+    /** Deletes the saved look at [index]. How Drifter looks now does not change, and no file is touched. */
+    fun deleteLook(index: Int) = save {
+        val looks = preferences.preferences.first().savedLooks
+        val gone = looks.getOrNull(index) ?: return@save
+        preferences.setSavedLooks(SavedLooks.remove(looks, index))
+        giveBackIfUnused(gone.look.backgroundPicture)
+    }
+
+    /**
+     * Gives back the access to the picture at [uri] if, as things are saved now, neither the
+     * background nor any saved look refers to it (`SavedLooks.mayGiveBack`).
+     */
+    private suspend fun giveBackIfUnused(uri: String) {
+        val now = preferences.preferences.first()
+        if (SavedLooks.mayGiveBack(uri, now.savedLooks, now.backgroundPicture)) giveBack(uri)
     }
 
     private fun giveBack(uri: String) {
