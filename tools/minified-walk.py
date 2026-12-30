@@ -90,7 +90,25 @@ def screen():
     # Taken away first: a dump that fails (the screen never came to rest) must not be read as the one before.
     shell("rm -f /sdcard/drifter-window.xml")
     shell("uiautomator dump /sdcard/drifter-window.xml", timeout=40)
-    return parse(shell("cat /sdcard/drifter-window.xml 2>/dev/null"))
+    global last_dump
+    last_dump = shell("cat /sdcard/drifter-window.xml 2>/dev/null")
+    return parse(last_dump)
+
+
+last_dump = ""
+
+
+def left_out(names):
+    """For a failure's message: where the dump has [names] that were not taken as on the screen, and the window's own size."""
+    try:
+        root = ET.fromstring(last_dump)
+    except ET.ParseError:
+        return "the last dump could not be read (%d characters)" % len(last_dump)
+    every = list(root.iter("node"))
+    window = every[0].get("bounds") if every else "none"
+    named = ["%s %s" % (e.get("text") or e.get("content-desc"), e.get("bounds")) for e in every
+             if (e.get("text") or e.get("content-desc")) in names]
+    return "window %s, %d nodes in all; by name in the dump: %s" % (window, len(every), "; ".join(named) or "none")
 
 
 def words(nodes):
@@ -196,7 +214,10 @@ def walk():
 
     adb("logcat", "-c")
     shell("am start -W -n " + ACTIVITY)
-    wait_for("the four tabs", lambda nodes: all(find(nodes, exactly=tab) for tab in TABS), seconds=60)
+    try:
+        wait_for("the four tabs", lambda nodes: all(find(nodes, exactly=tab) for tab in TABS), seconds=60)
+    except Failed as failure:
+        raise Failed("%s. %s" % (failure, left_out(TABS)))
     step("started and shows its four tabs")
 
     heard = "not tried"
