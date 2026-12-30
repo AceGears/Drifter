@@ -52,9 +52,9 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository` |
-| `:media:playback` | Android lib | `PlaybackService`, `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
+| `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
@@ -196,6 +196,28 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   "follows" is decided against the last stream that carried sound. Sound that needs
   neither effects nor a fade still passes bit for bit. Fades are in the track's own
   time: at another playback speed they are heard shorter or longer.
+- **Loudness between tracks (ReplayGain).** Off, every track equally loud, or every
+  album (`GainMode`, Settings). `ReplayGain` (pure, `:media:dsp`, tested) reads the
+  figures a tagging program wrote (track and album gain and peak; Opus's R128 gains,
+  moved 5 dB to the same mark) and turns them into one factor: each mode takes its own
+  figure and the other when its own is missing; a track is turned up only as far as its
+  peak allows below full scale, and not at all when the file gives no peak; a file
+  without figures is left as it is. Drifter measures nothing and writes no file.
+  **How the figure gets to the sound:** `DrifterRenderers` (the one place the player's
+  sound path is built) wraps the sink in a `ForwardingAudioSink`; the player's
+  `configure(AudioSinkConfig)` carries the track's format, whose metadata are the
+  file's tags (Vorbis comments, ID3 `TXXX`, MP4 free-form entries), and the track's
+  period; the figures are kept by period, because the sound of the track before may
+  still be on its way, and looked up when the processor is told a stream of that
+  period begins (`onFlush`). The factor applies from the stream's first sample
+  (`GainRamp.jump`), ahead of the effects so the limiter sees the final loudness; a
+  change of the setting while a track plays is moved to over a twentieth of a second.
+  Like the effects it works on 16-bit mono and stereo only. Measured by
+  `LoudnessTagsTest`: two FLAC files of the same tone, one tagged -12 dB, played one
+  after the other through `DrifterRenderers` in a player of the test's own; the first is
+  heard at a quarter, the second as recorded, and with the setting off both as recorded.
+  Not built: a preamp of its own, measuring files that have no figures, MP3 files whose
+  figures are only in a LAME header or an APE tag.
 - The same processor feeds the visualizers: after the effects, the samples go to an
   `AudioAnalyzer` (pure, `:media:dsp`) owned through `VisualizerTap`. This is audio-thread
   code: no allocation, no locks, no waiting. While no visualizer is on screen only the
@@ -738,8 +760,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 75 tests; on Android 8.0
-  and 9 sixteen are skipped, and on 8.0 one more (it gives no frame to measure) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 78 tests; on Android 8.0
+  and 9 sixteen are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -756,6 +778,10 @@ Rules learnt in the phase 13 audit:
   - Permissions are granted with `pm grant` through `shell()` (`Ui.kt`), which skips a
     permission an Android version does not have instead of throwing.
   - A library module's tests are an app of their own with their own target version (§6).
+  - A music file with tags is made by `TestMedia.writeFlac` (uncompressed FLAC with
+    comments, checked once against ffmpeg): nothing on a phone writes tags. What the
+    player's sound path does to a sound is measured by playing through `DrifterRenderers`
+    in a player of the test's own and reading a `VisualizerTap` (`LoudnessTagsTest`).
   - A picture's direction is tested with `TestMedia.writeVideo(quadrants = true)` and
     `TestMedia.quarterBrightness`; an exported file's size with `TestMedia.shownSize`
     (Transformer writes an upright picture lying down with a turn recorded in the file).
@@ -832,9 +858,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (417 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 75
-instrumentation tests pass (59 on Android 9 and 58 on 8.0, the rest skipped) and the minified build
+is verified (437 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 78
+instrumentation tests pass (62 on Android 9 and 59 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -890,6 +916,8 @@ See `documentation/known-limitations.md`.
 | Tempo and pitch as one last stage over the whole edited sound, not a property of a piece | Cuts, selections, the waveform and every existing edit keep meaning what they meant; one stretcher and one resampler, pure and measured, serve preview and export. The price: no speed for a part only |
 | An edit's equalizer is the player's own chain and settings | One equalizer to trust and test; a setting made by ear in the player means the same in the editor. The price: `:core:common` now depends on `:media:dsp` |
 | Between tracks a fade out and a fade in, inside the player's own audio processor, not a crossfade with a second player | Exact to the sample, no second player to keep in step, nothing added to what can fail in playback, and its curve is pure and tested. The price: the two tracks are never heard together, which is what "crossfade" usually means, and it is named for what it is |
+| ReplayGain figures read from the format the player hands its sink, kept by track, not read from the files by Drifter or stored | No second reading of any file, no table to keep in step with the library, and the figure is there before the track's first sample, also for a track that follows without a gap. The price: it leans on Media3 handing the tags and the track to the sink together (measured by a test, to be read again at a Media3 upgrade), and tags Media3 does not parse are not seen |
+| A track is turned up only as far as its tagged peak allows, and never without one | Loudness matching must not add distortion; the equalizer's limiter is only there when the equalizer is on. The price: a quiet file without a peak figure stays quiet |
 | The second track is one sound under the whole edit, on the edit's clock, not a list of tracks | It is what "music under a voice" needs, it is whole (start, level, repeat, fades, undo, saved, exported), and it left every other part of the model alone. The price: no third sound, and the music cannot be cut or lowered in places |
 | Joined files are one long source that the pieces count frames in, converted as they are read | Every edit, the renderer, smoothing, the waveform and the file format work on joined sounds without knowing of them, and nothing is copied or stored. The price: a file at another rate is filtered each time it is read, and a piece can run across two files |
 | The first file decides a joined edit's rate and channels | An edit has one format because a file has one; taking the first means opening a sound never changes it. The price: a better file added later is brought down to the first one's format |
@@ -942,7 +970,8 @@ clips, text) is done. Stage C2 (the Music Editor's tools) is under way: FLAC out
 tempo and pitch, the equalizer on an edit, smoothing at cuts, joining files and a second
 sound under the first are done, which is stage C2 as the owner named it (OGG output is
 left: possible, not built). Stage C3, the players' features, is under way: the fade
-between tracks is done; next is C3.2 (ReplayGain).
+between tracks and loudness from ReplayGain tags are done; next is C3.3 (database
+version 5: video playlists and the saved subtitle delay).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -950,7 +979,7 @@ between tracks is done; next is C3.2 (ReplayGain).
    microphone, camera, launchers, and everything judged by eye and ear).
 3. Done 2026-12-29: toolchain at current stable (§5, §6), deprecated APIs replaced. Left
    from it: Kotlin 2.5; Room 3; targetSdk 37, blocked on the decoder failure in §6.
-4. Phase 5 leftovers (play next under shuffle, saved pitch and a fade between tracks are done): a crossfade in which two tracks are heard at once, play/pause fades, ReplayGain, parametric EQ, virtual
+4. Phase 5 leftovers (play next under shuffle, saved pitch and a fade between tracks are done): a crossfade in which two tracks are heard at once, play/pause fades, parametric EQ (loudness from ReplayGain tags is done; measuring untagged files is not), virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
    corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real

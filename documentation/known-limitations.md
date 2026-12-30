@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 75 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 78 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 75 tests are skipped (those that play, edit or export a file from the media library),
+  of the 78 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 75 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 78 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -57,8 +57,16 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - The ten carousel styles were written without ever being seen on a screen. Expect some to
   need tuning (overlap, rotation direction, the reflection).
 - Audio enhancement works on 16-bit mono and stereo audio. Surround and high-resolution
-  output play, but unprocessed. There is no ReplayGain, virtual surround or parametric
-  equalizer yet, and presets are not per output device.
+  output play, but unprocessed. There is no virtual surround or parametric equalizer
+  yet, and presets are not per output device.
+- Loudness between tracks (Settings) uses the ReplayGain figures already in your files
+  and nothing else: Drifter does not measure a file, so one that no tagging program has
+  been over plays as it is, and it never writes the figures into a file. A quiet track
+  is turned up only as far as its tagged peak allows, and not at all when the file gives
+  no peak. It is measured on the emulators with FLAC files; MP3 (ID3) and M4A tags are
+  read by the same rules but no test has played such a file, and an MP3 whose figures
+  are only in its LAME header or an APE tag is not seen. Like the equalizer it works on
+  16-bit mono and stereo sound. Nobody has heard it.
 - The fade between tracks (Settings, 0 to 12 seconds) is a fade out and a fade in: the
   ending track goes down, then the next comes up. The two are never heard at once, so
   it is not what is usually called a crossfade. Its curve and its rules are tested as
