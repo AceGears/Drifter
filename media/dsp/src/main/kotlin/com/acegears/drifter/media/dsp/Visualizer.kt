@@ -474,6 +474,10 @@ enum class VisualizerStyle(val key: String, val label: String, val placement: Vi
     PULSE("pulse", "Audio pulse", VisualizerPlacement.BACKDROP),
     AMBIENT_LIGHT("ambient_light", "Bass-reactive light", VisualizerPlacement.BACKDROP),
     PULSING_ARTWORK("pulsing_artwork", "Pulsating artwork", VisualizerPlacement.ARTWORK),
+    CYBERNETIC("cybernetic", "Cybernetic", VisualizerPlacement.STRIP),
+    PARTICLES("particles", "Particles", VisualizerPlacement.BACKDROP),
+    VINYL("vinyl", "Rotating vinyl", VisualizerPlacement.BACKDROP),
+    LIGHT_WAVES("light_waves", "Light waves", VisualizerPlacement.STRIP),
     ;
 
     companion object {

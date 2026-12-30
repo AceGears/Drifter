@@ -54,7 +54,7 @@ jobs:
 
       - name: Compile the instrumentation tests
         # They run in the emulator job, which is allowed to fail; that they compile is not.
-        run: ./gradlew :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest --stacktrace
+        run: ./gradlew :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest :feature:visualizer:assembleDebugAndroidTest --stacktrace
 
       - name: Assemble release APK (unsigned)
         # Proves that the minified build still links: R8 with the keep rules of Hilt, Room,
@@ -139,7 +139,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build the app and its instrumentation tests
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest --stacktrace
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :media:export:assembleDebugAndroidTest :feature:visualizer:assembleDebugAndroidTest --stacktrace
 
       - name: Run the instrumentation tests on an emulator
         env:

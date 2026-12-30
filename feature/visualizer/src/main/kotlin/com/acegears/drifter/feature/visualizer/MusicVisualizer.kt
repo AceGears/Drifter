@@ -27,6 +27,7 @@ import com.acegears.drifter.media.dsp.AudioAnalyzer
 import com.acegears.drifter.media.dsp.VisualizerBars
 import com.acegears.drifter.media.dsp.VisualizerPlacement
 import com.acegears.drifter.media.dsp.VisualizerSmoother
+import com.acegears.drifter.media.dsp.VisualizerMotion
 import com.acegears.drifter.media.dsp.VisualizerStyle
 import com.acegears.drifter.media.playback.VisualizerTap
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -98,6 +99,14 @@ class MusicVisualizer internal constructor() {
     private val scalarTarget = FloatArray(SCALARS)
     private var lastNanos = 0L
 
+    // The two clocks the moving styles are drawn from (see VisualizerMotion): one that runs
+    // faster the louder the sound is, and a record's, which runs up with sound and down without.
+    private var travelClock = 0.0
+    private var spinClock = 0.0
+    private var spinSpeed = 0f
+    internal val travel: Float get() = travelClock.toFloat()
+    internal val spin: Float get() = spinClock.toFloat()
+
     /** The style in use; OFF while the visualizer is resting or switched off. */
     var style by mutableStateOf(VisualizerStyle.OFF)
         internal set
@@ -117,6 +126,7 @@ class MusicVisualizer internal constructor() {
 
     internal val level: Float get() = scalars.values[LEVEL]
     internal val bass: Float get() = scalars.values[BASS]
+    internal val mid: Float get() = scalars.values[MID]
     internal val treble: Float get() = scalars.values[TREBLE]
     internal val onset: Float get() = scalars.values[ONSET]
 
@@ -148,8 +158,13 @@ class MusicVisualizer internal constructor() {
         }
         VisualizerBars.resample(bands.values, bars, barCount)
         VisualizerBars.resample(bands.peaks, barPeaks, barCount)
+        travelClock += VisualizerMotion.travelStep(level, dt)
+        spinSpeed = VisualizerMotion.spinSpeed(spinSpeed, heard, dt)
+        spinClock += dt * spinSpeed
         tick.longValue = nowNanos
-        return heard || !(bands.isSettled() && scalars.isSettled())
+        // A record goes on turning for a moment after the sound has gone.
+        val turning = style == VisualizerStyle.VINYL && spinSpeed > SPIN_AT_REST
+        return heard || turning || !(bands.isSettled() && scalars.isSettled())
     }
 
     internal fun rest() {
@@ -166,6 +181,7 @@ class MusicVisualizer internal constructor() {
         const val LEVEL_GAIN = 2.5f
         const val WAVE_FOLLOW = 0.6f
         const val WAVE_FADE = 0.85f
+        const val SPIN_AT_REST = 0.01f
     }
 }
 

@@ -120,11 +120,22 @@ echo "::endgroup::"
 # twenty minutes) is stopped here, so that what follows still prints which test was running.
 status=0
 timeout --signal=TERM --kill-after=60 25m \
-    ./gradlew :app:connectedDebugAndroidTest :media:export:connectedDebugAndroidTest --continue --stacktrace || status=$?
+    ./gradlew :app:connectedDebugAndroidTest :media:export:connectedDebugAndroidTest :feature:visualizer:connectedDebugAndroidTest --continue --stacktrace || status=$?
 if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
     echo "===== THE TESTS DID NOT FINISH IN 25 MINUTES AND WERE STOPPED ====="
     echo "Last tests the emulator reports:"
-    "$ADB" logcat -d 2> /dev/null | grep "TestRunner" | tail -n 6 || true
+    timeout 60 "$ADB" logcat -d 2> /dev/null | grep "TestRunner" | tail -n 6 || true
+fi
+# An emulator that has stopped answering makes every later question to it wait for ever
+# (seen on Android 9: the job sat until its hour was up, and its log was never written).
+# Nothing more is asked of one that does not answer.
+if ! timeout 30 "$ADB" shell true > /dev/null 2>&1; then
+    echo "===== THE EMULATOR NO LONGER ANSWERS ====="
+    echo "What the tests reported is below; the test reports, the log and the minified build's start are left out."
+    echo "===== INSTRUMENTATION TEST RESULTS ====="
+    python3 tools/summarize-android-tests.py || true
+    [ "$status" -ne 0 ] || status=1
+    exit "$status"
 fi
 
 echo "===== INSTRUMENTATION TEST RESULTS ====="
