@@ -56,6 +56,13 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     private var totalMs = 0L
     private var ticker: Job? = null
 
+    /** The project as last shown, kept so that the player can be replaced by a new one playing the same. */
+    private var shown: Project? = null
+    private var startWatch: Job? = null
+
+    /** True while the watch is putting a new player in the old one's place: it must not be stopped by its own work. */
+    private var replacing = false
+
     private val _state = MutableStateFlow(PreviewState())
     val state: StateFlow<PreviewState> = _state.asStateFlow()
 
@@ -74,11 +81,13 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             return
         }
         val unchanged = player != null && project.clips == loaded && frame == _state.value.frame
+        shown = project
         totalMs = project.durationMs
         starts = Timeline.starts(project)
         if (!unchanged) {
             val exo = player ?: create().also { player = it }
             val at = timelineMs.coerceIn(0, (totalMs - END_MARGIN_MS).coerceAtLeast(0))
+            if (!replacing) startWatch?.cancel()
             exo.pause()
             _state.value = _state.value.copy(frame = frame, error = null)
             try {
@@ -121,9 +130,51 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             else -> Unit
         }
         exo.play()
+        watchTheStart()
+    }
+
+    /**
+     * Twice, on the Android 10 emulator, Play was pressed after several edits in a row and the
+     * player never began: no error, no picture moving, for a minute and a half. Why is not
+     * known. So a player that has not begun a while after Play is replaced by a new one given
+     * the same project at the same place, once; if that one does not begin either, the screen
+     * says so instead of showing a Play button that does nothing.
+     */
+    private fun watchTheStart() {
+        startWatch?.cancel()
+        startWatch = scope.launch {
+            delay(START_PATIENCE_MS)
+            if (!stuck()) return@launch
+            val project = shown ?: return@launch
+            val at = _positionMs.value
+            val view = surface
+            replacing = true
+            try {
+                release()
+                surface = view
+                show(project, at)
+                player?.play()
+            } finally {
+                replacing = false
+            }
+            delay(START_PATIENCE_MS)
+            if (stuck()) {
+                player?.pause()
+                _state.value = _state.value.copy(
+                    error = "The preview is not starting. Close the project and open it again; exporting does not depend on the preview.",
+                )
+            }
+        }
+    }
+
+    /** Asked to play, without an error to show, and still not playing. */
+    private fun stuck(): Boolean {
+        val exo = player ?: return false
+        return loaded.isNotEmpty() && !exo.isPlaying && exo.playbackState != Player.STATE_ENDED && _state.value.error == null
     }
 
     fun pause() {
+        startWatch?.cancel()
         player?.pause()
     }
 
@@ -145,6 +196,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     fun release() {
         ticker?.cancel()
         ticker = null
+        if (!replacing) startWatch?.cancel()
         player?.let { exo ->
             exo.removeListener(listener)
             exo.release()
@@ -234,5 +286,6 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     private companion object {
         const val TICK_MS = 50L
         const val END_MARGIN_MS = 40L
+        const val START_PATIENCE_MS = 6_000L
     }
 }
