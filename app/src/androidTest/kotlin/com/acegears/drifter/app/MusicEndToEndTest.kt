@@ -10,12 +10,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -141,6 +144,43 @@ class MusicEndToEndTest {
             } finally {
                 widget.remove()
             }
+        }
+    }
+
+    @Test
+    fun withAFadeBetweenTracksSetATrackThatFollowsItselfGoesOnPlaying() {
+        val preferences = UserPreferencesRepository(appContext)
+        runBlocking { preferences.setTrackFadeSeconds(2) }
+        try {
+            compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+            compose.onNode(hasText(AppMode.MUSIC_PLAYER.shortLabel) and isSelectable()).performClick()
+            compose.waitFor("the test tone on the music home", timeoutMs = 60_000) { shows(title) }
+            val play = hasText("Play") or hasContentDescription("Play")
+            compose.waitFor("a Play button") { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(play).onFirst().performClick()
+            compose.waitFor("the player to say it is playing") { says("Pause") }
+
+            // The one track is set to follow itself, and playback is moved near its end: what comes
+            // next is its last seconds going down, the join, and its first seconds coming up.
+            onPlayer {
+                it.repeatMode = Player.REPEAT_MODE_ONE
+                it.seekTo((seconds - 3) * 1_000L)
+            }
+            val deadline = System.currentTimeMillis() + 20_000
+            var position = onPlayer { it.currentPosition }
+            while (position >= (seconds - 4) * 1_000L && System.currentTimeMillis() < deadline) {
+                Thread.sleep(250)
+                position = onPlayer { it.currentPosition }
+            }
+            assertTrue("the track did not start again: position $position ms", position < (seconds - 4) * 1_000L)
+            // Past the join it is still playing, without an error, and time passes in it.
+            Thread.sleep(1_500)
+            val (playing, error, later) = onPlayer { Triple(it.isPlaying, it.playerError?.errorCodeName, it.currentPosition) }
+            assertTrue("playing $playing, error $error", playing && error == null)
+            assertTrue("position went from $position to $later ms in 1.5 s", later - position in 900..3_500)
+        } finally {
+            onPlayer { it.repeatMode = Player.REPEAT_MODE_OFF }
+            runBlocking { preferences.setTrackFadeSeconds(0) }
         }
     }
 }

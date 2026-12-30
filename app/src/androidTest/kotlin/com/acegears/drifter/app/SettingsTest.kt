@@ -1,5 +1,6 @@
 package com.acegears.drifter.app
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.designsystem.label
@@ -106,6 +108,26 @@ class SettingsTest {
         compose.onNode(switch).assertIsOn()
         row("High contrast")
         compose.onNode(switch).assertIsOff()
+        Espresso.pressBack()
+    }
+
+    @Test
+    fun theFadeBetweenTracksIsSetByItsSliderAndRemembered() {
+        val slider = hasContentDescription("Fade between tracks")
+        openSettings()
+        settingsList().performScrollToNode(slider)
+        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        compose.waitFor("the row to say four seconds") { exists("4 seconds") }
+        Espresso.pressBack()
+
+        // Still so after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        openSettings()
+        settingsList().performScrollToNode(slider)
+        compose.waitFor("four seconds after a rebuild") { exists("4 seconds") }
+        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.waitFor("the fade to be off again") { !exists("4 seconds") }
         Espresso.pressBack()
     }
 }

@@ -1,6 +1,7 @@
 package com.acegears.drifter.media.playback
 
 import androidx.media3.common.C
+import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
@@ -9,6 +10,7 @@ import com.acegears.drifter.media.dsp.AudioAnalyzer
 import com.acegears.drifter.media.dsp.EffectChain
 import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.dsp.EqPreset
+import com.acegears.drifter.media.dsp.JoinFader
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -46,12 +48,18 @@ class AudioEffectsController @Inject constructor(
     internal var current: EffectSettings = EffectSettings()
         private set
 
+    /** Read by the audio thread: the fade between tracks, in seconds; 0 is none. */
+    @Volatile
+    internal var trackFadeSeconds: Int = 0
+        private set
+
     val customPresets: StateFlow<List<EqPreset>> = preferences.preferences
         .map { prefs -> prefs.customEqPresets.mapNotNull { EqPreset.decode(it) }.sortedBy { it.name.lowercase() } }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     init {
+        scope.launch { preferences.preferences.map { it.trackFadeSeconds }.distinctUntilChanged().collect { trackFadeSeconds = it } }
         scope.launch {
             publish(EffectSettings.decode(preferences.current().effectsEncoded))
             // Save only what the user changes after the stored value has been loaded.
@@ -103,7 +111,13 @@ internal class EffectsAudioProcessor(
     private var applied: EffectSettings? = null
     private var analyzer: AudioAnalyzer? = null
     private var channels = 2
+    private var sampleRate = 44_100
     private var scratch = FloatArray(0)
+
+    // The fade between tracks. It is told where in which track each stream begins.
+    private val fader = JoinFader()
+    private val period = Timeline.Period()
+    private val window = Timeline.Window()
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val supported = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && inputAudioFormat.channelCount in 1..2
@@ -114,6 +128,7 @@ internal class EffectsAudioProcessor(
             return AudioProcessor.AudioFormat.NOT_SET
         }
         channels = inputAudioFormat.channelCount
+        sampleRate = inputAudioFormat.sampleRate
         chain = EffectChain(inputAudioFormat.sampleRate, channels)
         analyzer = tap.attach(inputAudioFormat.sampleRate, channels)
         applied = null
@@ -127,20 +142,28 @@ internal class EffectsAudioProcessor(
         val settings = controller.current
         val effects = chain
         val frames = byteCount / 2 / channels
-        if (effects == null || !settings.enabled) {
+        val fade = controller.trackFadeSeconds
+        val enhances = effects != null && settings.enabled
+        if (!enhances && !fader.changes(frames, fade)) {
+            // Nothing to do to the sound: it goes on as it came, bit for bit.
+            fader.skip(frames)
             listenTo(inputBuffer, frames)
             output.put(inputBuffer)
             output.flip()
             return
         }
-        if (settings !== applied) {
-            effects.configure(settings)
-            applied = settings
-        }
         val sampleCount = byteCount / 2
         if (scratch.size < sampleCount) scratch = FloatArray(sampleCount)
         for (i in 0 until sampleCount) scratch[i] = inputBuffer.getShort() / 32768f
-        effects.process(scratch, sampleCount / channels)
+        if (effects != null && enhances) {
+            if (settings !== applied) {
+                effects.configure(settings)
+                applied = settings
+            }
+            effects.process(scratch, frames)
+        }
+        // Last, so that the end of a track goes down to nothing whatever was done to it before.
+        fader.apply(scratch, frames, channels, fade)
         // After the effects: the visualizers show what is heard.
         val listener = analyzer
         if (listener != null) {
@@ -181,6 +204,21 @@ internal class EffectsAudioProcessor(
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         chain?.reset()
         analyzer?.reset()
+        // Which track this stream belongs to and where in it the stream begins. The player says so
+        // again before the first sound when it first said it too early; the fader allows for that.
+        var durationUs = -1L
+        val timeline = streamMetadata.timeline
+        val uid = streamMetadata.periodUid
+        if (uid != null && !timeline.isEmpty) {
+            val index = timeline.getIndexOfPeriod(uid)
+            if (index != C.INDEX_UNSET) {
+                val item = timeline.getWindow(timeline.getPeriod(index, period).windowIndex, window)
+                // The player may not have learnt the length yet when the stream begins; the library's is then used.
+                val known = item.mediaItem.knownDurationMs
+                durationUs = if (item.durationUs != C.TIME_UNSET) item.durationUs else if (known > 0) known * 1_000 else -1L
+            }
+        }
+        fader.start(streamMetadata.positionOffsetUs.coerceAtLeast(0), durationUs, sampleRate)
     }
 
     override fun onReset() {

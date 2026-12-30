@@ -39,6 +39,7 @@ import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.CarouselStyle
+import com.acegears.drifter.media.dsp.TrackFades
 import com.acegears.drifter.media.library.ScanState
 
 /** The settings screen. Every control here changes real behaviour and is saved at once. */
@@ -76,6 +77,23 @@ fun SettingsScreen(
                     general(loaded, viewModel)
                     carousel(loaded, viewModel)
                     item(key = "player-header") { SectionHeader("Music player") }
+                    item(key = "track-fade") {
+                        StepSliderRow(
+                            title = "Fade between tracks",
+                            value = loaded.trackFadeSeconds,
+                            range = 0..TrackFades.MAX_SECONDS,
+                            step = 1,
+                            valueText = { if (it == 0) "Off" else if (it == 1) "1 second" else "$it seconds" },
+                            onChange = viewModel::setTrackFadeSeconds,
+                        )
+                    }
+                    item(key = "track-fade-note") {
+                        InfoRow(
+                            title = "How the fade works",
+                            subtitle = "A track played to its end goes down over these seconds and the next comes up. " +
+                                "A track you choose or skip to starts at full loudness. The two are not heard at once.",
+                        )
+                    }
                     item(key = "equalizer") {
                         ActionRow(
                             title = "Equalizer and audio enhancement",

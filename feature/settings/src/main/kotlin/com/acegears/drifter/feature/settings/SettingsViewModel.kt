@@ -66,6 +66,8 @@ class SettingsViewModel @Inject constructor(
     // Music home
     fun setCarouselStyle(style: CarouselStyle) = save { preferences.setCarouselStyle(style.key) }
     fun setCarouselSizePercent(percent: Int) = save { preferences.setCarouselSizePercent(percent) }
+
+    fun setTrackFadeSeconds(seconds: Int) = save { preferences.setTrackFadeSeconds(seconds) }
     fun setCarouselSpacingDp(dp: Int) = save { preferences.setCarouselSpacingDp(dp) }
     fun setCarouselReflection(on: Boolean) = save { preferences.setCarouselReflection(on) }
     fun setCarouselSingleStep(on: Boolean) = save { preferences.setCarouselSingleStep(on) }

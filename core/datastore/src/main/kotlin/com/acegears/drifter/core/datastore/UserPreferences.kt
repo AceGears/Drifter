@@ -15,6 +15,7 @@ import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.core.model.TrackSort
 import com.acegears.drifter.core.model.VideoSort
+import com.acegears.drifter.media.dsp.TrackFades
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import javax.inject.Inject
@@ -68,6 +69,8 @@ data class UserPreferences(
     val playbackSpeed: Float = 1f,
     /** 1 is the original pitch. */
     val playbackPitch: Float = 1f,
+    /** How many seconds a track played to its end goes down over, and the next comes up over; 0 is off. */
+    val trackFadeSeconds: Int = 0,
     /** Audio-enhancement settings, encoded by `EffectSettings.encode()`. */
     val effectsEncoded: String = "",
     /** User-saved equaliser presets, each encoded by `EqPreset.encode()`. */
@@ -143,6 +146,8 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setQueueSnapshot(encoded: String) = store.edit { it[Keys.QUEUE] = encoded }.unit()
     suspend fun setShuffle(on: Boolean) = store.edit { it[Keys.SHUFFLE] = on }.unit()
     suspend fun setRepeatMode(mode: RepeatMode) = store.edit { it[Keys.REPEAT] = mode.name }.unit()
+    suspend fun setTrackFadeSeconds(seconds: Int) = store.edit { it[Keys.TRACK_FADE] = seconds.coerceIn(0, TrackFades.MAX_SECONDS) }.unit()
+
     suspend fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) = store.edit {
         it[Keys.SPEED] = speed.coerceIn(0.25f, 4f)
         it[Keys.PITCH] = pitch.coerceIn(0.5f, 2f)
@@ -243,6 +248,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             repeatMode = enumOr(prefs[Keys.REPEAT], defaults.repeatMode),
             playbackSpeed = prefs[Keys.SPEED] ?: defaults.playbackSpeed,
             playbackPitch = prefs[Keys.PITCH] ?: defaults.playbackPitch,
+            trackFadeSeconds = (prefs[Keys.TRACK_FADE] ?: defaults.trackFadeSeconds).coerceIn(0, TrackFades.MAX_SECONDS),
             effectsEncoded = prefs[Keys.EFFECTS] ?: defaults.effectsEncoded,
             customEqPresets = prefs[Keys.EQ_PRESETS] ?: defaults.customEqPresets,
             carouselStyle = prefs[Keys.CAROUSEL_STYLE] ?: defaults.carouselStyle,
@@ -308,6 +314,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val REPEAT = stringPreferencesKey("repeat_mode")
         val SPEED = floatPreferencesKey("playback_speed")
         val PITCH = floatPreferencesKey("playback_pitch")
+        val TRACK_FADE = intPreferencesKey("track_fade_seconds")
         val EFFECTS = stringPreferencesKey("audio_effects")
         val EQ_PRESETS = stringSetPreferencesKey("custom_eq_presets")
         val CAROUSEL_STYLE = stringPreferencesKey("carousel_style")
