@@ -81,6 +81,18 @@ class VideoPlayerController @Inject constructor(
     private var surface: SurfaceView? = null
     private var queue: List<Video> = emptyList()
     private var ticker: Job? = null
+
+    /**
+     * Whether the position is published twenty times a second instead of five: asked for while
+     * a subtitle file is shown, whose lines are looked up by the position and would otherwise
+     * appear up to a fifth of a second late.
+     */
+    @Volatile
+    private var fineTiming = false
+
+    fun setFineTiming(on: Boolean) {
+        fineTiming = on
+    }
     private var speedBeforeHold: Float? = null
 
     // The last video and position seen, so progress can be saved after the player has moved on.
@@ -481,7 +493,7 @@ class VideoPlayerController @Inject constructor(
                 }
                 noteProgress()
                 if (System.currentTimeMillis() - lastSavedAtMs >= SAVE_EVERY_MS) saveProgress()
-                delay(if (end != null) AB_TICK_MS else TICK_MS)
+                delay(if (end != null || fineTiming) AB_TICK_MS else TICK_MS)
             }
         }
     }

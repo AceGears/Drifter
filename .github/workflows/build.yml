@@ -115,6 +115,7 @@ jobs:
           - { name: "Android 8.0", api: 26, device: pixel_6 }
           - { name: "Android 9", api: 28, device: pixel_6 }
           - { name: "Android 10", api: 29, device: pixel_6 }
+          - { name: "Android 11", api: 30, device: pixel_6 }
           - { name: "Android 12", api: 31, device: pixel_6 }
           - { name: "Android 13", api: 33, device: pixel_6 }
           - { name: "Android 15", api: 35, device: pixel_6 }

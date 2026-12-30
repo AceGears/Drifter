@@ -130,6 +130,47 @@ class MusicEndToEndTest {
         compose.waitFor("nothing found by the artist that was taken away") { !says("More options for $title") && !says("More options for $renamed") }
     }
 
+    @Test
+    fun aPlayingTracksNewDetailsReachThePlayerWithoutStoppingIt() {
+        val renamed = "Drifter test evening"
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(AppMode.MUSIC_PLAYER.shortLabel) and isSelectable()).performClick()
+        compose.waitFor("the test tone on the music home", timeoutMs = 60_000) { shows(title) }
+        val play = hasText("Play") or hasContentDescription("Play")
+        compose.waitFor("a Play button") { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(play).onFirst().performClick()
+        compose.waitFor("the player to say it is playing") { says("Pause") }
+        // The tone is eight seconds long: it follows itself so that it is still playing at the end of the test.
+        onPlayer { it.repeatMode = Player.REPEAT_MODE_ONE }
+        try {
+            compose.onNode(hasContentDescription("Search music")).performClick()
+            compose.waitFor("the search field") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasSetTextAction()).performTextInput("test tone")
+            compose.waitFor("the tone among the search results") { says("More options for $title") }
+            openTheEditorFor(title)
+            compose.onNode(hasSetTextAction() and hasText("Title")).performTextReplacement(renamed)
+            compose.onNode(hasText("Save")).performClick()
+
+            // The queue's own copy of the track is given the new title, and playback goes on.
+            compose.waitFor("the player to carry the new title") { onPlayer { it.mediaMetadata.title?.toString() } == renamed }
+            val (playing, error, count) = onPlayer { Triple(it.isPlaying, it.playerError?.errorCodeName, it.mediaItemCount) }
+            assertTrue("playing $playing, error $error", playing && error == null)
+            assertEquals("the queue's length changed", 1, count)
+            val first = onPlayer { it.currentPosition }
+            Thread.sleep(1_200)
+            assertTrue("time stood still at $first ms", onPlayer { it.currentPosition } != first)
+
+            // Put back, the player has the file's title again.
+            openTheEditorFor(renamed)
+            compose.waitFor("what was edited, in words") { rowWith("Edited in Drifter: title.") }
+            compose.onNode(hasText("As in the file")).performClick()
+            compose.waitFor("the player to carry the file's title again") { onPlayer { it.mediaMetadata.title?.toString() } == title }
+            assertTrue("no longer playing", onPlayer { it.isPlaying })
+        } finally {
+            onPlayer { it.repeatMode = Player.REPEAT_MODE_OFF }
+        }
+    }
+
     /** The test tone as the library's own reading of the phone lists it, in [database]. */
     private suspend fun theTonesRow(database: DrifterDatabase): TrackEntity {
         val syncer = LibrarySyncer(MediaStoreAudioSource(appContext), database, UserPreferencesRepository(appContext))

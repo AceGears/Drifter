@@ -157,6 +157,21 @@ class PlayerConnection @Inject constructor(
         }
     }
 
+    /**
+     * Shows [tracks] with the details they have now wherever they stand in the queue (after
+     * their details or their album's name were edited). The player takes new details for the
+     * same file without interrupting what plays. No player is started for this: a queue that
+     * is only saved is read from the library, as it now is, when it is next restored.
+     */
+    fun refresh(tracks: List<Track>) {
+        val player = controller ?: return
+        val byId = tracks.associateBy { it.id.toString() }
+        for (index in 0 until player.mediaItemCount) {
+            val track = byId[player.getMediaItemAt(index).mediaId] ?: continue
+            player.replaceMediaItem(index, track.toMediaItem())
+        }
+    }
+
     fun addToQueue(tracks: List<Track>) {
         if (tracks.isEmpty()) return
         withController { player ->

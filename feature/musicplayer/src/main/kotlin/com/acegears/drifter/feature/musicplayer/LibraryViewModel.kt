@@ -9,6 +9,7 @@ import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Album
 import com.acegears.drifter.core.model.Artist
 import com.acegears.drifter.core.model.CarouselStyle
+import com.acegears.drifter.core.model.CollectionKind
 import com.acegears.drifter.core.model.CollectionRef
 import com.acegears.drifter.core.model.Folder
 import com.acegears.drifter.core.model.Genre
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -170,7 +172,12 @@ class LibraryViewModel @Inject constructor(
     /** Keeps the edit and shows it everywhere; an empty edit puts the track back to what its file says. */
     fun saveTrackEdit(trackId: Long, edit: TrackEdit) {
         viewModelScope.launch {
-            if (!repository.setTrackEdit(trackId, edit)) _messages.tryEmit("That file cannot be read right now. Its details were not changed.")
+            if (repository.setTrackEdit(trackId, edit)) {
+                // The queue holds its own copy of a track's details: it is given the new ones.
+                player.refresh(repository.tracksByIds(listOf(trackId)))
+            } else {
+                _messages.tryEmit("That file cannot be read right now. Its details were not changed.")
+            }
         }
     }
 
@@ -181,7 +188,11 @@ class LibraryViewModel @Inject constructor(
     /** Shows the whole album under [title]; null puts it back to what its files say. */
     fun saveAlbumTitle(albumId: Long, title: String?) {
         viewModelScope.launch {
-            if (!repository.setAlbumTitle(albumId, title)) _messages.tryEmit("That album's files cannot be read right now. Its name was not changed.")
+            if (repository.setAlbumTitle(albumId, title)) {
+                player.refresh(repository.tracksFor(CollectionRef(CollectionKind.ALBUM, albumId.toString(), "")).first())
+            } else {
+                _messages.tryEmit("That album's files cannot be read right now. Its name was not changed.")
+            }
         }
     }
 

@@ -94,7 +94,13 @@ class VideoPlayerViewModel @Inject constructor(
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    override fun onCleared() {
+        controller.setFineTiming(false)
+    }
+
     init {
+        // A subtitle file's lines are timed by the position: it is published more often while one is shown.
+        viewModelScope.launch { _external.collect { controller.setFineTiming(it != null) } }
         // Subtitles belong to one video: forget them when the video changes, then bring back
         // the file the user chose for the new one, if any.
         viewModelScope.launch {

@@ -136,11 +136,39 @@ object TestMedia {
      * A FLAC file holding [samples] exactly (blocks of 1024 frames, not compressed, which every
      * decoder reads), with [tags] ("NAME" to "value") as its comments when there are any. It
      * is how a test gets a music file that carries tags: nothing on a phone writes one.
+     * [id3] ("NAME" to "value") is written in front of the file as an ID3 tag of the kind MP3
+     * files carry (version 2.3, one TXXX entry each), which tagging programs also put there.
      */
-    fun writeFlac(file: File, samples: ShortArray, sampleRate: Int, channels: Int, tags: List<Pair<String, String>> = emptyList()) {
+    fun writeFlac(
+        file: File,
+        samples: ShortArray,
+        sampleRate: Int,
+        channels: Int,
+        tags: List<Pair<String, String>> = emptyList(),
+        id3: List<Pair<String, String>> = emptyList(),
+    ) {
         val frames = samples.size / channels
         val block = 1024
         val out = ByteArrayOutputStream(samples.size * 2 + 4096)
+        if (id3.isNotEmpty()) {
+            val entries = ByteArrayOutputStream()
+            for ((name, value) in id3) {
+                // Text kind 0 (Latin-1), the name, a zero, the value.
+                val body = byteArrayOf(0) + name.toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0) + value.toByteArray(Charsets.ISO_8859_1)
+                entries.write("TXXX".toByteArray(Charsets.ISO_8859_1))
+                repeat(4) { entries.write(body.size shr (8 * (3 - it))) }
+                entries.write(0)
+                entries.write(0)
+                entries.write(body)
+            }
+            out.write("ID3".toByteArray(Charsets.ISO_8859_1))
+            out.write(3)
+            out.write(0)
+            out.write(0)
+            // The tag's length in four groups of seven bits.
+            repeat(4) { out.write((entries.size() shr (7 * (3 - it))) and 0x7F) }
+            out.write(entries.toByteArray())
+        }
         // The opening up to and including the stream's description; then the comments; then the closing padding block.
         val opening = Flac.header(FlacInfo(sampleRate, channels, 16, frames.toLong()), block)
         out.write(opening, 0, Flac.HEADER_BYTES)

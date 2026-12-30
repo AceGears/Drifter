@@ -47,11 +47,17 @@ class LoudnessTagsTest {
     private fun median(values: List<Float>): Float = values.sorted()[values.size / 2]
 
     /** Plays the tagged file and then the untagged one with [mode] set; the middle level heard of each. */
-    private fun levels(mode: GainMode): Pair<Float, Float> {
+    private fun levels(mode: GainMode, asId3: Boolean = false): Pair<Float, Float> {
         val samples = TestMedia.toneSamples(rate * seconds, rate, 2)
         val tagged = TestMedia.scratch(context, "Drifter test loudness tagged.flac")
         val plain = TestMedia.scratch(context, "Drifter test loudness plain.flac")
-        TestMedia.writeFlac(tagged, samples, rate, 2, listOf("REPLAYGAIN_TRACK_GAIN" to "-12.04 dB", "REPLAYGAIN_TRACK_PEAK" to "0.488281"))
+        val figures = listOf("REPLAYGAIN_TRACK_GAIN" to "-12.04 dB", "REPLAYGAIN_TRACK_PEAK" to "0.488281")
+        if (asId3) {
+            // Lower case, as some tagging programs write them in an ID3 tag.
+            TestMedia.writeFlac(tagged, samples, rate, 2, id3 = figures.map { it.first.lowercase() to it.second })
+        } else {
+            TestMedia.writeFlac(tagged, samples, rate, 2, figures)
+        }
         TestMedia.writeFlac(plain, samples, rate, 2)
 
         val preferences = UserPreferencesRepository(context)
@@ -109,6 +115,14 @@ class LoudnessTagsTest {
         assumeTrue("the player has a FLAC decoder from Android 8.1", Build.VERSION.SDK_INT >= 27)
         val (tagged, plain) = levels(GainMode.TRACK)
         // -12.04 dB is a quarter.
+        assertEquals("the tagged track", asRecorded / 4, tagged, 0.012f)
+        assertEquals("the untagged track after it", asRecorded, plain, 0.03f)
+    }
+
+    @Test
+    fun aFigureInAnId3TagOfTheKindMp3FilesCarryIsReadToo() {
+        assumeTrue("the player has a FLAC decoder from Android 8.1", Build.VERSION.SDK_INT >= 27)
+        val (tagged, plain) = levels(GainMode.TRACK, asId3 = true)
         assertEquals("the tagged track", asRecorded / 4, tagged, 0.012f)
         assertEquals("the untagged track after it", asRecorded, plain, 0.03f)
     }
