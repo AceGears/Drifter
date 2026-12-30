@@ -6,20 +6,26 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import androidx.room.withTransaction
 import com.acegears.drifter.core.common.DuplicateFinder
 import com.acegears.drifter.core.common.M3u
 import com.acegears.drifter.core.common.M3uEntry
 import com.acegears.drifter.core.common.PlaylistMatcher
 import com.acegears.drifter.core.common.SortKeys
+import com.acegears.drifter.core.common.TrackEdit
+import com.acegears.drifter.core.common.TrackEdits
+import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.FavoriteEntity
 import com.acegears.drifter.core.database.HiddenTrackEntity
 import com.acegears.drifter.core.database.PlaylistDao
 import com.acegears.drifter.core.database.PlaylistEntity
 import com.acegears.drifter.core.database.SearchHistoryEntity
 import com.acegears.drifter.core.database.TrackDao
+import com.acegears.drifter.core.database.TrackEditDao
 import com.acegears.drifter.core.database.TrackEntity
 import com.acegears.drifter.core.database.UserStateDao
 import com.acegears.drifter.core.database.albumArtUri
+import com.acegears.drifter.core.database.toEntity
 import com.acegears.drifter.core.database.toModel
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Album
@@ -68,6 +74,8 @@ class MusicRepository @Inject constructor(
     private val trackDao: TrackDao,
     private val userStateDao: UserStateDao,
     private val playlistDao: PlaylistDao,
+    private val editDao: TrackEditDao,
+    private val database: DrifterDatabase,
     private val preferences: UserPreferencesRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -213,6 +221,29 @@ class MusicRepository @Inject constructor(
     suspend fun recordPlayCompleted(trackId: Long) = userStateDao.markCompleted(trackId)
 
     suspend fun clearPlayHistory() = userStateDao.clearPlayHistory()
+
+    // Edited details. The file is never written: the edit is kept beside the library and laid
+    // over the file's own details wherever the track's row is written (here and in the syncer).
+
+    /** What the file itself says about the track, read from Android's library now; null when it cannot be read. */
+    suspend fun fileDetails(trackId: Long): Track? = source.loadOne(trackId)
+
+    suspend fun trackEdit(trackId: Long): TrackEdit? = editDao.find(trackId)?.toModel()
+
+    /**
+     * Keeps [edit] for the track and shows it in every list; an empty edit puts the track
+     * back to what its file says. False when the file cannot be read now, in which case
+     * nothing is changed.
+     */
+    suspend fun setTrackEdit(trackId: Long, edit: TrackEdit): Boolean = withContext(Dispatchers.IO) {
+        val file = source.loadOne(trackId) ?: return@withContext false
+        database.withTransaction {
+            if (edit.isEmpty) editDao.delete(trackId) else editDao.put(edit.toEntity(trackId))
+            // Only a track that is in the library is rewritten: one left out by a setting stays out.
+            if (trackDao.byIds(listOf(trackId)).isNotEmpty()) trackDao.upsert(listOf(TrackEdits.apply(file, edit).toEntity()))
+        }
+        true
+    }
 
     suspend fun findDuplicates(): List<List<Track>> = withContext(Dispatchers.Default) {
         DuplicateFinder.find(trackDao.visible().toModels())

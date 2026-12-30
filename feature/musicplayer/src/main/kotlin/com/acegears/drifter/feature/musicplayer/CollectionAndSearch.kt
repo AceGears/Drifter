@@ -65,6 +65,7 @@ internal fun CollectionScreen(
                 onToggleFavorite = actions.onToggleFavorite,
                 onHide = actions.onHide,
                 onShowDetails = actions.onShowDetails,
+                onEdit = actions.onEdit,
                 onRemoveFromPlaylist = { track: Track -> viewModel.removeFromPlaylist(playlistId, track.id) },
             )
         }

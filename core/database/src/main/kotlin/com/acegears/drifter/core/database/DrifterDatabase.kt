@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.acegears.drifter.core.common.SortKeys
+import com.acegears.drifter.core.common.TrackEdit
 import com.acegears.drifter.core.model.Track
 import dagger.Module
 import dagger.Provides
@@ -29,8 +30,9 @@ import javax.inject.Singleton
         ExportEntity::class,
         VideoPlaylistEntity::class,
         VideoPlaylistItemEntity::class,
+        TrackEditEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class DrifterDatabase : RoomDatabase() {
@@ -41,6 +43,7 @@ abstract class DrifterDatabase : RoomDatabase() {
     abstract fun videoStateDao(): VideoStateDao
     abstract fun exportDao(): ExportDao
     abstract fun videoPlaylistDao(): VideoPlaylistDao
+    abstract fun trackEditDao(): TrackEditDao
 
     companion object {
         /** Version 2 adds the lyrics table. Existing data is untouched. */
@@ -97,8 +100,18 @@ abstract class DrifterDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 6 adds the details of tracks the user edited. Existing data is untouched. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `track_edits` (`track_id` INTEGER NOT NULL, `title` TEXT, `artist` TEXT, " +
+                        "`album_artist` TEXT, `genre` TEXT, `year` INTEGER, `track_number` INTEGER, PRIMARY KEY(`track_id`))",
+                )
+            }
+        }
+
         /** Every migration, in order: what a database builder is given. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }
 
@@ -130,6 +143,9 @@ object DatabaseModule {
 
     @Provides
     fun provideExportDao(database: DrifterDatabase): ExportDao = database.exportDao()
+
+    @Provides
+    fun provideTrackEditDao(database: DrifterDatabase): TrackEditDao = database.trackEditDao()
 
     @Provides
     fun provideVideoPlaylistDao(database: DrifterDatabase): VideoPlaylistDao = database.videoPlaylistDao()
@@ -184,5 +200,9 @@ fun Track.toEntity(): TrackEntity = TrackEntity(
     bitrate = bitrate,
     sortTitle = SortKeys.sortKey(title.ifBlank { fileName }),
 )
+
+fun TrackEditEntity.toModel(): TrackEdit = TrackEdit(title, artist, albumArtist, genre, year, trackNumber)
+
+fun TrackEdit.toEntity(trackId: Long): TrackEditEntity = TrackEditEntity(trackId, title, artist, albumArtist, genre, year, trackNumber)
 
 fun albumArtUri(albumId: Long): String = if (albumId > 0) ALBUM_ART_BASE + albumId else ""

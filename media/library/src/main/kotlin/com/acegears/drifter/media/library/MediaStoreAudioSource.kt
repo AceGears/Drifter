@@ -38,7 +38,16 @@ class MediaStoreAudioSource @Inject constructor(
      * Returns every music file MediaStore knows about, or null when the library could not be
      * read (permission missing, provider failure). Null must never be treated as "empty".
      */
-    suspend fun load(): List<Track>? = withContext(Dispatchers.IO) {
+    suspend fun load(): List<Track>? = query("${MediaStore.Audio.Media.IS_MUSIC} != 0", null)
+
+    /**
+     * What Android's library says about one file now: the file's own details, with nothing of
+     * Drifter's laid over them. Null when the file is not there or the library cannot be read.
+     */
+    suspend fun loadOne(trackId: Long): Track? =
+        query("${MediaStore.Audio.Media._ID} = ?", arrayOf(trackId.toString()))?.firstOrNull()
+
+    private suspend fun query(selection: String, arguments: Array<String>?): List<Track>? = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext null
         val projection = buildList {
             add(MediaStore.Audio.Media._ID)
@@ -68,8 +77,8 @@ class MediaStoreAudioSource @Inject constructor(
             context.contentResolver.query(
                 collectionUri,
                 projection,
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
-                null,
+                selection,
+                arguments,
                 null,
             )?.use { cursor -> readAll(cursor) }
         } catch (_: SecurityException) {

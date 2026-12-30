@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
+import com.acegears.drifter.core.common.TrackEdit
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.model.Album
 import com.acegears.drifter.core.model.Artist
@@ -161,6 +162,16 @@ class LibraryViewModel @Inject constructor(
 
     fun setFavorite(trackId: Long, favorite: Boolean) {
         viewModelScope.launch { repository.setFavorite(trackId, favorite) }
+    }
+
+    /** What the edit screen needs: what the file says now (null when it cannot be read) and the edit kept so far. */
+    suspend fun editing(trackId: Long): TrackEditing = TrackEditing(repository.fileDetails(trackId), repository.trackEdit(trackId))
+
+    /** Keeps the edit and shows it everywhere; an empty edit puts the track back to what its file says. */
+    fun saveTrackEdit(trackId: Long, edit: TrackEdit) {
+        viewModelScope.launch {
+            if (!repository.setTrackEdit(trackId, edit)) _messages.tryEmit("That file cannot be read right now. Its details were not changed.")
+        }
     }
 
     fun hide(track: Track) {

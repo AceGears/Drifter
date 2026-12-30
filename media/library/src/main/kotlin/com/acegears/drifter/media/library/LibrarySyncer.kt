@@ -3,9 +3,11 @@ package com.acegears.drifter.media.library
 import androidx.room.withTransaction
 import com.acegears.drifter.core.common.FolderFilter
 import com.acegears.drifter.core.common.LibraryDiffer
+import com.acegears.drifter.core.common.TrackEdits
 import com.acegears.drifter.core.common.TrackStamp
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.toEntity
+import com.acegears.drifter.core.database.toModel
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,10 +45,13 @@ class LibrarySyncer @Inject constructor(
             val dao = database.trackDao()
             val existing = dao.stamps().map { TrackStamp(it.id, it.dateModifiedSec, it.sizeBytes) }
             val diff = LibraryDiffer.diff(existing, wanted)
+            // What the user edited is laid over what the file says each time a row is written, so a
+            // changed or re-added file keeps its edited details.
+            val edits = if (diff.toUpsert.isEmpty()) emptyMap() else database.trackEditDao().all().associate { it.trackId to it.toModel() }
             if (diff.toUpsert.isNotEmpty() || diff.toDeleteIds.isNotEmpty()) {
                 database.withTransaction {
                     diff.toDeleteIds.chunked(CHUNK).forEach { dao.deleteByIds(it) }
-                    diff.toUpsert.chunked(CHUNK).forEach { chunk -> dao.upsert(chunk.map { it.toEntity() }) }
+                    diff.toUpsert.chunked(CHUNK).forEach { chunk -> dao.upsert(chunk.map { TrackEdits.apply(it, edits[it.id]).toEntity() }) }
                 }
             }
             ScanState.Done(

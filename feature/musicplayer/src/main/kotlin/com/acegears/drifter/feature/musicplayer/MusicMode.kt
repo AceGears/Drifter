@@ -65,6 +65,7 @@ fun MusicMode(
         val playlists by viewModel.playlists.collectAsStateWithLifecycle()
         var playlistTarget by remember { mutableStateOf<Track?>(null) }
         var detailsTarget by remember { mutableStateOf<Track?>(null) }
+        var editTarget by remember { mutableStateOf<Track?>(null) }
 
         val actions = remember(viewModel) {
             TrackActions(
@@ -74,6 +75,7 @@ fun MusicMode(
                 onToggleFavorite = { track, favorite -> viewModel.setFavorite(track.id, favorite) },
                 onHide = viewModel::hide,
                 onShowDetails = { track -> detailsTarget = track },
+                onEdit = { track -> editTarget = track },
             )
         }
 
@@ -138,6 +140,9 @@ fun MusicMode(
         }
         detailsTarget?.let { track ->
             TrackDetailsDialog(track = track, onDismiss = { detailsTarget = null })
+        }
+        editTarget?.let { track ->
+            TrackEditDialog(track = track, viewModel = viewModel, onDismiss = { editTarget = null })
         }
     }
 }

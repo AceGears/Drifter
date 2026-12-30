@@ -45,6 +45,22 @@ data class TrackEntity(
     @ColumnInfo(name = "sort_title") val sortTitle: String,
 )
 
+/**
+ * What the user changed about how a track is shown; a null column is "as the file says".
+ * Laid over the file's own details whenever the track's row in `tracks` is written, and
+ * kept here so that a rescan never loses it. The file itself is never written.
+ */
+@Entity(tableName = "track_edits")
+data class TrackEditEntity(
+    @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
+    val title: String?,
+    val artist: String?,
+    @ColumnInfo(name = "album_artist") val albumArtist: String?,
+    val genre: String?,
+    val year: Int?,
+    @ColumnInfo(name = "track_number") val trackNumber: Int?,
+)
+
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
     @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,

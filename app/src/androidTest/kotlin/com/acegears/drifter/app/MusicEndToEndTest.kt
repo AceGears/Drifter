@@ -10,14 +10,22 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.room.Room
 import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.common.TrackEdit
+import com.acegears.drifter.core.database.DrifterDatabase
+import com.acegears.drifter.core.database.TrackEntity
+import com.acegears.drifter.core.database.toEntity
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
+import com.acegears.drifter.media.library.LibrarySyncer
+import com.acegears.drifter.media.library.MediaStoreAudioSource
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -69,6 +77,97 @@ class MusicEndToEndTest {
     private fun shows(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun says(description: String) = compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+
+    private fun rowWith(text: String) =
+        compose.onAllNodes(hasText(text, substring = true) and !hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openTheEditorFor(shownTitle: String) {
+        compose.onAllNodes(hasContentDescription("More options for $shownTitle")).onFirst().performClick()
+        compose.waitFor("the track's menu") { shows("Edit details") }
+        compose.onNode(hasText("Edit details")).performClick()
+        // The fields can be saved once what the file says has been read.
+        compose.waitFor("the edit screen, with the file read") { rowWith("Kept in Drifter only") }
+    }
+
+    @Test
+    fun aTracksDetailsAreEditedShownFoundBySearchAndPutBack() {
+        val renamed = "Drifter test morning"
+        val artist = "Drifter test players"
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(AppMode.MUSIC_PLAYER.shortLabel) and isSelectable()).performClick()
+        compose.waitFor("the test tone on the music home", timeoutMs = 60_000) { shows(title) }
+
+        // Found by search, where each result has its menu.
+        compose.onNode(hasContentDescription("Search music")).performClick()
+        compose.waitFor("the search field") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput("test tone")
+        compose.waitFor("the tone among the search results") { says("More options for $title") }
+
+        // A new title and an artist.
+        openTheEditorFor(title)
+        compose.onNode(hasSetTextAction() and hasText("Title")).performTextReplacement(renamed)
+        compose.onNode(hasSetTextAction() and hasText("Artist")).performTextReplacement(artist)
+        compose.onNode(hasText("Save")).performClick()
+
+        // The same result (it still matches by its file's name) now shows them.
+        compose.waitFor("the result under its new title") { says("More options for $renamed") && rowWith(artist) }
+        // Search finds it by the new title and by the new artist.
+        compose.onNode(hasSetTextAction()).performTextReplacement("test morning")
+        compose.waitFor("the track found by its new title") { says("More options for $renamed") }
+        compose.onNode(hasSetTextAction()).performTextReplacement("test players")
+        compose.waitFor("the track found by its new artist") { says("More options for $renamed") }
+
+        // The edit screen says what was edited, and "As in the file" puts the file's own back.
+        openTheEditorFor(renamed)
+        compose.waitFor("what was edited, in words") { rowWith("Edited in Drifter: title and artist.") }
+        compose.onNode(hasText("As in the file")).performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement("test tone")
+        compose.waitFor("the track under its file's title again") { says("More options for $title") && !rowWith(artist) }
+        compose.onNode(hasSetTextAction()).performTextReplacement("test players")
+        compose.waitFor("nothing found by the artist that was taken away") { !says("More options for $title") && !says("More options for $renamed") }
+    }
+
+    /** The library's own reading of the phone, with a database of the test's: an edit is still there after the file's row is written again. */
+    @Test
+    fun anEditedTrackKeepsItsDetailsWhenTheLibraryReadsItsFileAgain() = runBlocking {
+        val name = "drifter-test-library.db"
+        appContext.deleteDatabase(name)
+        val database = Room.databaseBuilder(appContext, DrifterDatabase::class.java, name).addMigrations(*DrifterDatabase.MIGRATIONS).build()
+        try {
+            val syncer = LibrarySyncer(MediaStoreAudioSource(appContext), database, UserPreferencesRepository(appContext))
+            var tone: TrackEntity? = null
+            val deadline = System.currentTimeMillis() + 60_000
+            // Android lists a new file a moment after it is added, and its length a moment after that.
+            while (tone == null && System.currentTimeMillis() < deadline) {
+                syncer.sync()
+                tone = database.trackDao().visible().firstOrNull { it.fileName.startsWith(title) }
+                if (tone == null) Thread.sleep(500)
+            }
+            val found = tone ?: throw AssertionError("the library never listed the test tone")
+            assertEquals(title, found.title)
+
+            // Edited, then the file's row is written again, as when the file changes or comes back.
+            database.trackEditDao().put(TrackEdit(title = "Drifter test evening", year = 1984).toEntity(found.id))
+            database.trackDao().deleteByIds(listOf(found.id))
+            syncer.sync()
+            val again = database.trackDao().byIds(listOf(found.id)).single()
+            assertEquals("Drifter test evening", again.title)
+            assertEquals(1984, again.year)
+            // What was not edited is the file's, and the row sorts by the title it shows.
+            assertEquals(found.artist, again.artist)
+            assertEquals(found.durationMs, again.durationMs)
+            assertTrue("sorted as ${again.sortTitle}", again.sortTitle.contains("evening"))
+
+            // Without the edit, the file's own title is back.
+            database.trackEditDao().delete(found.id)
+            database.trackDao().deleteByIds(listOf(found.id))
+            syncer.sync()
+            assertEquals(title, database.trackDao().byIds(listOf(found.id)).single().title)
+        } finally {
+            database.close()
+            appContext.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun aSoundOnThePhoneIsFoundListedAndPlayed() {

@@ -46,6 +46,7 @@ internal class TrackActions(
     val onToggleFavorite: (Track, Boolean) -> Unit,
     val onHide: (Track) -> Unit,
     val onShowDetails: (Track) -> Unit,
+    val onEdit: (Track) -> Unit,
     /** Only set inside a playlist. */
     val onRemoveFromPlaylist: ((Track) -> Unit)? = null,
 )
@@ -112,6 +113,7 @@ internal fun TrackRow(
                     MenuItem("Remove from this playlist", DrifterIcons.Close) { menuOpen = false; remove(track) }
                 }
                 MenuItem("Hide from library", DrifterIcons.Hide) { menuOpen = false; actions.onHide(track) }
+                MenuItem("Edit details", DrifterIcons.Edit) { menuOpen = false; actions.onEdit(track) }
                 MenuItem("Details", DrifterIcons.Info) { menuOpen = false; actions.onShowDetails(track) }
             }
         }

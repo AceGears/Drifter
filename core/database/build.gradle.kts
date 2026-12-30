@@ -26,7 +26,7 @@ ksp {
 
 dependencies {
     api(project(":core:model"))
-    implementation(project(":core:common"))
+    api(project(":core:common"))
     api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
