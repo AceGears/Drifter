@@ -107,7 +107,10 @@ internal fun ComposeTestRule.cutOffText(): List<String> {
                 if ((0 until layout.lineCount).any { layout.isLineEllipsized(it) }) append('E')
                 if (layout.multiParagraph.didExceedMaxLines || layout.multiParagraph.height - layout.size.height > 1f) append('H')
             }
-            if (how.isEmpty() || words.isBlank()) null else "$words [$how]"
+            // Where it is and what it needed, for whoever reads a failure: the text alone does not say which place.
+            val at = node.boundsInRoot
+            val where = "${layout.size.width}×${layout.size.height} px at ${at.left.toInt()},${at.top.toInt()}, needs ${layout.multiParagraph.width.toInt()}×${layout.multiParagraph.height.toInt()}"
+            if (how.isEmpty() || words.isBlank()) null else "$words [$how] ($where)"
         }
     }
 }

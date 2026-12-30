@@ -197,7 +197,8 @@ private fun ClipBlock(
         // spoken description and in the selected clip's line under the timeline.
         val labelStyle = MaterialTheme.typography.labelSmall
         val measurer = rememberTextMeasurer()
-        val roomPx = widthPx - with(density) { (2.dp + Spacing.xs * 4).toPx() }
+        // The room is counted a little short: each edge is rounded to whole pixels when it is laid out.
+        val roomPx = widthPx - with(density) { (2.dp + Spacing.xs * 4 + 4.dp).toPx() }
         val labelFits = remember(label, labelStyle, roomPx, density) {
             measurer.measure(label, labelStyle, softWrap = false, maxLines = 1).size.width <= roomPx
         }
