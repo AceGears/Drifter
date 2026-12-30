@@ -295,8 +295,7 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClic
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
+                    // No limit: these are Drifter's own words, and at the largest font size on a narrow screen they need five lines.
                 )
             }
         }

@@ -65,6 +65,17 @@ if [ "$DEVICE" = "none" ] || ! echo no | "$TOOLS/avdmanager" create avd --force 
     echo "Using the emulator's default (small) screen"
     echo no | "$TOOLS/avdmanager" create avd --force --name "$AVD" --package "$IMAGE"
 fi
+# How much memory an app may use. Left unsaid, the Android 10 image gave every app 16 MB
+# (found when the tests ran out of it there: "growth limit 16777216"), which no phone Drifter
+# supports does: Android's compatibility rules ask at least 112 MB of a phone with this
+# screen, and a Pixel 6 gives 256 MB.
+for config in "${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd/config.ini"; do
+    if [ -f "$config" ]; then
+        echo "vm.heapSize=256" >> "$config"
+    else
+        echo "no AVD settings file at $config: the app's memory limit is left as the image has it"
+    fi
+done
 "$SDK/emulator/emulator" -list-avds
 echo "::endgroup::"
 
@@ -95,6 +106,7 @@ until [ "$("$ADB" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" =
     sleep 5
 done
 echo "Screen: $("$ADB" shell wm size | tr -d '\r'), $("$ADB" shell wm density | tr -d '\r')"
+echo "Memory an app may use: heap $("$ADB" shell getprop dalvik.vm.heapsize | tr -d '\r'), growth limit $("$ADB" shell getprop dalvik.vm.heapgrowthlimit | tr -d '\r') (empty: the image does not say)"
 echo "Android $("$ADB" shell getprop ro.build.version.release | tr -d '\r') (API $("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')) started after ${SECONDS}s"
 "$ADB" shell input keyevent 82 || true
 # Tests wait for the interface to be idle; animations only make that slower and less certain.
