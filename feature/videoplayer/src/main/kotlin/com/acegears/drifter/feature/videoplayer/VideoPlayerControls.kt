@@ -361,6 +361,26 @@ private fun BottomBar(
                 onClick = { onOpenSheet(PlayerSheet.SLEEP) },
             )
             ControlChip(
+                icon = null,
+                text = "Frame back",
+                description = "Back one frame. Pauses the video.",
+                active = false,
+                onClick = {
+                    onInteraction()
+                    viewModel.stepFrame(forward = false)
+                },
+            )
+            ControlChip(
+                icon = null,
+                text = "Frame on",
+                description = "Forward one frame. Pauses the video.",
+                active = false,
+                onClick = {
+                    onInteraction()
+                    viewModel.stepFrame(forward = true)
+                },
+            )
+            ControlChip(
                 icon = DrifterIcons.Aspect,
                 text = aspect.label,
                 description = "Picture size, ${aspect.label}. Changes to the next size.",

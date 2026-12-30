@@ -13,6 +13,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import com.acegears.drifter.core.common.FrameStep
 import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.common.VideoResume
 import com.acegears.drifter.core.model.Video
@@ -247,6 +248,21 @@ class VideoPlayerController @Inject constructor(
     fun seekBy(deltaMs: Long) {
         val exo = player ?: return
         seekTo(exo.currentPosition + deltaMs)
+    }
+
+    /**
+     * Moves the picture by one frame, forward or back. A playing video is paused first: a
+     * frame is something to look at. Where the next frame is, is [FrameStep]'s rule; the
+     * frame rate is the file's own, or thirty a second when the file does not say.
+     */
+    fun stepFrame(forward: Boolean) {
+        val exo = player ?: return
+        exo.pause()
+        val now = _state.value
+        val at = exo.currentPosition
+        val to = if (forward) FrameStep.forward(at, now.durationMs, now.frameRate) else FrameStep.back(at, now.frameRate)
+        exo.seekTo(to)
+        _positionMs.value = to
     }
 
     fun next() = step(1)

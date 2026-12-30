@@ -1,9 +1,5 @@
 package com.acegears.drifter.app
 
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -12,11 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,27 +31,7 @@ class LargeTextTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    /**
-     * Every text on screen that does not fit its place, with how: E shortened with an
-     * ellipsis, H cut off (words that needed another line and did not get one).
-     */
-    private fun cutOff(): List<String> {
-        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-        return compose.runOnIdle {
-            texts.mapNotNull { node ->
-                val layouts = ArrayList<TextLayoutResult>()
-                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-                val layout = layouts.firstOrNull() ?: return@mapNotNull null
-                val words = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
-                val how = buildString {
-                    if ((0 until layout.lineCount).any { layout.isLineEllipsized(it) }) append('E')
-                    if (layout.multiParagraph.didExceedMaxLines || layout.multiParagraph.height - layout.size.height > 1f) append('H')
-                }
-                if (how.isEmpty() || words.isBlank()) null else "$words [$how]"
-            }
-        }
-    }
+    private fun cutOff(): List<String> = compose.cutOffText()
 
     /** What is cut off on each mode's first screen with the phone's font size at [scale]. */
     private fun survey(scale: String): Map<String, List<String>> {
@@ -101,20 +73,7 @@ class LargeTextTest {
         assertTrue("Drifter's own text cut off at the largest font size: $problems", problems.isEmpty())
     }
 
-    private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-
-    /** What is cut off anywhere down the list that is on top, found by scrolling through it. */
-    private fun cutOffDownTheList(): List<String> {
-        val found = LinkedHashSet<String>()
-        found += cutOff()
-        repeat(16) {
-            // A screen that fits has nothing to scroll.
-            runCatching { compose.onAllNodes(scrollsVertically).onLast().performTouchInput { swipeUp() } }
-            compose.waitForIdle()
-            found += cutOff()
-        }
-        return found.toList()
-    }
+    private fun cutOffDownTheList(): List<String> = compose.cutOffTextDownTheList()
 
     /**
      * The same check on two screens with much of Drifter's own text: the whole of Settings,

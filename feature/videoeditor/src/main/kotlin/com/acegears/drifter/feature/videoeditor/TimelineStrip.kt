@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -87,21 +90,32 @@ internal fun TimelineStrip(
                 scroll.scrollTo((x - viewportPx / 3f).roundToInt().coerceIn(0, scroll.maxValue))
             }
         }
+        // Only the clips on screen, and a screen's width on either side of it, are drawn (a
+        // project can have hundreds); the row keeps its whole width, so places and scrolling
+        // are as if all were. The state changes only when another clip comes into that range.
+        val view by remember(widths, viewportPx, edgePx) {
+            derivedStateOf { TimelineLayout.inView(widths, scroll.value - edgePx, viewportPx.toFloat(), viewportPx.toFloat()) }
+        }
         Box(modifier = Modifier.horizontalScroll(scroll)) {
             Row(modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)) {
-                project.clips.forEachIndexed { index, clip ->
-                    ClipBlock(
-                        clip = clip,
-                        number = index + 1,
-                        count = project.clips.size,
-                        widthPx = widths[index],
-                        selected = clip.id == selectedClipId,
-                        missing = clip.sourceUri in missingSources,
-                        stillHeightPx = stillHeightPx,
-                        still = still,
-                        onTap = { fraction -> onTap(clip.id, starts[index] + (clip.durationMs * fraction).toLong()) },
-                    )
+                if (view.before > 0f) Spacer(Modifier.width(with(density) { view.before.toDp() }).height(BLOCK_HEIGHT))
+                for (index in view.first..view.last) {
+                    val clip = project.clips.getOrNull(index) ?: continue
+                    key(clip.id) {
+                        ClipBlock(
+                            clip = clip,
+                            number = index + 1,
+                            count = project.clips.size,
+                            widthPx = widths[index],
+                            selected = clip.id == selectedClipId,
+                            missing = clip.sourceUri in missingSources,
+                            stillHeightPx = stillHeightPx,
+                            still = still,
+                            onTap = { fraction -> onTap(clip.id, starts[index] + (clip.durationMs * fraction).toLong()) },
+                        )
+                    }
                 }
+                if (view.after > 0f) Spacer(Modifier.width(with(density) { view.after.toDp() }).height(BLOCK_HEIGHT))
             }
             Box(
                 modifier = Modifier

@@ -21,6 +21,7 @@ import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.acegears.drifter.core.common.FrameStep
 import com.acegears.drifter.core.common.SleepTimer
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
@@ -256,6 +257,77 @@ class VideoEndToEndTest {
             }
             Thread.sleep(1_800)
             assertTrue("a timer that was taken off paused the video", controller.state.value.isPlaying)
+        } finally {
+            instrumentation.runOnMainSync { controller.close() }
+            database.close()
+            appContext.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun aStepOfOneFramePausesThePlayingVideo() {
+        openTheVideoLibrary()
+        playTheClip()
+        // The buttons are in a row that scrolls sideways.
+        compose.onNode(hasContentDescription("Forward one frame. Pauses the video.")).performScrollTo().performClick()
+        compose.waitFor("the video to be paused by the step") { says("Play") && !says("Pause") }
+        compose.onNode(hasContentDescription("Back one frame. Pauses the video.")).performScrollTo().performClick()
+        compose.waitFor("the video still paused") { says("Play") && !says("Pause") }
+        leaveThePlayer()
+    }
+
+    /**
+     * Steps of one frame move the player to the places the rule gives, forward and back, and
+     * stop at the start. Shown with a player of the test's own, where the place can be read
+     * to the millisecond; which picture is then on the screen no test looks at.
+     */
+    @Test
+    fun stepsOfOneFrameMoveThePlayerByAFrameEachWay() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val name = "drifter-test-frames.db"
+        appContext.deleteDatabase(name)
+        val database = Room.databaseBuilder(appContext, DrifterDatabase::class.java, name).addMigrations(*DrifterDatabase.MIGRATIONS).build()
+        val controller = VideoPlayerController(appContext, VideoRepository(appContext, database.videoStateDao(), UserPreferencesRepository(appContext)))
+        fun place(): Long {
+            var at = 0L
+            instrumentation.runOnMainSync { at = controller.positionMs.value }
+            return at
+        }
+        try {
+            val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, videoId).toString()
+            val video = Video(videoId, uri, title, "$title.mp4", folder, 8_000, 320, 240, 0, mime, 0, 0)
+            instrumentation.runOnMainSync { controller.open(listOf(video), 0, resume = false) }
+            compose.waitFor("the video to play in the test's own player", timeoutMs = 30_000) { controller.state.value.isPlaying }
+
+            // A step pauses a playing video.
+            instrumentation.runOnMainSync { controller.stepFrame(forward = true) }
+            compose.waitFor("the step to pause the video") { !controller.state.value.isPlaying }
+
+            instrumentation.runOnMainSync { controller.seekTo(1_000) }
+            val rate = controller.state.value.frameRate
+            val length = controller.state.value.durationMs
+            var expected = 1_000L
+            repeat(3) {
+                expected = FrameStep.forward(expected, length, rate)
+                instrumentation.runOnMainSync { controller.stepFrame(forward = true) }
+                Thread.sleep(400)
+                assertEquals("after step ${it + 1} forward (frame rate $rate)", expected, place())
+            }
+            // Three frames of a clip made at thirty a second are a tenth of a second, whatever rate the file states.
+            assertTrue("three frames forward came to $expected ms (frame rate $rate)", expected in 1_040L..1_160L)
+            expected = FrameStep.back(expected, rate)
+            instrumentation.runOnMainSync { controller.stepFrame(forward = false) }
+            Thread.sleep(400)
+            assertEquals("after a step back", expected, place())
+            assertFalse("a step started the video", controller.state.value.isPlaying)
+
+            // At the start a step back stays there.
+            instrumentation.runOnMainSync {
+                controller.seekTo(0)
+                controller.stepFrame(forward = false)
+            }
+            Thread.sleep(400)
+            assertEquals("a step back at the start", 0L, place())
         } finally {
             instrumentation.runOnMainSync { controller.close() }
             database.close()

@@ -88,6 +88,48 @@ object TimelineLayout {
         return x
     }
 
+    /**
+     * The blocks to draw, [first] to [last], and the width of the row left out [before] and
+     * [after] them: what is drawn and what is left out add up to the whole row, so nothing
+     * about places and scrolling changes when the rest is not drawn.
+     */
+    data class InView(val first: Int, val last: Int, val before: Float, val after: Float)
+
+    /**
+     * Which blocks lie in the part of the row that is on screen ([scrollPx] to [scrollPx] +
+     * [viewportPx]) or within [marginPx] of it. A block that only touches the edge is not in
+     * it. A row scrolled past its end still has its last block drawn; an empty row has none.
+     */
+    fun inView(widths: List<Float>, scrollPx: Float, viewportPx: Float, marginPx: Float): InView {
+        if (widths.isEmpty()) return InView(0, -1, 0f, 0f)
+        val from = scrollPx - marginPx
+        val to = scrollPx + viewportPx + marginPx
+        var first = -1
+        var last = -1
+        var before = 0f
+        var left = 0f
+        widths.forEachIndexed { index, width ->
+            val right = left + width
+            if (right > from && left < to) {
+                if (first < 0) {
+                    first = index
+                    before = left
+                }
+                last = index
+            }
+            left = right
+        }
+        if (first < 0) {
+            // Nothing is in view: the row is shorter than where it is scrolled to.
+            first = widths.lastIndex
+            last = widths.lastIndex
+            before = left - widths.last()
+        }
+        var drawn = 0f
+        for (index in first..last) drawn += widths[index]
+        return InView(first, last, before, (left - before - drawn).coerceAtLeast(0f))
+    }
+
     /** The time at distance [x] along the row. */
     fun timeAt(project: Project, widths: List<Float>, x: Float): Long {
         if (x <= 0f) return 0

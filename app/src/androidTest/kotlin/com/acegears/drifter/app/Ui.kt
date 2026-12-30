@@ -5,10 +5,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
@@ -81,4 +87,59 @@ internal fun emptyTheQueue() {
         it.stop()
         it.clearMediaItems()
     }
+}
+
+private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
+/**
+ * Every text on screen that does not fit its place, with how: E shortened with an ellipsis,
+ * H cut off (words that needed another line and did not get one).
+ */
+internal fun ComposeTestRule.cutOffText(): List<String> {
+    val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+    return runOnIdle {
+        texts.mapNotNull { node ->
+            val layouts = ArrayList<TextLayoutResult>()
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val layout = layouts.firstOrNull() ?: return@mapNotNull null
+            val words = node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+            val how = buildString {
+                if ((0 until layout.lineCount).any { layout.isLineEllipsized(it) }) append('E')
+                if (layout.multiParagraph.didExceedMaxLines || layout.multiParagraph.height - layout.size.height > 1f) append('H')
+            }
+            if (how.isEmpty() || words.isBlank()) null else "$words [$how]"
+        }
+    }
+}
+
+/** What is cut off anywhere down the list that is on top, found by scrolling through it. */
+internal fun ComposeTestRule.cutOffTextDownTheList(): List<String> {
+    val found = LinkedHashSet<String>()
+    found += cutOffText()
+    repeat(16) {
+        // A screen that fits has nothing to scroll.
+        runCatching { onAllNodes(scrollsVertically).onLast().performTouchInput { swipeUp() } }
+        waitForIdle()
+        found += cutOffText()
+    }
+    return found.toList()
+}
+
+/**
+ * As [cutOffTextDownTheList], but moved by each list's own scrolling, without a touch: for
+ * screens where a swipe means something else (a video's picture, a timeline). Lists under
+ * the screen on top are moved too, which harms nothing.
+ */
+internal fun ComposeTestRule.cutOffTextScrollingWithoutTouch(): List<String> {
+    val found = LinkedHashSet<String>()
+    found += cutOffText()
+    repeat(12) {
+        val lists = onAllNodes(scrollsVertically and SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
+        for (index in 0 until lists.fetchSemanticsNodes().size) {
+            runCatching { lists[index].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) } }
+        }
+        waitForIdle()
+        found += cutOffText()
+    }
+    return found.toList()
 }

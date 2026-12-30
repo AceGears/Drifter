@@ -137,6 +137,9 @@ class VideoPlayerViewModel @Inject constructor(
     fun previous() = controller.previous()
     fun setSpeed(speed: Float) = controller.setSpeed(speed)
 
+    /** One picture forward or back; pauses a playing video. */
+    fun stepFrame(forward: Boolean) = controller.stepFrame(forward)
+
     /** The timer that will pause the video, or null. */
     val sleepTimer: StateFlow<SleepTimer?> = controller.sleepTimer
 

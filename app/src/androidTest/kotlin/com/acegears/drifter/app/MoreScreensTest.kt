@@ -305,6 +305,52 @@ class MoreScreensTest {
     }
 
     @Test
+    fun aMessageAtTheFootOfTheScreenCanBeClosed() {
+        openTheEditorWithOneClip()
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Split") }
+        // The playhead is at the very start, where a clip cannot be cut: the editor says so in a message.
+        press("Split")
+        compose.waitFor("the message") { shows("Move the playhead inside a clip", substring = true) }
+        // Under a test, as with a screen reader, a message stays for a long time. It has a button that closes it.
+        compose.onNode(hasContentDescription("Dismiss")).performClick()
+        compose.waitFor("the message to be gone") { !shows("Move the playhead inside a clip", substring = true) }
+        assertTrue("the clip was cut after all", says("Clip 1 of 1", substring = true))
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+    }
+
+    @Test
+    fun aLongTimelineDrawsOnlyTheClipsNearTheView() {
+        openTheEditorWithOneClip()
+        compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()
+        compose.waitFor("the clip's tools") { shows("Duplicate") }
+        // Four clips of six seconds, drawn as large as the timeline goes: many screens wide.
+        for (count in 2..4) {
+            press("Duplicate")
+            compose.waitFor("$count clips") { says("Clip 1 of $count", substring = true) && shows("/ 0:${count * 6}", substring = true) }
+        }
+        repeat(4) { press("Zoom in") }
+        compose.waitForIdle()
+
+        val position = compose.onNode(hasContentDescription("Position in the project"))
+        val range = position.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!!.range
+        // At the start the first clip is there and the last, screens away, is not drawn at all.
+        position.performSemanticsAction(SemanticsActions.SetProgress) { it(range.start) }
+        compose.waitFor("the start of the timeline: the first clip drawn, the last not") {
+            says("Clip 1 of 4", substring = true) && !says("Clip 4 of 4", substring = true)
+        }
+        // At the end it is the other way round: the row has followed the playhead.
+        position.performSemanticsAction(SemanticsActions.SetProgress) { it(range.endInclusive) }
+        compose.waitFor("the end of the timeline: the last clip drawn, the first not", timeoutMs = 30_000) {
+            says("Clip 4 of 4", substring = true) && !says("Clip 1 of 4", substring = true)
+        }
+        // And back, so that what was left out is drawn again when it is wanted.
+        position.performSemanticsAction(SemanticsActions.SetProgress) { it(range.start) }
+        compose.waitFor("the start again", timeoutMs = 30_000) { says("Clip 1 of 4", substring = true) && !says("Clip 4 of 4", substring = true) }
+        compose.onNode(hasContentDescription("Close the editor")).performClick()
+    }
+
+    @Test
     fun aVideoEditorProjectIsMadeSplitAndUndone() {
         openTheEditorWithOneClip()
         compose.onAllNodes(hasContentDescription("Clip 1 of 1", substring = true)).onFirst().performClick()

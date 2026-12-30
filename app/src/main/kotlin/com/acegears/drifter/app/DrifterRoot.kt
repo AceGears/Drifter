@@ -109,13 +109,13 @@ fun DrifterRoot(
         snapshotFlow { pagerState.settledPage }.collect { currentOnModeShown(modes[it]) }
     }
     LaunchedEffect(playback) {
-        playback.errors.collect { snackbar.showSnackbar(it) }
+        playback.errors.collect { snackbar.say(it) }
     }
     LaunchedEffect(videoPlayer) {
-        videoPlayer.messages.collect { snackbar.showSnackbar(it) }
+        videoPlayer.messages.collect { snackbar.say(it) }
     }
     LaunchedEffect(videoEditor) {
-        videoEditor.messages.collect { snackbar.showSnackbar(it) }
+        videoEditor.messages.collect { snackbar.say(it) }
     }
     // The export setup edits the same project as the Video Editor beneath it. When it is
     // left, the editor takes over what was changed there, so its next save keeps it.
@@ -129,7 +129,7 @@ fun DrifterRoot(
     }
     val showMessage: (String) -> Unit = remember(scope, snackbar) {
         { message: String ->
-            scope.launch { snackbar.showSnackbar(message) }
+            scope.launch { snackbar.say(message) }
         }
     }
     val openSettings = { open(Overlay.SETTINGS) }
@@ -399,3 +399,13 @@ fun DrifterRoot(
 
 /** Roughly the navigation bar plus the mini player; messages are lifted above both. */
 private val BOTTOM_CHROME_HEIGHT = 144.dp
+
+/**
+ * Shows [message] in place of any message still showing, with a button that closes it. A
+ * message lies over the foot of the screen, and Android keeps it up much longer while an
+ * accessibility service is on: it must not wait behind an older one, and it must be closable.
+ */
+private suspend fun SnackbarHostState.say(message: String) {
+    currentSnackbarData?.dismiss()
+    showSnackbar(message, withDismissAction = true)
+}

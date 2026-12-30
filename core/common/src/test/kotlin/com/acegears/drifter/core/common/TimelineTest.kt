@@ -101,6 +101,31 @@ class TimelineLayoutTest {
         assertEquals(0L, TimelineLayout.timeAt(three, widths, -4f))
     }
 
+    @Test fun onlyTheBlocksInOrNearTheViewAreTheOnesToDraw() {
+        val widths = List(100) { 50f }
+        // Nothing scrolled, a view 200 wide: blocks 0 to 3 are in it; with a margin of 100, two more.
+        assertEquals(TimelineLayout.InView(0, 3, 0f, 4_800f), TimelineLayout.inView(widths, 0f, 200f, 0f))
+        assertEquals(TimelineLayout.InView(0, 5, 0f, 4_700f), TimelineLayout.inView(widths, 0f, 200f, 100f))
+        // Scrolled into the middle: what is left out on either side adds up to the whole row with what is drawn.
+        val middle = TimelineLayout.inView(widths, 2_025f, 200f, 100f)
+        assertEquals(TimelineLayout.InView(38, 46, 1_900f, 2_650f), middle)
+        assertEquals(5_000f, middle.before + (middle.first..middle.last).sumOf { widths[it].toDouble() }.toFloat() + middle.after, 0.01f)
+        // At the far end, and scrolled past it: the last block is still drawn.
+        assertEquals(TimelineLayout.InView(94, 99, 4_700f, 0f), TimelineLayout.inView(widths, 4_800f, 200f, 100f))
+        assertEquals(TimelineLayout.InView(99, 99, 4_950f, 0f), TimelineLayout.inView(widths, 9_000f, 200f, 0f))
+        // A block that only touches the view's edge is not in it; one that reaches a little into it is.
+        assertEquals(1, TimelineLayout.inView(widths, 50f, 100f, 0f).first)
+        assertEquals(0, TimelineLayout.inView(widths, 49f, 100f, 0f).first)
+        assertEquals(2, TimelineLayout.inView(widths, 50f, 100f, 0f).last)
+    }
+
+    @Test fun aRowThatFitsOrIsEmptyIsDrawnWhole() {
+        assertEquals(TimelineLayout.InView(0, 2, 0f, 0f), TimelineLayout.inView(listOf(100f, 48f, 60f), 0f, 1_000f, 200f))
+        val none = TimelineLayout.inView(emptyList(), 0f, 1_000f, 200f)
+        assertTrue(none.last < none.first)
+        assertEquals(0f, none.before + none.after, 0f)
+    }
+
     @Test fun anEmptyProjectHasNoWidthAndNoTime() {
         val empty = project()
         assertTrue(TimelineLayout.widths(empty, 10f, 48f).isEmpty())
