@@ -95,6 +95,70 @@ internal fun TrackEditDialog(track: Track, viewModel: LibraryViewModel, onDismis
     )
 }
 
+/** What an album's files call it now (null when they cannot be read) and whether the user gave it another name. */
+data class AlbumEditing(val fileTitle: String?, val renamed: Boolean)
+
+/**
+ * Gives a whole album another name in Drifter. It stays the same album, with its tracks and
+ * its artwork; no file is written. [shown] is the name it is listed under now.
+ */
+@Composable
+internal fun AlbumRenameDialog(albumId: Long, shown: String, viewModel: LibraryViewModel, onDismiss: () -> Unit) {
+    // Null until the files' own album name has been read.
+    val editing by produceState<AlbumEditing?>(null, albumId) { value = viewModel.albumEditing(albumId) }
+    var name by remember(albumId) { mutableStateOf(shown) }
+    val read = editing
+    val fileTitle = read?.fileTitle
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename album") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Field("Album name", name) { name = it }
+                Text(
+                    text = when {
+                        read == null -> "Reading what the files say…"
+                        fileTitle == null -> "This album's files cannot be read from the phone's music library right now, so its name cannot be changed."
+                        else -> "Kept in Drifter only: no file is changed. It stays one album, with its tracks and its artwork; " +
+                            "only the name it is listed under changes. An empty field means as in the files."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (fileTitle != null && read?.renamed == true) {
+                    Text(
+                        text = if (fileTitle.isEmpty()) "Renamed in Drifter. Its files give it no name." else "Renamed in Drifter. Its files call it \"$fileTitle\".",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (fileTitle != null) viewModel.saveAlbumTitle(albumId, TrackEdits.albumTitle(fileTitle, name))
+                    onDismiss()
+                },
+                enabled = fileTitle != null,
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            Row {
+                if (fileTitle != null && read?.renamed == true) {
+                    TextButton(
+                        onClick = {
+                            viewModel.saveAlbumTitle(albumId, null)
+                            onDismiss()
+                        },
+                    ) { Text("As in the files") }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
 @Composable
 private fun Field(label: String, value: String, digits: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(

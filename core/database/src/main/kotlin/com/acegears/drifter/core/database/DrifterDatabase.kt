@@ -31,8 +31,9 @@ import javax.inject.Singleton
         VideoPlaylistEntity::class,
         VideoPlaylistItemEntity::class,
         TrackEditEntity::class,
+        AlbumEditEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class DrifterDatabase : RoomDatabase() {
@@ -110,8 +111,15 @@ abstract class DrifterDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 7 adds the names the user gave to albums. Existing data is untouched. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `album_edits` (`album_id` INTEGER NOT NULL, `title` TEXT NOT NULL, PRIMARY KEY(`album_id`))")
+            }
+        }
+
         /** Every migration, in order: what a database builder is given. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
     }
 }
 

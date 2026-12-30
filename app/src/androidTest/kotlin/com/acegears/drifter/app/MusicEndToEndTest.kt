@@ -1,5 +1,6 @@
 package com.acegears.drifter.app
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room.Room
@@ -17,6 +19,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.TrackEdit
+import com.acegears.drifter.core.database.AlbumEditEntity
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.TrackEntity
 import com.acegears.drifter.core.database.toEntity
@@ -127,6 +130,68 @@ class MusicEndToEndTest {
         compose.waitFor("nothing found by the artist that was taken away") { !says("More options for $title") && !says("More options for $renamed") }
     }
 
+    /** The test tone as the library's own reading of the phone lists it, in [database]. */
+    private suspend fun theTonesRow(database: DrifterDatabase): TrackEntity {
+        val syncer = LibrarySyncer(MediaStoreAudioSource(appContext), database, UserPreferencesRepository(appContext))
+        val deadline = System.currentTimeMillis() + 60_000
+        // Android lists a new file a moment after it is added, and its length a moment after that.
+        while (System.currentTimeMillis() < deadline) {
+            syncer.sync()
+            database.trackDao().visible().firstOrNull { it.fileName.startsWith(title) }?.let { return it }
+            Thread.sleep(500)
+        }
+        throw AssertionError("the library never listed the test tone")
+    }
+
+    @Test
+    fun anAlbumIsRenamedAsAWholeAndPutBack() {
+        val renamed = "Drifter test album"
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        compose.onNode(hasText(AppMode.MUSIC_PLAYER.shortLabel) and isSelectable()).performClick()
+        compose.waitFor("the test tone on the music home", timeoutMs = 60_000) { shows(title) }
+
+        // What Android calls the tone's album (for a file without tags, usually its folder), read
+        // the way the library reads it, into a database of the test's.
+        val name = "drifter-test-albums.db"
+        appContext.deleteDatabase(name)
+        val database = Room.databaseBuilder(appContext, DrifterDatabase::class.java, name).addMigrations(*DrifterDatabase.MIGRATIONS).build()
+        val album = try {
+            runBlocking { theTonesRow(database).album }.ifEmpty { "Unknown album" }
+        } finally {
+            database.close()
+            appContext.deleteDatabase(name)
+        }
+
+        // The library's albums, and the tone's among them.
+        compose.onNode(hasText("Albums") and hasClickAction()).performScrollTo().performClick()
+        val card = hasClickAction() and hasText(album) and !isSelectable()
+        compose.waitFor("the tone's album, \"$album\", in the library") { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(card).onFirst().performClick()
+        compose.waitFor("the album's own screen") { says("Rename this album") }
+
+        // A new name for the whole album.
+        compose.onNode(hasContentDescription("Rename this album")).performClick()
+        compose.waitFor("the rename screen, with the files read") { rowWith("Kept in Drifter only") }
+        compose.onNode(hasSetTextAction() and hasText("Album name")).performTextReplacement(renamed)
+        compose.onNode(hasText("Save")).performClick()
+        // The open album's heading follows, and its track is still in it.
+        compose.waitFor("the album under its new name") { shows(renamed) && says("More options for $title") }
+
+        // So does the list of albums.
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitFor("the albums, with the new name") { !says("Rename this album") && rowWith(renamed) }
+        compose.onNode(hasClickAction() and hasText(renamed)).performClick()
+        compose.waitFor("the renamed album's screen") { says("Rename this album") && says("More options for $title") }
+
+        // The rename screen says what the files call it, and puts that back.
+        compose.onNode(hasContentDescription("Rename this album")).performClick()
+        compose.waitFor("that it was renamed here") { rowWith("Renamed in Drifter.") }
+        compose.onNode(hasText("As in the files")).performClick()
+        compose.waitFor("the album under its files' name again") { !shows(renamed) && says("More options for $title") }
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitFor("the albums, without the new name") { !says("Rename this album") && !rowWith(renamed) }
+    }
+
     /** The library's own reading of the phone, with a database of the test's: an edit is still there after the file's row is written again. */
     @Test
     fun anEditedTrackKeepsItsDetailsWhenTheLibraryReadsItsFileAgain() = runBlocking {
@@ -135,15 +200,7 @@ class MusicEndToEndTest {
         val database = Room.databaseBuilder(appContext, DrifterDatabase::class.java, name).addMigrations(*DrifterDatabase.MIGRATIONS).build()
         try {
             val syncer = LibrarySyncer(MediaStoreAudioSource(appContext), database, UserPreferencesRepository(appContext))
-            var tone: TrackEntity? = null
-            val deadline = System.currentTimeMillis() + 60_000
-            // Android lists a new file a moment after it is added, and its length a moment after that.
-            while (tone == null && System.currentTimeMillis() < deadline) {
-                syncer.sync()
-                tone = database.trackDao().visible().firstOrNull { it.fileName.startsWith(title) }
-                if (tone == null) Thread.sleep(500)
-            }
-            val found = tone ?: throw AssertionError("the library never listed the test tone")
+            val found = theTonesRow(database)
             assertEquals(title, found.title)
 
             // Edited, then the file's row is written again, as when the file changes or comes back.
@@ -163,6 +220,19 @@ class MusicEndToEndTest {
             database.trackDao().deleteByIds(listOf(found.id))
             syncer.sync()
             assertEquals(title, database.trackDao().byIds(listOf(found.id)).single().title)
+
+            // The same for a name given to the track's whole album: laid over, the album still the same album.
+            database.trackEditDao().putAlbum(AlbumEditEntity(found.albumId, "Drifter test album"))
+            database.trackDao().deleteByIds(listOf(found.id))
+            syncer.sync()
+            val inRenamed = database.trackDao().byIds(listOf(found.id)).single()
+            assertEquals("Drifter test album", inRenamed.album)
+            assertEquals(found.albumId, inRenamed.albumId)
+            assertEquals(title, inRenamed.title)
+            database.trackEditDao().deleteAlbum(found.albumId)
+            database.trackDao().deleteByIds(listOf(found.id))
+            syncer.sync()
+            assertEquals(found.album, database.trackDao().byIds(listOf(found.id)).single().album)
         } finally {
             database.close()
             appContext.deleteDatabase(name)

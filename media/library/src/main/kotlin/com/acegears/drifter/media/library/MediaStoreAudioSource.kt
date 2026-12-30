@@ -47,6 +47,10 @@ class MediaStoreAudioSource @Inject constructor(
     suspend fun loadOne(trackId: Long): Track? =
         query("${MediaStore.Audio.Media._ID} = ?", arrayOf(trackId.toString()))?.firstOrNull()
 
+    /** What Android's library says now about the files of one album; null when the library cannot be read. */
+    suspend fun loadAlbum(albumId: Long): List<Track>? =
+        query("${MediaStore.Audio.Media.ALBUM_ID} = ? AND ${MediaStore.Audio.Media.IS_MUSIC} != 0", arrayOf(albumId.toString()))
+
     private suspend fun query(selection: String, arguments: Array<String>?): List<Track>? = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext null
         val projection = buildList {

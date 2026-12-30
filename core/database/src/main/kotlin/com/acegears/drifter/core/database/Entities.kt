@@ -61,6 +61,16 @@ data class TrackEditEntity(
     @ColumnInfo(name = "track_number") val trackNumber: Int?,
 )
 
+/**
+ * The name the user gave a whole album, by Android's album id. Laid over the album name of
+ * every track of that album where track rows are written, like [TrackEditEntity].
+ */
+@Entity(tableName = "album_edits")
+data class AlbumEditEntity(
+    @PrimaryKey @ColumnInfo(name = "album_id") val albumId: Long,
+    val title: String,
+)
+
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
     @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,

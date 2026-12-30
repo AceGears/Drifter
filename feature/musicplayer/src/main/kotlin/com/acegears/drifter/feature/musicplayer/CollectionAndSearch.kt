@@ -22,7 +22,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -71,11 +73,23 @@ internal fun CollectionScreen(
         }
     }
 
+    // An album is shown under the name its tracks carry now, which follows a rename; the name it
+    // was opened under is only the first thing to show.
+    val albumId = if (ref.kind == CollectionKind.ALBUM) ref.key.toLongOrNull() else null
+    val albumName = tracks?.firstOrNull()?.album
+    val title = if (albumId != null && albumName != null) unknownIfEmpty(albumName, "album") else ref.title
+    var renaming by remember(ref) { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(ref.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { DrifterIconButton(DrifterIcons.Back, "Back", onClick = onBack) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            actions = {
+                if (albumId != null && albumName != null) {
+                    DrifterIconButton(DrifterIcons.Edit, "Rename this album", onClick = { renaming = true })
+                }
+            },
         )
         TrackList(
             tracks = tracks,
@@ -94,6 +108,9 @@ internal fun CollectionScreen(
             uniqueTracks = !isPlaylist,
             modifier = Modifier.weight(1f),
         )
+    }
+    if (renaming && albumId != null && albumName != null) {
+        AlbumRenameDialog(albumId = albumId, shown = albumName, viewModel = viewModel, onDismiss = { renaming = false })
     }
 }
 

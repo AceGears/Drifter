@@ -14,6 +14,7 @@ import com.acegears.drifter.core.common.PlaylistMatcher
 import com.acegears.drifter.core.common.SortKeys
 import com.acegears.drifter.core.common.TrackEdit
 import com.acegears.drifter.core.common.TrackEdits
+import com.acegears.drifter.core.database.AlbumEditEntity
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.FavoriteEntity
 import com.acegears.drifter.core.database.HiddenTrackEntity
@@ -240,7 +241,34 @@ class MusicRepository @Inject constructor(
         database.withTransaction {
             if (edit.isEmpty) editDao.delete(trackId) else editDao.put(edit.toEntity(trackId))
             // Only a track that is in the library is rewritten: one left out by a setting stays out.
-            if (trackDao.byIds(listOf(trackId)).isNotEmpty()) trackDao.upsert(listOf(TrackEdits.apply(file, edit).toEntity()))
+            if (trackDao.byIds(listOf(trackId)).isNotEmpty()) {
+                trackDao.upsert(listOf(TrackEdits.apply(file, edit, editDao.albumTitle(file.albumId)).toEntity()))
+            }
+        }
+        true
+    }
+
+    /** What the files of an album call it, read from Android's library now; null when it cannot be read or has no files. */
+    suspend fun fileAlbumTitle(albumId: Long): String? = source.loadAlbum(albumId)?.firstOrNull()?.album
+
+    suspend fun albumEdit(albumId: Long): String? = editDao.albumTitle(albumId)
+
+    /**
+     * Shows the whole album under [title] in every list; null puts it back to what its files
+     * say. It stays the same album: its tracks, their order and its artwork are not touched,
+     * and no file is written. False when the album's files cannot be read now, in which case
+     * nothing is changed.
+     */
+    suspend fun setAlbumTitle(albumId: Long, title: String?): Boolean = withContext(Dispatchers.IO) {
+        val files = source.loadAlbum(albumId)?.takeIf { it.isNotEmpty() } ?: return@withContext false
+        database.withTransaction {
+            if (title == null) editDao.deleteAlbum(albumId) else editDao.putAlbum(AlbumEditEntity(albumId, title))
+            // Only tracks that are in the library are rewritten: one left out by a setting stays out.
+            val listed = files.map { it.id }.chunked(CHUNK).flatMap { trackDao.byIds(it) }.mapTo(HashSet()) { it.id }
+            val edits = editDao.all().associate { it.trackId to it.toModel() }
+            files.filter { it.id in listed }.chunked(CHUNK).forEach { chunk ->
+                trackDao.upsert(chunk.map { TrackEdits.apply(it, edits[it.id], title).toEntity() })
+            }
         }
         true
     }

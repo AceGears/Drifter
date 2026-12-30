@@ -174,6 +174,17 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** What the files of an album call it now (null when they cannot be read) and whether the user gave it another name. */
+    suspend fun albumEditing(albumId: Long): AlbumEditing =
+        AlbumEditing(repository.fileAlbumTitle(albumId), repository.albumEdit(albumId) != null)
+
+    /** Shows the whole album under [title]; null puts it back to what its files say. */
+    fun saveAlbumTitle(albumId: Long, title: String?) {
+        viewModelScope.launch {
+            if (!repository.setAlbumTitle(albumId, title)) _messages.tryEmit("That album's files cannot be read right now. Its name was not changed.")
+        }
+    }
+
     fun hide(track: Track) {
         viewModelScope.launch {
             repository.setHidden(track.id, true)

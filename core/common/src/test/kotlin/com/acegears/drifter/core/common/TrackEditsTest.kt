@@ -103,6 +103,29 @@ class TrackEditsTest {
     }
 
     @Test
+    fun anAlbumsNewNameIsLaidOverItsTracksAndLeavesTheAlbumItself() {
+        val renamed = TrackEdits.apply(file, null, albumTitle = "Live at Home")
+        assertEquals("Live at Home", renamed.album)
+        // Still the same album to Android: its tracks stay together and its artwork stays.
+        assertEquals(4L, renamed.albumId)
+        assertEquals(file.title, renamed.title)
+        assertSame(file, TrackEdits.apply(file, null, albumTitle = null))
+        // Together with an edit of the track itself.
+        val both = TrackEdits.apply(file, TrackEdit(title = "Morning"), albumTitle = "Live at Home")
+        assertEquals("Morning", both.title)
+        assertEquals("Live at Home", both.album)
+    }
+
+    @Test
+    fun anAlbumNameIsAnEditOnlyWhenItDiffersFromTheFiles() {
+        assertNull(TrackEdits.albumTitle("Live", " Live "))
+        assertNull(TrackEdits.albumTitle("Live", "   "))
+        assertEquals("Live at Home", TrackEdits.albumTitle("Live", " Live  at   Home "))
+        assertEquals("Demos", TrackEdits.albumTitle("", "Demos"))
+        assertEquals(TrackEdits.MAX_TEXT, TrackEdits.albumTitle("Live", "y".repeat(900))!!.length)
+    }
+
+    @Test
     fun whatWasEditedIsSaidInWords() {
         assertEquals("", TrackEdits.inWords(null))
         assertEquals("", TrackEdits.inWords(TrackEdit()))

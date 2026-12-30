@@ -48,10 +48,11 @@ class LibrarySyncer @Inject constructor(
             // What the user edited is laid over what the file says each time a row is written, so a
             // changed or re-added file keeps its edited details.
             val edits = if (diff.toUpsert.isEmpty()) emptyMap() else database.trackEditDao().all().associate { it.trackId to it.toModel() }
+            val albumTitles = if (diff.toUpsert.isEmpty()) emptyMap() else database.trackEditDao().albums().associate { it.albumId to it.title }
             if (diff.toUpsert.isNotEmpty() || diff.toDeleteIds.isNotEmpty()) {
                 database.withTransaction {
                     diff.toDeleteIds.chunked(CHUNK).forEach { dao.deleteByIds(it) }
-                    diff.toUpsert.chunked(CHUNK).forEach { chunk -> dao.upsert(chunk.map { TrackEdits.apply(it, edits[it.id]).toEntity() }) }
+                    diff.toUpsert.chunked(CHUNK).forEach { chunk -> dao.upsert(chunk.map { TrackEdits.apply(it, edits[it.id], albumTitles[it.albumId]).toEntity() }) }
                 }
             }
             ScanState.Done(

@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.TrackEdit
+import com.acegears.drifter.core.database.AlbumEditEntity
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.ExportEntity
 import com.acegears.drifter.core.database.FavoriteEntity
@@ -43,10 +44,10 @@ class DatabaseTest {
     }
 
     /**
-     * Versions 2, 3, 4 and 6 each only added a table, and version 5 two more and a column of
-     * a table version 1 did not have. A version 1 file is therefore today's file without
-     * those six tables; it is made that way here, with a favourite in it,
-     * and then opened by the app's own code. Room runs the five migrations and afterwards
+     * Versions 2, 3, 4, 6 and 7 each only added a table, and version 5 two more and a column
+     * of a table version 1 did not have. A version 1 file is therefore today's file without
+     * those seven tables; it is made that way here, with a favourite in it,
+     * and then opened by the app's own code. Room runs the six migrations and afterwards
      * compares every table with what the code expects: a migration whose SQL differed from
      * its entity by one column or one NOT NULL would fail right there.
      */
@@ -57,6 +58,7 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.execSQL("DROP TABLE video_playlist_items")
             raw.execSQL("DROP TABLE video_playlists")
@@ -68,7 +70,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(6, migrated.openHelper.writableDatabase.version)
+            assertEquals(7, migrated.openHelper.writableDatabase.version)
             assertEquals(listOf(7L), migrated.userStateDao().observeFavoriteIds().first())
             // The tables the migrations made can be used through their DAOs.
             migrated.lyricsDao().put(LyricsEntity(trackId = 7, text = "la la", source = "EDITED", offsetMs = 0))
@@ -93,6 +95,7 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.execSQL("DROP TABLE video_playlist_items")
             raw.execSQL("DROP TABLE video_playlists")
@@ -112,7 +115,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(6, migrated.openHelper.writableDatabase.version)
+            assertEquals(7, migrated.openHelper.writableDatabase.version)
             val kept = migrated.videoStateDao().find(9)
             assertEquals(61_000L, kept?.positionMs)
             assertEquals(true, kept?.favorite)
@@ -138,13 +141,14 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.version = 5
         }
 
         val migrated = open()
         try {
-            assertEquals(6, migrated.openHelper.writableDatabase.version)
+            assertEquals(7, migrated.openHelper.writableDatabase.version)
             assertEquals(listOf(7L), migrated.userStateDao().observeFavoriteIds().first())
 
             val dao = migrated.trackEditDao()
@@ -158,6 +162,39 @@ class DatabaseTest {
             dao.delete(7)
             assertNull(dao.find(7))
             assertTrue(dao.all().isEmpty())
+        } finally {
+            migrated.close()
+        }
+    }
+
+    /** Version 7 added a table: a version 6 file is today's without it. An edited track stays edited, and an album can be named. */
+    @Test
+    fun aVersionSixDatabaseIsBroughtUpToDateAndKeepsAlbumNames() = runBlocking {
+        open().apply {
+            trackEditDao().put(TrackEdit(title = "Morning").toEntity(7))
+            close()
+        }
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE album_edits")
+            raw.version = 6
+        }
+
+        val migrated = open()
+        try {
+            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            val dao = migrated.trackEditDao()
+            assertEquals(TrackEdit(title = "Morning"), dao.find(7)?.toModel())
+
+            assertNull(dao.albumTitle(4))
+            dao.putAlbum(AlbumEditEntity(albumId = 4, title = "Live at Home"))
+            dao.putAlbum(AlbumEditEntity(albumId = 9, title = "Demos"))
+            assertEquals("Live at Home", dao.albumTitle(4))
+            // Named again, the name is replaced; taken away, only that album's goes.
+            dao.putAlbum(AlbumEditEntity(albumId = 4, title = "Live"))
+            assertEquals(mapOf(4L to "Live", 9L to "Demos"), dao.albums().associate { it.albumId to it.title })
+            dao.deleteAlbum(4)
+            assertNull(dao.albumTitle(4))
+            assertEquals("Demos", dao.albumTitle(9))
         } finally {
             migrated.close()
         }

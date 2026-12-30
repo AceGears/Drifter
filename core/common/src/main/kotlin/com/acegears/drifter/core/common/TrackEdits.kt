@@ -34,18 +34,27 @@ object TrackEdits {
     private const val MAX_YEAR = 9999
     private const val MAX_TRACK = 999
 
-    /** The track as it is shown: [track] with the fields [edit] has laid over it. */
-    fun apply(track: Track, edit: TrackEdit?): Track {
-        if (edit == null || edit.isEmpty) return track
+    /**
+     * The track as it is shown: [track] with the fields [edit] has laid over it, and with
+     * [albumTitle], the name the user gave its whole album, when there is one. The album
+     * stays the same album (its id is not touched): only its name is shown differently.
+     */
+    fun apply(track: Track, edit: TrackEdit?, albumTitle: String? = null): Track {
+        val edited = edit != null && !edit.isEmpty
+        if (!edited && albumTitle == null) return track
         return track.copy(
-            title = edit.title ?: track.title,
-            artist = edit.artist ?: track.artist,
-            albumArtist = edit.albumArtist ?: track.albumArtist,
-            genre = edit.genre ?: track.genre,
-            year = edit.year ?: track.year,
-            trackNumber = edit.trackNumber ?: track.trackNumber,
+            title = edit?.title ?: track.title,
+            artist = edit?.artist ?: track.artist,
+            album = albumTitle ?: track.album,
+            albumArtist = edit?.albumArtist ?: track.albumArtist,
+            genre = edit?.genre ?: track.genre,
+            year = edit?.year ?: track.year,
+            trackNumber = edit?.trackNumber ?: track.trackNumber,
         )
     }
+
+    /** The name to keep for an album whose files call it [fileTitle], given what was [typed]; null when that is no change. */
+    fun albumTitle(fileTitle: String, typed: String): String? = text(typed).takeIf { it.isNotEmpty() && it != fileTitle }
 
     /** What the edit screen starts with: the track as it is shown; a number that is not known is an empty field. */
     fun form(shown: Track): TrackForm = TrackForm(
