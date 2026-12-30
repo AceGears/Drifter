@@ -65,7 +65,7 @@ def parse(dump):
         root = ET.fromstring(dump)
     except ET.ParseError:
         return nodes
-    width = height = None
+    width = None
     for element in root.iter("node"):
         text = element.get("text") or ""
         described = element.get("content-desc") or ""
@@ -74,12 +74,14 @@ def parse(dump):
             continue
         bounds = tuple(int(part) for part in found.groups())
         if width is None:
-            # The first node is the window: what lies outside it (the next tab's screen, kept
-            # ready beside this one) is not on the screen and cannot be pressed.
-            width, height = bounds[2], bounds[3]
+            # The first node is the window, and as wide as the screen: what lies beside it (the
+            # next tab's screen, kept ready) is not on the screen and cannot be pressed. Its
+            # height is not taken: on Android 12 and 13 it ends above the system's bar at the
+            # foot, under which Drifter's own tabs are drawn.
+            width = bounds[2]
         node = Node(text, described, bounds)
         x, y = node.middle()
-        if (text or described) and 0 <= x <= width and 0 <= y <= height and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+        if (text or described) and 0 <= x <= width and y >= 0 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
             nodes.append(node)
     return nodes
 
@@ -185,7 +187,8 @@ def playing_by_android():
 
 
 def walk():
-    for permission in ("READ_MEDIA_AUDIO", "READ_EXTERNAL_STORAGE", "POST_NOTIFICATIONS"):
+    # What a person would have allowed when asked. An Android that does not have one of them says so and goes on.
+    for permission in ("READ_MEDIA_AUDIO", "READ_MEDIA_VIDEO", "READ_EXTERNAL_STORAGE", "POST_NOTIFICATIONS"):
         shell("pm grant %s android.permission.%s" % (PACKAGE, permission))
     with_sound = put_a_sound_on_the_phone()
     print("  " + ("a sound was put into the phone's library" if with_sound else
