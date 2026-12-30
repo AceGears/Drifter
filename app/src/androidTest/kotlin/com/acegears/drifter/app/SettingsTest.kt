@@ -20,10 +20,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
@@ -147,18 +149,22 @@ class SettingsTest {
         return pixels
     }
 
+    /** The row of themes, told from Settings' other sideways rows by a theme's name that is in view in it. */
+    private fun themesShowing(name: String) =
+        hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and hasAnyDescendant(hasText(name))
+
     private fun chooseTheme(name: String) {
+        val first = ThemeCatalog.all.first().id.displayName
         openSettings()
-        settingsList().performScrollToNode(hasText("Drifter Signature"))
-        val themes = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
-            hasAnyDescendant(hasText("Drifter Signature"))
-        compose.onNode(themes).performScrollToNode(hasText(name))
-        // The visualizers have a style of the same name as one theme, further down this screen.
-        compose.onNode(hasText(name) and isSelectable() and hasAnyAncestor(themes)).performClick()
+        settingsList().performScrollToNode(hasText(first))
+        // By its place in the row, in one step: a scroll that looks for the name asks for the
+        // row again on the way, and by then the first theme is out of view.
+        compose.onNode(themesShowing(first)).performScrollToIndex(ThemeCatalog.all.indexOfFirst { it.id.displayName == name })
         compose.waitForIdle()
-        // Back to its start, so that the next look for the row finds the first theme in it.
-        compose.onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange) and
-            hasAnyDescendant(hasText(name))).performScrollToNode(hasText("Drifter Signature"))
+        // The visualizers have a style of the same name as one theme, further down this screen.
+        compose.onAllNodes(hasText(name) and isSelectable() and hasAnyAncestor(themesShowing(name))).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNode(themesShowing(name)).performScrollToIndex(0)
         Espresso.pressBack()
     }
 
