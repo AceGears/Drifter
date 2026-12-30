@@ -40,6 +40,19 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 - MediaStore is the source of truth for files. Room mirrors it for fast grouped queries.
   User state (favourites, play counts, hidden flags, playlists) is in separate tables keyed
   by track id, so a rescan never destroys it.
+- **Edited track details** (title, artist, album artist, genre, year, track number) are
+  user state too: `track_edits`, one row a track, a null column meaning "as the file
+  says". They are laid over the file's details by `TrackEdits.apply` (pure, tested) at
+  the **one kind of place a track's row in `tracks` is written**: `LibrarySyncer` (any
+  row it writes) and `MusicRepository.setTrackEdit` (which reads the file's own details
+  from MediaStore afresh, `MediaStoreAudioSource.loadOne`, so that only what differs
+  from the file is kept and "As in the file" has something to go back to). `tracks`
+  therefore holds what is shown, and every list, group, search, playlist, the widget
+  and Android Auto read it without knowing of edits. Not seen: a track already in the
+  queue (its details were copied when it was queued; right again when queued again or
+  after a restart), Android and other apps (the file is never written). The album's
+  name is not editable: albums are grouped by Android's album id, which artwork follows
+  too. **Anything new that writes `tracks` must lay the edit over the row.**
 
 ## 4. Project structure
 
@@ -47,7 +60,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -57,7 +70,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
-| `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics |
+| `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics, `TrackEditDialog` |
 | `:feature:settings` | Android lib | Settings screen |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
@@ -776,8 +789,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 82 tests; on Android 8.0
-  and 9 eighteen are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 85 tests; on Android 8.0
+  and 9 twenty are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -806,6 +819,11 @@ Rules learnt in the phase 13 audit:
   - A migration that changes a table is tested from a file in the old shape: the table
     is rebuilt without the new column by plain SQL (old SQLite cannot drop a column), the
     version set back, and the file opened by the app's code (`DatabaseTest`).
+  - What the library does with the phone's real files is tested with the library's own
+    classes and a database of the test's (`LibrarySyncer(MediaStoreAudioSource(context),
+    database, …)` on a second file name): the app's database is not touched and nothing
+    waits for the app's own scan. A text field in a dialog is found by its label
+    (`hasSetTextAction() and hasText("Title")`) and filled with `performTextReplacement`.
   - A picture's direction is tested with `TestMedia.writeVideo(quadrants = true)` and
     `TestMedia.quarterBrightness`; an exported file's size with `TestMedia.shownSize`
     (Transformer writes an upright picture lying down with a turn recorded in the file).
@@ -882,9 +900,9 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (444 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 82
-instrumentation tests pass (64 on Android 9 and 61 on 8.0, the rest skipped) and the minified build
+is verified (453 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 85
+instrumentation tests pass (65 on Android 9 and 62 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -938,6 +956,10 @@ See `documentation/known-limitations.md`.
 | Export in a foreground service, queue in the database | An export must outlive the screen, and an interrupted one must be visible and repeatable after a restart |
 | Database version 4 with a hand-written migration | Adds `exports` without touching existing rows |
 | Database version 5 with a hand-written migration | Adds the two video playlist tables and one column (a subtitle file's timing) to `video_state`; existing rows keep everything and get "no delay". Tested from a version 4 file with a row in it |
+| Database version 6 with a hand-written migration | Adds `track_edits` without touching existing rows |
+| An edit is laid over the file's details when the track's row is written, not when it is read | Every query, group and search already reads `tracks`; one overlay at the two places that write it reaches all of them, and sorting and grouping follow the edited words. Laying it on at read time would have meant every query and both group-by's. The price: the row no longer says what the file says, so putting an edit back needs the file read again, and any new writer of `tracks` must remember the overlay |
+| Details are edited in Drifter's database, never written into the music file | "Original media is never modified" is a rule that does not bend; writing tags would also need Android's per-file write request and a tag writer for each format. The price: other apps, and Drifter after a reinstall, show what the file says |
+| The album's name is not editable with the other details | An album here is Android's album id, which its artwork follows; a track given another album name would either split its album or lose its artwork. Renaming an album as a whole, or regrouping albums by name, is its own piece of work |
 | A schema change comes with the code that uses it, not ahead of it | Version 5 could have carried a table for edited track details too; it would have been a table nothing reads. Nothing has been released that a later version 6 would inconvenience: every build is a debug build installed afresh (§28 item 15) |
 | One kind of video list, called a playlist, for the specification's "playlists" and "custom collections" | Both are a named set of videos chosen by hand; a second kind that differed only in having no order would be a second screen for the same thing |
 | A playlist's videos are written back as a whole list | Places never have gaps or doubles whatever was done, with no renumbering code to get wrong; lists are short. The price: a write per change touches every row of that playlist |
@@ -999,7 +1021,8 @@ tempo and pitch, the equalizer on an edit, smoothing at cuts, joining files and 
 sound under the first are done, which is stage C2 as the owner named it (OGG output is
 left: possible, not built). Stage C3, the players' features, is under way: the fade
 between tracks, loudness from ReplayGain tags, video playlists and the kept subtitle
-timing (database version 5) are done; next is C3.4 (track details edited in Drifter).
+timing (database version 5) and track details edited in Drifter (version 6) are done;
+next is C3.5 (the players' smaller leftovers).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
