@@ -346,8 +346,11 @@ class MusicEndToEndTest {
             compose.onAllNodes(hasText(title, substring = true) or hasContentDescription(title, substring = true)).fetchSemanticsNodes().size >= 2
         }
         // The queue is a sheet in its own window: the phone's Back key closes it, then Now Playing.
+        // The sheet must be seen to have gone before Back is pressed again (its button under it
+        // is on screen all along, and once, on Android 16, two presses in a row closed neither).
+        compose.waitFor("the queue's sheet") { says("Close sheet") }
         Espresso.pressBack()
-        compose.waitFor("the queue to close") { says("Show queue") }
+        compose.waitFor("the queue to close") { !says("Close sheet") && says("Show queue") }
         Espresso.pressBack()
         compose.waitFor("the music home after Now Playing") { !shows("Now playing") && says("Search music") }
 
