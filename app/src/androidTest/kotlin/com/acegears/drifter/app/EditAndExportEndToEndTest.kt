@@ -307,6 +307,8 @@ class EditAndExportEndToEndTest {
         compose.waitFor("the editor to say what is under", timeoutMs = 60_000) { shows("Under it: $name, from 0:00.0, at 50 %, its ends faded.") }
         // A sound under the edit does not make it longer.
         assertTrue(shows("0:00.0 / 0:03.0"))
+        // The message saying so lies over the foot of a small screen, where the next buttons are, until it goes.
+        compose.waitFor("the message to go", timeoutMs = 30_000) { !shows("is now under this sound", substring = true) }
 
         press("Level")
         compose.waitFor("the level dialog") { shows("Level of the sound under this one") }

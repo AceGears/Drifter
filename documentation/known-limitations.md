@@ -6,7 +6,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 71 tests
+  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 73 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -24,11 +24,11 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 71 tests are skipped (those that play, edit or export a file from the media library),
+  of the 73 tests are skipped (those that play, edit or export a file from the media library),
   because the tests put files there in a way that needs Android 10. Android 11 is not
   run; 10 and 12 either side of it are.
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 71 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 73 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -132,8 +132,14 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - Never run on a phone. On the emulator a sound was decoded, edited and exported exactly
   as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
   own encoder and the recorder are all untried.
-- One track. No multi-track mixing, no effects but the equalizer, no markers. These are
-  still much of the specification's list.
+- One track, with one more sound under it. No mixing desk of several tracks, no effects
+  but the equalizer, no markers. These are still much of the specification's list.
+- The sound under an edit (music under a voice) is one file: where it starts, how loud,
+  whether it repeats and whether its ends fade. It cannot be cut, moved in pieces or
+  lowered only where the voice speaks, and there is no third sound. It is not drawn in
+  the waveform and Normalize does not count it; together with the edit it is held at
+  full loudness, which can be heard as roughness if both are loud. What is added is
+  measured on the emulator; **nobody has listened to a mix**.
 - Other sounds can be joined, at the end only (cut and paste move them afterwards); a
   file cannot be taken out of a project again except by Undo. The first sound decides
   the project's sample rate and channels: one added at another rate is converted as it
@@ -155,8 +161,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   phone keeps up while previewing is not known; the export does not depend on it.
 - The waveform, the times beside it and the selection stay in the sound's own time when
   a tempo is set; the line under the tools says how long the result is.
-- Normalize measures the sound before tempo, pitch and the equalizer; after those the
-  loudest moment can be higher and is then held at the limit.
+- Normalize measures the edit's own sound before the sound under it, tempo, pitch and
+  the equalizer; after those the loudest moment can be higher and is then held at the
+  limit.
 - Opening a sound decodes it to working storage first: about 10 MB per minute of stereo.
   Sounds longer than 30 minutes are refused for now. Surround sound is opened as its front
   left and right channels only.

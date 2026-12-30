@@ -62,7 +62,7 @@ measured on the exported samples, then the control with a test through the scree
 | C2.2 | Tempo and pitch of the whole edited sound: tempo without changing pitch, pitch without changing tempo, as a last stage so the cuts and their positions stay as they are | done: 19 unit tests (a stretcher and a resampler, pure); 2 emulator tests measure the exported samples (twice the tempo: half as long at the same pitch; an octave up: as long, twice as high); a test through the screen sets the tempo, undoes and redoes it and exports. Not built: a speed for one part only. Not known: how it sounds to an ear, and whether a slow phone keeps up in the preview |
 | C2.3 | Effects that keep the length: the player's equalizer chain applied to an edit; smoothing (a short crossfade) at cuts | done: 23 unit tests; 2 emulator tests measure exported samples (the 1 kHz band at -12 dB makes a 1 kHz tone a quarter as loud; a cut from crest to trough has no step); a test through the screen sets the equalizer from one of its settings and a slider, takes it off, undoes, and switches smoothing. Not built: other effects, an equalizer for a part only. Not known: how either sounds to an ear |
 | C2.4 | Joining files: an edit made of several sources, which the model (one source) must be extended for | done: 18 unit tests; 2 emulator tests on exported samples (a mono sound at half the rate joined to a stereo one comes out at the right length and pitch in both channels, with the first sound exact; a joined file that has changed is refused by name); a test through the screen adds a second library sound, undoes, redoes and exports. Not built: adding anywhere but at the end, removing a file, relinking. Not known: how a converted sound sounds |
-| C2.5 | A second track mixed under the first (music under a voice) | next |
+| C2.5 | A second track mixed under the first (music under a voice) | done: 14 unit tests; an emulator test on exported samples (from where the second sound is put, what is added to each channel is that sound at its level, and before it nothing changes; a changed file is refused by name); a test through the screen puts a library sound under the first, sets its level, repeat and fades, removes it, undoes and exports. It is one sound under the whole, not a mixing desk. Not known: how the mix sounds |
 | — | MP3 output | **not possible as things are**: Android has no MP3 encoder, and adding one means a third-party library built for the phone. Not done without the owner's say; M4A and FLAC cover small and exact |
 | — | OGG (Opus) output | possible on Android 10 and later with the phone's encoder once C2.2's resampler exists (Opus wants 48 kHz); after C2.2 |
 
@@ -83,7 +83,12 @@ stable debug key are the owner's to create or approve.
    item 9: more tracks, pictures and slideshows, overlapping transitions, effects and
    colour, keyframes, stabilisation, background music and voice-over, proxies.
 2. **Music Editor tools**: joining files, crossfades and smoothing at cuts, effects and
-   equalizer, speed and pitch, multi-track mixing, more output formats.
+   equalizer, speed and pitch, multi-track mixing, more output formats. **Done as a first
+   whole version of each** (the five steps in the table above, 2026-12-30): FLAC; tempo
+   and pitch; the equalizer and smoothing at cuts; joining files; one sound under the
+   edit. Left, and in `CLAUDE.md` §28 item 8: more than two sounds at once, other
+   effects, long crossfades, markers, OGG output (possible), MP3 (not possible without
+   an added encoder).
 3. **Player features**: crossfade, ReplayGain, video playlists, tag editing, and the
    players' other leftovers (§28 items 4–7).
 4. **Looks**: theme ambience, the four remaining visualizer styles, a full-screen
