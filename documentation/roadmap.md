@@ -80,10 +80,60 @@ version.
 | C3.3 | Database version 5, hand-written migration: video playlists (which are also the specification's custom collections) and a subtitle file's timing kept with its video | done: 7 unit tests (names, add, take out, move, what is shown, the summary); the migration tested from a version 1 and from a version 4 file with data; a playlist made from a video's menu, played from, emptied and deleted through the screen; the timing set, the player left, and found again, through the screen (Android 10 to 17). Not built: dragging to reorder, adding several videos at once, a video twice in one playlist, saving a playlist as a file |
 | C3.4 | Track details edited in Drifter (title, artist, album artist, genre, year, track number), kept in the app's database (version 6) and shown in every list, group and search; the files are not written | done: 9 unit tests (the overlay, what counts as an edit, numbers refused in words); the migration tested from versions 1, 4 and 5; through the screen a track is given a new title and artist, shows them, is found by them in search, and is put back (Android 10 to 17); the library's own reading of the phone keeps an edit when the file's row is written again. Not built: the album's name, artwork, editing several tracks at once, writing the details into the file |
 | C3.5a | An album renamed as a whole in Drifter (by Android's album id; database version 7): the album list, the open album's heading and search follow; tracks, their order and artwork unchanged; no file written | done: 2 unit tests; the migration tested from version 6; an album renamed, listed and opened under the new name and put back, through the screen (Android 10 to 17); the library's own reading of the phone keeps the name when a track's row is written again. Not built: moving one track to another album, artwork |
-| C3.5b | A sleep timer for the video player | next |
-| C3.5c | Frame-by-frame stepping in the video player while paused | pending |
+| C3.5b | A sleep timer for the video player: a chip that says what is left, a sheet with Off and eight lengths; the video is paused when it is over; closing the player ends it | done, verified on the emulators |
+| C3.5c | Frame-by-frame stepping in the video player while paused | next, after stage D's open steps |
 | C3.5d | A still picture saved from the video player to Pictures/Drifter as a new file | pending |
 | — | Writing tags into the music files themselves | not built: it overwrites the user's files, which the rules allow only with an explicit yes each time, and needs writers for three tag formats. C3.4 gives the edit without touching a file; the owner can ask for the files to be written |
+
+## Stage D — the known problems and limitations, sorted (30 December)
+
+The owner asked for every known problem and limitation to be fixed before building goes
+on. `known-limitations.md` was read through and each entry put in one of three lists.
+Only the first list can be worked off from here; it comes before the rest of stage C.
+
+### D1 — can be fixed from here
+
+| Step | What | State |
+|---|---|---|
+| D1.1 | The record itself: `known-limitations.md` said things that were no longer true (skipped tests, Android 17 "not tested", a subtitle file's timing "not remembered", the Video Editor described as it was before its tools) | done |
+| D1.2 | A track in the queue takes its new details when it or its album is edited, also while it plays | done, verified on the emulators |
+| D1.3 | Android 11 as an emulator run | done |
+| D1.4 | A subtitle file's lines up to 0.2 s late: the position is published twenty times a second while a file is shown (0.05 s) | done, builds (not measured) |
+| D1.5 | Loudness figures in an ID3 tag (the kind MP3 files carry) measured, not only FLAC comments | done, verified on the emulators (Android 8.1 and later) |
+| D1.6 | Music Editor: the waveform's zoom kept when the library's list was shown in its place; the playhead slider moved once, when let go, while the sound plays | done, builds |
+| D1.7 | The largest-font check on more screens | done for the voice recorder, text-to-speech and the screen recorder; the screens that need a sound or a video open (Now Playing, the queue, the equalizer, both editors, the video player) are next |
+| D1.8 | "Play next" under shuffle shown to be obeyed by the real player, not only by the ordering rule | done, verified on the emulators |
+| D1.8c | The Android 10 emulator gave the app 16 MB of memory (the tests ran out of it); the script now states the memory and every job's log says what Android reports | done |
+| D1.8d | On a narrow screen at the largest font size the explanations under the editors' home rows lost their end (found by the new font check) | done |
+| D1.8b | The Video Editor's preview failing by itself on emulators (nothing after Play; a timeout; a drawing failure): a new player takes the failed one's place, at most twice running | done as a remedy; the cause inside the library is not known |
+| D1.9 | The Video Editor's timeline draws every clip; only those in view should be | pending |
+| D1.10 | Rounded widget corners on Android 8 to 11 (shape drawables) | pending (cannot be looked at from here) |
+| D1.11 | The instrumentation tests against the minified build, not only starting it | pending |
+| D1.12 | What a success says in a message at the foot of the screen, said in the page instead (as the Music Editor does) | pending |
+| D1.13 | Features the limitations list names as missing and the roadmap already holds: the video player's sleep timer, frame stepping and saved still (C3.5b to d), settings search, queue drag and drop, project thumbnails, embedded artwork | with stage C |
+
+### D2 — needs a phone or a person (nothing here can be closed from this workspace)
+
+Everything marked "never run on a phone", "nobody has heard" or "has not been seen":
+real decoders, encoders, cameras, microphones, Bluetooth and launchers; how every
+screen, carousel, visualizer and widget looks; how fades, tempo, the equalizer and a
+mix sound; TalkBack, keyboard and controller use; every figure for speed, battery,
+memory and heat; the widget's size thresholds and its buttons under 48 dp; the
+selected-videos screens (a test cannot take a permission away); the Back key over
+the subtitle options on Android 10 (seen only through the test tool); the two
+failures that happened once or twice and were not explained (an export after leaving
+the app, the preview's start on Android 10: a remedy is in, the cause is not known).
+
+### D3 — waits for a decision or for something outside the project
+
+| What | Waits for |
+|---|---|
+| A signed release, and updates that install over the last build | the owner: a signing key (offered, deferred) |
+| MP3 output | the owner: it needs a third-party encoder built for the phone |
+| Writing edited details into the music files | the owner: it overwrites the user's files and needs Android's per-file consent |
+| targetSdk 37 | the cause of the Android 17 decoder failure (`CLAUDE.md` §6) |
+| Kotlin 2.5, Room 3 | their own risk; nothing in the app needs them |
+| Lyrics files beside the music, a subtitle file found beside its video, system brightness read, one app recorded instead of the screen | Android does not allow them to an app without all-files access or at all |
 
 ## Stage B — cannot be done from here
 

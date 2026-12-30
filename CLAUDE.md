@@ -48,9 +48,11 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
   from MediaStore afresh, `MediaStoreAudioSource.loadOne`, so that only what differs
   from the file is kept and "As in the file" has something to go back to). `tracks`
   therefore holds what is shown, and every list, group, search, playlist, the widget
-  and Android Auto read it without knowing of edits. Not seen: a track already in the
-  queue (its details were copied when it was queued; right again when queued again or
-  after a restart), Android and other apps (the file is never written).
+  and Android Auto read it without knowing of edits. The queue holds its own copy
+  of a track's details: after an edit `PlayerConnection.refresh` replaces the queue's
+  items for those tracks (the player takes new details for the same file without
+  interrupting what plays; Now Playing, the notification and the widget follow the
+  player). Not seen: Android and other apps (the file is never written).
   **Anything new that writes `tracks` must lay the edits over the row.**
 - **An album is renamed as a whole** (`album_edits`: Android's album id and the name
   given), not through a track: `TrackEdits.apply(track, edit, albumTitle)` lays the name
@@ -67,7 +69,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -252,7 +254,7 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   the player closes. There is **no service**: video pauses when the activity stops, and
   picture-in-picture is how it keeps playing alongside other apps.
 - Screens never see ExoPlayer. They read `state`, `positionMs` (5 Hz while playing, 20 Hz
-  during an A–B loop), `cues` and `abRepeat`, call the controller's functions through
+  during an A–B loop and while a subtitle file is shown, `setFineTiming`), `cues` and `abRepeat`, call the controller's functions through
   `VideoPlayerViewModel`, and hand over a `SurfaceView` with `attach`/`detach`.
 - The video list is **not** in Room. `VideoRepository` reads MediaStore into memory and
   re-reads on change; Room's `video_state` table holds only what the user did (position,
@@ -273,6 +275,12 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   previous follow it. Made from the Playlists tab or a video's menu, whose dialog is
   ticks that act at once (what was done shows in the tick; no message). Deleting asks
   and deletes the list only.
+- **Sleep timer.** `SleepTimer` (pure, tested: when it ends, what is left, in words;
+  the clock is handed in). `VideoPlayerController.setSleepTimer(timer)` runs it: when
+  it is over the video is paused (not closed, no fade); closing the player ends it; a
+  new one replaces the old. The player's chip says what is left, anew every second
+  while one runs; its sheet offers Off and eight lengths from five minutes to two
+  hours. The music player's own timer (`PlayerConnection`) is older and separate.
 - **A subtitle file's timing is kept with its video** (`video_state.subtitle_delay_ms`):
   written whenever it is changed, read back with the file when the video opens, set to
   none when another file is chosen or the file is forgotten. Subtitles inside the video
@@ -414,12 +422,19 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   frame reloads the composition, paused, at the same time; `clearVideoSurfaceView` must be
   given the very view that was set (the player throws otherwise). It is created when a
   project is shown and released when the editor closes.
-- **The preview's start is watched** (`ProjectPreview.watchTheStart`): twice on the
-  Android 10 emulator Play, pressed after several edits in a row, was followed by
-  nothing for ninety seconds, with no error. The cause is not known. A player that has
-  not begun six seconds after Play is replaced by a new one given the same project at
-  the same place, once; if that one does not begin either the screen says so. Whether
-  this cures what was seen is not established.
+- **The preview player is replaced when it fails by itself** (`ProjectPreview.replace`).
+  `CompositionPlayer` has been seen to fail in three ways on emulators after a project
+  was loaded again following several edits, never on the same test twice running:
+  nothing at all after Play (Android 10, twice), `ERROR_CODE_TIMEOUT` (Android 10: one
+  of its inner players did not let go of the picture or did not end in the time the
+  library allows, 2 s and 0.5 s) and `ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED`
+  (Android 11). After either error it did not play again when asked to. So: an error
+  that is not about a file or its format puts a new player in the old one's place, at
+  the same project and place, at most twice running before the error is shown (with
+  the library's own reason); Play after an error always starts a new player; and a
+  player that has not begun six seconds after Play is replaced once
+  (`watchTheStart`), the screen saying so if that does not help. The cause inside the
+  library is not known; these are remedies.
 - Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
   shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`. One clip is
   handed to Transformer by itself (`start(EditedMediaItem, path)`): its own tracks decide
@@ -800,10 +815,10 @@ Rules learnt in the phase 13 audit:
   contact sheet.
 - **Instrumentation tests** (`app/src/androidTest`, `media/export/src/androidTest`), run by
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
-  10, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
+  10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 87 tests; on Android 8.0
-  and 9 twenty-one are skipped, and on 8.0 three more (one gives no frame to measure, two need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 93 tests; on Android 8.0
+  and 9 twenty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script starts the minified build
   ("MINIFIED BUILD: DOES IT START"). How the tests are written:
   - They start the **real** application (no Hilt test application), so what is tested is
@@ -821,7 +836,7 @@ Rules learnt in the phase 13 audit:
     permission an Android version does not have instead of throwing.
   - A library module's tests are an app of their own with their own target version (§6).
   - A music file with tags is made by `TestMedia.writeFlac` (uncompressed FLAC with
-    comments, checked once against ffmpeg): nothing on a phone writes tags. What the
+    comments, or with an ID3 tag in front as MP3 files carry them; checked once against ffmpeg): nothing on a phone writes tags. What the
     player's sound path does to a sound is measured by playing through `DrifterRenderers`
     in a player of the test's own and reading a `VisualizerTap` (`LoudnessTagsTest`).
   - A test cannot press Android's file chooser. What a chosen file leads to is tested by
@@ -842,6 +857,16 @@ Rules learnt in the phase 13 audit:
     (Transformer writes an upright picture lying down with a turn recorded in the file).
   - A test run that gives no output is stopped by the script after 25 minutes, which then
     prints the last tests the emulator reports (one Android 9 run hung, cause unknown).
+  - **The emulator's memory for an app is stated by the script** (`vm.heapSize` in the
+    AVD's settings; each job's log says "Memory an app may use": a 576 MB heap, and on
+    the images from Android 11 on their own limit of 192 MB for an ordinary app). Left
+    unsaid, the Android 10 image gave an app 16 MB, which no supported phone does; the
+    whole test run lived in that until it grew past it (`OutOfMemoryError` in a test's
+    preparation, then in every test after it, then a hang). The Android 8.0 and 9
+    images are of the same kind and have no limit of their own either. Android 10 was
+    also where the preview's unexplained failures and Android 9 where a hung run were
+    seen; whether those came from the lack of memory is not established.
+    "OutOfMemoryError" in a job's log: read the limit first.
   - A failing test's message can hold characters XML refuses (Drifter's saved settings
     use U+001F); Gradle then cannot read its own results and the job seems to have run
     nothing. `tools/summarize-android-tests.py` takes them out before reading. "Passed 0"
@@ -854,10 +879,14 @@ Rules learnt in the phase 13 audit:
     three minutes) and passed when the job was run again; cause unknown. A second time
     is a defect to find, not a job to re-run. `theClipToolsChangeTheClipAndWhatIsExported` did fail a second time, on Android
     10 again and in the same way (the preview had not started 90 s after Play, in builds
-    that did not touch the editor; about one run in ten). The cause was not found; the
-    preview now starts afresh once when it has not begun (§13). **If it fails again with
-    that in place, the cause is not a player that a new one replaces: look at whether the
-    press reached the preview, and at audio focus.**
+    that did not touch the editor; about one run in ten). It then failed a third and fourth time
+    with the watch in place, and this time with an error on screen: `ERROR_CODE_TIMEOUT`
+    on Android 10 (in `wordsArePutOnAClipChangedAndRemoved`) and
+    `ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED` on Android 11 (clip tools), both before
+    the watch could act, because it left a player with an error alone. The preview now
+    replaces a player that reports an error of its own (§13). **If a preview test fails
+    again, read the message on screen: after three failures running it carries the
+    library's own reason.**
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
@@ -914,11 +943,12 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
 As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
-(`documentation/roadmap.md` is the plan now being worked through): every phase is done
+(`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
+known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (455 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 87
-instrumentation tests pass (66 on Android 9 and 63 on 8.0, the rest skipped) and the minified build
+is verified (459 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 93
+instrumentation tests pass (68 on Android 9 and 64 on 8.0, the rest skipped) and the minified build
 starts. The toolchain is current (§5); there are no compiler warnings.
 **Nothing has run on a phone, nothing about performance has been measured, and most of the
 specification's editing tools are not built.** `documentation/final-delivery.md` sets all
@@ -1040,8 +1070,9 @@ sound under the first are done, which is stage C2 as the owner named it (OGG out
 left: possible, not built). Stage C3, the players' features, is under way: the fade
 between tracks, loudness from ReplayGain tags, video playlists and the kept subtitle
 timing (database version 5), track details edited in Drifter (version 6) and albums
-renamed as a whole (version 7) are done; left of C3.5: a sleep timer, frame stepping and
-a saved still for the video player.
+renamed as a whole (version 7) and a sleep timer for the video player are done; left of
+C3.5: frame stepping and a saved still for the video player. Before those came stage D
+(the known problems that can be fixed from here; see the roadmap).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1057,7 +1088,7 @@ a saved still for the video player.
 6. Phase 7 leftovers: picture enhancement (spec §7.7), (video playlists and the kept
    subtitle timing are done; drag-and-drop order and adding several videos at once are not),
    multi-select, background audio for video, screenshots, chapters, frame stepping,
-   thumbnail seek preview, audio delay, sleep timer, subtitle fonts,
+   thumbnail seek preview, audio delay, subtitle fonts,
    partial media access on Android 14+.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
@@ -1085,7 +1116,7 @@ a saved still for the video player.
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
 13. Phase 14 leftovers: tests for picture in picture and for more of what the equalizer,
    lyrics, subtitle options and Video Editor do; the largest-font-size check on the
-   screens beyond the first four, Settings and Exports; Android 11 as an emulator run, and the four library tests on Android 8.0 and 9;
+   screens beyond the first four, Settings and Exports; the four library tests on Android 8.0 and 9;
    making the emulator jobs blocking once they have shown themselves steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).

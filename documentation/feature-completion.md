@@ -1,6 +1,6 @@
 # Feature completion report
 
-Updated 2026-12-29 (UTC), after spec phase 15, the last. All fifteen phases are done, each as a first version with its gaps named; `final-delivery.md` sets the result against the specification's list of deliverables.
+Updated 2026-12-30 (UTC), after spec phase 15, the last, and the first batch of the roadmap's stage D. All fifteen phases are done, each as a first version with its gaps named; `final-delivery.md` sets the result against the specification's list of deliverables.
 
 **How to read this.** "Implementation" says whether the code exists. "Testing" says what was
 run. "Verification" says whether there is a recorded result proving it works.
@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (455 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (459 tests)` on 2026-12-30 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -263,7 +263,8 @@ otherwise.
 | Clear messages for unplayable files and for sound the device cannot decode | Implemented, builds | None | Unverified |
 | Music pauses when a video starts | By audio focus | Device-dependent | Device-dependent |
 | Favorite from the player | Implemented, builds | None | Unverified |
-| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, sleep timer, background audio for video, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
+| Sleep timer in the video player: eight lengths or off; what is left said on its button; the video paused when it is over | `SleepTimer` verified (4 unit tests); verified on an emulator through the screen and in a player of the test's own | None | Unverified |
+| Frame-by-frame, chapters, thumbnail preview while seeking, audio delay, screenshots, background audio for video, draggable floating controls, mouse hover, link to the Video Editor | Pending | — | — |
 
 ### Gestures (spec §7.4)
 

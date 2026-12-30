@@ -1,34 +1,39 @@
 # Known limitations
 
-Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
+Updated 2026-12-30 (UTC). `roadmap.md`, stage D, sorts everything below into what can still be
+fixed from here, what needs a phone or a person, and what waits for a decision.
 
 ## About this build
 
 - **The app has run on emulators, never on a phone.** It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 87 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 93 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
   a phone, of those kinds.
 - **All four modes exist, two of them as first versions.** The Music Editor works on one
-  sound at a time and the Video Editor on one track of clips; most of the editing tools in
-  the specification (effects, transitions, text, speed, colour, extra tracks) are not built.
+  sound (other sounds joined to it, one more under it) and the Video Editor on one track
+  of clips. Built for sound: cutting, fades, tempo and pitch, an equalizer, smoothing at
+  cuts, joining, a sound under the edit. Built for video: trim, split, order, volume,
+  fades, speed, turn, mirror, crop, fades through black or white between clips, text.
+  Not built, and still much of the specification's list: more tracks, effects, colour,
+  transitions that show two clips at once, keyframes.
 - The toolchain is the stable one of December 2026 (see `CLAUDE.md` §5), with two
   deliberate exceptions: Kotlin 2.4.21, not 2.5.0 (four weeks old when this was done), and
   Room 2.8.5, not the new Room 3. The app still targets Android 16 (API 36); it is built
-  against Android 17's SDK but has not been tested on Android 17.
+  against Android 17's SDK and its tests pass on an Android 17 emulator (see below).
 - No performance, battery, memory or thermal figure has been measured.
 - The minified release build is only known to compile, install, start and show its first
   screen on the emulator. Only debug builds are published, and only they are tested
   further. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 8.0 and 9 eleven
-  of the 87 tests are skipped (those that play, edit or export a file from the media library),
-  because the tests put files there in a way that needs Android 10. Android 11 is not
-  run; 10 and 12 either side of it are.
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 25 of the 93
+  tests are skipped and on Android 8.0 29 (those that play, edit or export a file from the
+  media library, because the tests put files there in a way that needs Android 10; on 8.0
+  also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 87 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 93 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -39,9 +44,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 ## Music Player
 
-- With shuffle on, "Play next" now plays next and tracks added to the queue are placed
-  among those still to come. The ordering is tested; that the player obeys it has not
-  been tried (it builds).
+- With shuffle on, "Play next" plays next and tracks added to the queue are placed
+  among those still to come. The ordering is tested as arithmetic, and on the emulators
+  the player itself went on to a sound added to play next, three times running.
 - Very large libraries are loaded as whole lists, not paged. Expected to be acceptable to
   tens of thousands of tracks; not measured.
 - Genre, album artist, bitrate and disc number are only available from MediaStore on
@@ -63,8 +68,9 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   and nothing else: Drifter does not measure a file, so one that no tagging program has
   been over plays as it is, and it never writes the figures into a file. A quiet track
   is turned up only as far as its tagged peak allows, and not at all when the file gives
-  no peak. It is measured on the emulators with FLAC files; MP3 (ID3) and M4A tags are
-  read by the same rules but no test has played such a file, and an MP3 whose figures
+  no peak. It is measured on the emulators with FLAC files, with the figures as FLAC comments
+  and as an ID3 tag of the kind MP3 files carry; M4A tags are read by the same rules
+  but no test has played such a file, no MP3 file itself has been played by a test, and an MP3 whose figures
   are only in its LAME header or an APE tag is not seen. Like the equalizer it works on
   16-bit mono and stereo sound. Nobody has heard it.
 - The fade between tracks (Settings, 0 to 12 seconds) is a fade out and a fade in: the
@@ -92,30 +98,13 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   renamed as a whole from its own screen (the pencil), also in Drifter only; one track
   cannot be moved to another album. Artwork cannot be changed, and tracks are edited
   one at a time. A track that
-  is already in the queue keeps its old details in Now Playing, the notification and
-  the widget until it is queued again or the app is started again. If Android gives a
+  is in the queue is given its new details at once, also while it plays (on the
+  emulators the playing track took a new title without stopping); the notification and
+  the widget show what the player has, and have not been looked at. If Android gives a
   file a new id (after it is moved, or the phone's media index is rebuilt) the edit no
   longer finds it, as with favourites. An edit needs the file to be readable in the
   phone's library at that moment; when it is not, Drifter says so and changes nothing.
 - Settings are not searchable yet.
-- Text on the picture belongs to one clip and cannot run across a join; at a split it
-  ends at the cut. There is one typeface (the phone's own), no bold or italic, no
-  background box, no animation, and a text is placed with two sliders or three buttons,
-  not by dragging it. At most eight texts a clip, 200 characters each. A transition does
-  not fade the text on a clip.
-- Transitions between clips are a fade through black or through white, nothing else. A
-  crossfade, slide, wipe, zoom or any transition that shows two clips at once is not
-  built. Only the picture fades; the sound is faded with the clip's own fades, by hand.
-  The preview shows a transition, but no test looks at the preview's picture.
-- Video Editor clip tools (speed, volume, fades, turn, mirror, crop): when sound is sped
-  up or slowed down its pitch rises or falls with it, and keeping the pitch is not
-  offered. A crop is set with four sliders, not by dragging on the picture. Speeds are
-  nine fixed steps from 0.25× to 4×. Fades are straight lines of at most five seconds.
-- The editor's preview uses a part of the media library that its makers still call
-  experimental. It plays on the Android 10 to 17 emulators; on Android 8.0 and 9 it has
-  not been run at all, and on a phone neither. It draws at no more than 1280 pixels on
-  the long side. Unplugging headphones does not pause it. Any edit reloads it, which
-  shows as a short pause.
 - While something is queued, the music home shows the queue. A queued track whose file
   has been deleted stays in the queue until its turn, when it is skipped.
 - The system is told not to back up or transfer Drifter's data (see `CLAUDE.md` §18).
@@ -136,12 +125,13 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   beginning.
 - The seek bar and the sideways swipe move the picture when you let go, not while dragging,
   and there is no thumbnail preview.
-- Subtitle timing follows the player's position, which is refreshed five times a second, so
-  a line can appear up to 0.2 s late.
+- A subtitle file's lines follow the player's position, which is refreshed twenty times a
+  second while a file is shown, so a line can appear up to 0.05 s late. (It was five
+  times a second, 0.2 s.) Not measured.
 - Built-in subtitles are shown as plain text in Drifter's style. Picture subtitles (PGS,
   VobSub) are not shown, and built-in subtitles cannot be delayed.
 - A subtitle file has to be chosen by hand once per video: Android does not let an app look
-  for it beside the video. Its timing delay is not remembered. ASS/SSA files lose their
+  for it beside the video. ASS/SSA files lose their
   styling and positioning.
 - If a video's sound is in a format the phone cannot decode (AC-3 and DTS are common in
   MKV files), the picture plays silently and the player says so.
@@ -152,7 +142,10 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   were open over a video (it did on Android 12 to 17); a tap beside them closes them. Not
   understood yet.
 - No picture adjustments (brightness, contrast, colour), no screenshots, chapters,
-  frame-by-frame stepping, sleep timer or audio delay yet.
+  frame-by-frame stepping or audio delay yet.
+- The video player's sleep timer pauses the video when its time is up; it does not
+  fade the sound out first, does not close the player or turn the screen off, and ends
+  when the player is closed. Lengths are eight fixed ones from five minutes to two hours.
 - Video playlists: a video can be in a playlist once; the order is changed with Move up
   and Move down, not by dragging; videos are added one at a time, from each video's
   menu; a playlist cannot be saved as a file or brought in from one. There is no
@@ -234,16 +227,36 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 ## Video Editor
 
-- Never run on a phone. On the emulator a trimmed clip and two joined clips were exported
-  and reopened, but not through the editor's own screen: its preview and timeline have
-  not been opened by any test, and a phone's encoder is a different program.
-- One track. No second video layer, images, text, overlays, extra sound tracks, background
-  music or voice-over; no effects, transitions, speed changes, colour correction,
-  stabilisation, crop, rotate or flip; no keyframes.
-- A join between clips is a straight cut. There are no transitions or fades.
-- The preview is an ordinary player given the clips as a list, not a render of the export.
-  It may pause for a moment at a join (also between two parts of the same video), and its
-  cuts land on the nearest frame the player can show. The exported file is continuous.
+- Never run on a phone. On the emulators five tests use the editor's own screen: a
+  project is made, split and the split undone; its preview is played; a clip is changed
+  with the clip tools, previewed and exported, and the file measured; a transition is
+  chosen; words are put on a clip, changed and removed. What a transition, a text and
+  each tool do to the picture and the sound is measured in files the export engine
+  made. How the timeline and the preview look, and a phone's encoder, are untried.
+- One track. No second video layer, images, picture overlays, extra sound tracks,
+  background music or voice-over; no effects, colour correction, stabilisation or
+  keyframes.
+- The preview plays the same description of the clips as the export makes its file
+  from, so what it shows and sounds like is what is exported, at a smaller size. It does
+  not follow the export's file choices (sound only, no sound, size, codec).
+- Text on the picture belongs to one clip and cannot run across a join; at a split it
+  ends at the cut. There is one typeface (the phone's own), no bold or italic, no
+  background box, no animation, and a text is placed with two sliders or three buttons,
+  not by dragging it. At most eight texts a clip, 200 characters each. A transition does
+  not fade the text on a clip.
+- Transitions between clips are a fade through black or through white, nothing else. A
+  crossfade, slide, wipe, zoom or any transition that shows two clips at once is not
+  built. Only the picture fades; the sound is faded with the clip's own fades, by hand.
+  The preview shows a transition, but no test looks at the preview's picture.
+- Video Editor clip tools (speed, volume, fades, turn, mirror, crop): when sound is sped
+  up or slowed down its pitch rises or falls with it, and keeping the pitch is not
+  offered. A crop is set with four sliders, not by dragging on the picture. Speeds are
+  nine fixed steps from 0.25× to 4×. Fades are straight lines of at most five seconds.
+- The editor's preview uses a part of the media library that its makers still call
+  experimental. It plays on the Android 10 to 17 emulators; on Android 8.0 and 9 it has
+  not been run at all, and on a phone neither. It draws at no more than 1280 pixels on
+  the long side. Unplugging headphones does not pause it. Any edit reloads it, which
+  shows as a short pause.
 - After a trim the preview is reloaded and shows the edge that moved; there is no live
   picture while a trim thumb is being dragged.
 - No frame-by-frame stepping, no pinch zoom on the timeline (zoom is by buttons), no
@@ -323,7 +336,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - **The two permissions a library used to add are gone.** The widget library (Glance)
   uses Android's WorkManager, which declares "view network connections" and "run at
   startup"; Drifter's manifest now removes both, and the build fails if either returns.
-  The widget tests pass without them on every emulator (Android 8.0 to 16). What that
+  The widget tests pass without them on every emulator (Android 8.0 to 17). What that
   cannot show is a real launcher over days: if a widget on a phone ever stops updating
   after a restart until the app is opened, this is the first place to look.
 - **Performance modes change decoration only**: whether visualizers run (and how often)
@@ -355,7 +368,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 
 ## Exporting and projects
 
-- Exports have run on emulators only (Android 10 to 16 through the screens; the export
+- Exports have run on emulators only (Android 10 to 17 through the screens; the export
   engine itself also on 8.0 and 9), with Android's software encoders. Which sizes, codecs
   and bitrates a phone's encoder accepts is decided by the phone; where it refuses,
   Drifter asks for the nearest it supports, and otherwise reports the failure.
@@ -366,7 +379,7 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
 - One video per export from the Video tab, one sound per export from the Music Editor;
   several clips are joined in the Video Editor.
 - Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV or FLAC.
-  No MP3, FLAC, OGG, MKV or WebM output.
+  No MP3, OGG, MKV or WebM output.
 - Trimming re-encodes the video. A video is copied without re-encoding only when its
   length, size and format are all left as they are.
 - In the export setup for one video, the part to keep is chosen with a slider and
@@ -392,13 +405,14 @@ Updated 2026-12-29 (UTC), after the first round of gap fixes (see `roadmap.md`).
   had not arrived three minutes later; the same build passed when run again, and it has
   passed every other time on every emulator. The cause is not known, so it may happen on
   a phone: an export that seems stuck can be cancelled and started again from Exports.
-- Twice, on the Android 10 emulator (about one test run in ten), the Video Editor's
-  preview did not start playing after Play was pressed following several edits in a
-  row: no error, nothing moving. The cause is not known. Drifter now starts the preview
-  afresh by itself, once, when it has not begun six seconds after Play, and says so on
-  screen if that does not help either; whether this cures what was seen is not yet
-  known. Closing the project and opening it again also makes a new preview player.
-  Exporting does not depend on the preview.
+- The Video Editor's preview has failed by itself on emulators, about one test run in
+  ten, after several edits in a row: nothing moving after Play (Android 10, twice), the
+  player reporting that it gave up waiting (Android 10) and a failure to draw the
+  picture (Android 11). The cause lies in the part of the media library the preview
+  uses and is not known. Drifter now puts a new player in the failed one's place by
+  itself, up to twice running, and after that says what failed; pressing Play then
+  starts another. Whether a phone ever shows this is not known. Exporting does not
+  depend on the preview.
 
 ## Widget and Android Auto
 
