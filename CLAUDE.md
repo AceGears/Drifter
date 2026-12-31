@@ -492,19 +492,37 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   the 512-point window of ISO/IEC 11172-3, written out by a script from a
   public-domain decoder's tables, the codes turned from decoding trees into code and
   length; the tests check that each is a whole prefix code). **Do not copy another
-  encoder's code into it.** What it does not do: weigh the bits by what the ear hears
-  (no scale factors), short blocks for sharp attacks, joint stereo, an Info frame (a
-  player works the length out
+  encoder's code into it.** **Weighing by ear is built and left off.** `Mp3Hearing`
+  (pure, tested) is a small model of hearing in its textbook form (pitch on the Bark
+  scale, what a sound hides near its own pitch, more above than below, and the
+  quietest sound an ear picks up), and from it the format's scale factors: how much
+  each band is amplified before it is quantised so that its error is smaller where
+  less can hide; `Mp3Granule` writes them and the format's own emphasis of the upper
+  bands, and ffmpeg undoes them rightly. It is asked for with `Mp3Encoder`'s
+  `weighing` (0 to 1) and **nothing in the app asks for it**: decoded by ffmpeg, the
+  test sounds came back less exact with it, on average over them at every strength
+  tried (0.15 to 0.7) as a whole, band by band and in the worst band, and a
+  music-like sound at every bit rate (at 128 kbit/s 21.6 dB a band without, 15.0
+  with); a few single figures were higher (a lone tone at 320 kbit/s, the worst band
+  of noise). Such a model is
+  expected to lower those figures and to sound better all the same; that can only be
+  judged by ear. **Do not switch it on by default before somebody has listened to
+  both.** What it does not do: short blocks for sharp attacks, joint stereo, an Info
+  frame (a player works the length out
   from the size, and the sound begins 1057 samples in: 528 of the encoder's and 529
   of any decoder's). Sound at another rate is refused in the export dialog with the
   reason (`ExportPlan.audioRefusal`); a rate chosen for M4A is brought to the nearest
   MP3 can be made at (`ExportPlan.fitBitrate`). Checked by decoders that had no part
   in it: `tools/check-mp3.sh` (ffmpeg's two decoders, on the build machine, by hand:
-  fourteen sounds, rates and bit rates; no complaint, the level within 2 %, noise at
+  twenty-one files of different sounds, rates and bit rates, four of them weighed; no
+  complaint, the level within 2 %, noise at
   128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 50 to 78 dB
   above the error, noise 13 dB at 128 kbit/s and 22 dB at 320, clicks over a tone
   29 dB at 192 kbit/s (measured against the whole sound: what is above 18.5 kHz is
   left out there; with nothing left out it was 42 dB, and 34 before the reservoir);
+  a music-like sound (chords with overtones that die away, a beat of noise bursts, a
+  hiss) 21 dB above its error at 128 kbit/s, 24 at 192 and 25 at 320, and band by
+  band 22, 28 and 38 dB on average;
   a full-scale square wave, silence, a sound of ten
   samples and thirty seconds of noise decoded without complaint) and
   `SoundExportTest` on the emulators
@@ -1177,7 +1195,10 @@ Rules learnt in the phase 13 audit:
   keep `internal`, as they do under Gradle (`-Xfriend-paths`).
 - `tools/check-mp3.sh` — after `verify-pure.sh`: MP3 files made by Drifter's encoder are
   decoded by ffmpeg and set against the sounds they were made from (where the sound
-  begins, its level, how far above the error). Needs ffmpeg and numpy; not in CI.
+  begins, its level, how far above the error as a whole, and band by band as the ear
+  divides pitch: the average and the worst band). Its last cases are encoded with
+  the weighing by ear on: they are checked for being read right, not for being
+  better. Needs ffmpeg and numpy; not in CI; it takes two minutes.
   **Run it after any change under `core/common/.../mp3`**: the unit tests read the
   stream with a reader of their own, which shares the encoder's tables.
 - `tools/static-check.py` — XML well-formedness, version-catalog references, module graph,
@@ -1434,6 +1455,16 @@ Rules learnt in the phase 13 audit:
     Drifter can or should change it. What follows from it and is true of phones too:
     **where a decoder does not deliver its last frames, the export ends without
     them** (four frames here).
+  - **A dialog of the emulator's own can lie over the app.** Once (Android 10, a run
+    that changed one test) the launcher stopped answering; Android's "Quickstep isn't
+    responding" lay over Drifter from then on, 27 tests that look at the screen
+    failed ("window Rect(28, 911 - 1052, 1425), 12 nodes" in their messages is that
+    dialog) and the minified walk said what was on screen. The script now runs a
+    watcher beside the tests: Android names such a dialog's window after the app
+    ("Application Not Responding: …"), and the watcher stops that app, which takes
+    the dialog away, and says so in the log ("WATCHER:"). It never touches Drifter:
+    a hang or crash of its own is to be seen. Many screen tests failing in one job
+    with a small window in their messages: look for a dialog first.
   - What a meter reads while a sound plays is checked by keeping every reading on
     the way to the awaited one and judging them all afterwards; a wait that fails
     says what was read (`SoundLevelTest.meterReads`). The Music Editor's preview
@@ -1476,7 +1507,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (627 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (635 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
 instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
@@ -1558,6 +1589,7 @@ See `documentation/known-limitations.md`.
 | MP3 files by an encoder written for Drifter, in pure Kotlin | The owner wants every part original so that the app can be sold, and Android has no MP3 encoder. Pure code is tested off the phone and is the same on every phone. The price: it is a first encoder (constant rate, no weighing by ear, long blocks only), slower than a native one, and Drifter's to maintain |
 | The MP3 format's fixed tables taken as figures from a public-domain decoder, by a script | A file is only an MP3 if exactly these figures were used; a public-domain source brings no licence into the app, and they were not typed from memory. Tests and another decoder check them. The price: one source to name (`documentation/third-party-licenses.md`) |
 | An MP3 frame is said as exactly, for its loudness, as the frames before it, and saves only towards a full reserve | Without a model of hearing, "as exact for its loudness" is the fairest measure there is of what a frame needs, and it lets a burst draw twice its own room. Saving only towards the reserve, a fifth of a frame at most, keeps any frame from being starved for the sake of a later one. The price: after a burst the next frames are said a little more coarsely until the reserve is back, and a frame is written out a frame or two late |
+| The MP3 encoder's weighing by ear is built, tested and left off | Nearly every figure that can be measured here says the files are less exact with it, and the case for it (that the error is moved to where it is not heard) can only be made by ear; shipping it by default on the word of a model nobody has checked would be a claim without a test. Built and checked for being decoded rightly, it is one argument away from being tried. The price: at 128 kbit/s the files have the same error at every pitch, which is where a mature encoder is ahead |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1669,7 +1701,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files weighing by ear, short blocks, joint stereo, the lower sample rates and an Info frame; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files short blocks, joint stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

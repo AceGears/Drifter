@@ -6,21 +6,51 @@ import kotlin.math.pow
 /**
  * The tests' own reading of an MP3 stream, written from the format's layout and not from the
  * encoder: frame headings, the side information and the Huffman-coded values of each granule.
- * It reads only what Drifter's encoder writes (MPEG-1 layer III, long blocks, no scale factors),
+ * It reads only what Drifter's encoder writes (MPEG-1 layer III, long blocks, scale factors said for every granule),
  * with a frame's codes beginning where the stream says, which may be in the frames before it.
  */
 internal class Mp3TestReader(private var bytes: ByteArray) {
-    class Granule(val partLength: Int, val bigValues: Int, val globalGain: Int, val tables: IntArray, val values: IntArray) {
+    class Granule(
+        val partLength: Int,
+        val bigValues: Int,
+        val globalGain: Int,
+        val tables: IntArray,
+        val values: IntArray,
+        /** The scale factors of the 21 bands that have one, as the stream says them. */
+        val factors: IntArray,
+        /** Whether the format's own emphasis of the upper bands is on. */
+        val emphasis: Boolean,
+        /** How many bits of the part are scale factors. */
+        val factorBits: Int,
+        private val bands: IntArray,
+    ) {
+        /** How much band [band] was amplified before it was quantised, in factors. */
+        fun amplified(band: Int): Int = if (band >= 21) 0 else factors[band] + if (emphasis) PRETAB[band] else 0
+
         /** The values as a decoder would turn them back into the spectrum. */
         fun spectrum(): FloatArray {
             val step = 2.0.pow((globalGain - 210) / 4.0)
-            return FloatArray(576) { i -> (if (values[i] < 0) -1 else 1) * (abs(values[i]).toDouble().pow(4.0 / 3.0) * step).toFloat() }
+            val out = FloatArray(576)
+            for (band in 0 until 22) {
+                val back = step * 2.0.pow(-0.5 * amplified(band))
+                for (i in bands[band] until bands[band + 1]) out[i] = (if (values[i] < 0) -1 else 1) * (abs(values[i]).toDouble().pow(4.0 / 3.0) * back).toFloat()
+            }
+            return out
         }
     }
 
     class Frame(val offset: Int, val length: Int, val bitrateKbps: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val granules: List<List<Granule>>)
 
     private var position = 0
+
+    private companion object {
+        /** The two lengths of scale factors that each of the sixteen numbers stands for. */
+        val SLEN = arrayOf(
+            intArrayOf(0, 0), intArrayOf(0, 1), intArrayOf(0, 2), intArrayOf(0, 3), intArrayOf(3, 0), intArrayOf(1, 1), intArrayOf(1, 2), intArrayOf(1, 3),
+            intArrayOf(2, 1), intArrayOf(2, 2), intArrayOf(2, 3), intArrayOf(3, 1), intArrayOf(3, 2), intArrayOf(3, 3), intArrayOf(4, 2), intArrayOf(4, 3),
+        )
+        val PRETAB = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 2)
+    }
 
     private fun bits(count: Int): Int {
         var value = 0
@@ -31,7 +61,7 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
         return value
     }
 
-    private class Side(val partLength: Int, val bigValues: Int, val globalGain: Int, val tables: IntArray, val region0: Int, val region1: Int, val countTable: Int)
+    private class Side(val partLength: Int, val bigValues: Int, val globalGain: Int, val compress: Int, val tables: IntArray, val region0: Int, val region1: Int, val emphasis: Boolean, val countTable: Int)
 
     private class Heading(val offset: Int, val length: Int, val bitrate: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val sides: List<List<Side>>)
 
@@ -64,13 +94,14 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
                     val partLength = bits(12)
                     val bigValues = bits(9)
                     val globalGain = bits(8)
-                    check(bits(4) == 0) { "Scale factors were not expected" }
+                    val compress = bits(4)
                     check(bits(1) == 0) { "Short blocks were not expected" }
                     val tables = intArrayOf(bits(5), bits(5), bits(5))
                     val region0 = bits(4)
                     val region1 = bits(3)
-                    bits(2)
-                    Side(partLength, bigValues, globalGain, tables, region0, region1, bits(1))
+                    val emphasis = bits(1) == 1
+                    check(bits(1) == 0) { "Scale factors in double steps were not expected" }
+                    Side(partLength, bigValues, globalGain, compress, tables, region0, region1, emphasis, bits(1))
                 }
             }
             val codesFrom = offset + 4 + if (channels == 1) 17 else 32
@@ -109,6 +140,11 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
 
     private fun granule(side: Side, bands: IntArray): Granule {
         val end = position + side.partLength
+        // The scale factors come first: eleven of one length, ten of another, both named by one number.
+        val lengths = SLEN[side.compress]
+        val factors = IntArray(21) { band -> bits(if (band < 11) lengths[0] else lengths[1]) }
+        val factorBits = 11 * lengths[0] + 10 * lengths[1]
+        check(factorBits <= side.partLength) { "The scale factors alone are longer than the part" }
         val values = IntArray(576)
         val big = side.bigValues * 2
         check(big <= 576)
@@ -143,7 +179,7 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
             index += 4
         }
         check(position == end) { "A granule's values ran ${position - end} bits past its stated length" }
-        return Granule(side.partLength, side.bigValues, side.globalGain, side.tables, values)
+        return Granule(side.partLength, side.bigValues, side.globalGain, side.tables, values, factors, side.emphasis, factorBits, bands)
     }
 
     /** Reads one code word of a table by trying each length in turn: the codes are prefix-free. */

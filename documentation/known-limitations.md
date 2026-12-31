@@ -285,7 +285,9 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
-  with the reason). It does not weigh the bits by what the ear hears, has no short
+  with the reason). It does not weigh the bits by what the ear hears (that is built
+  and switched off: by nearly every figure that can be measured without ears it makes
+  the files less exact, and whether it sounds better nobody has heard), has no short
   blocks for sharp attacks and no joint stereo (it does keep the spare bits of easy
   frames for hard ones, and below 224 kbit/s it leaves out what is above 16 to
   18.5 kHz, as MP3 encoders commonly do): at the same bit rate its files will sound worse than a mature

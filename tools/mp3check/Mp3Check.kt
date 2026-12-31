@@ -6,7 +6,7 @@ import java.nio.ByteOrder
 /**
  * For tools/check-mp3.sh: reads raw 16-bit little-endian sound and writes it as an MP3 file with
  * Drifter's encoder, so that an independent decoder can be asked what it makes of the file.
- * Arguments: input.raw output.mp3 sampleRate channels kbps. Not part of the app.
+ * Arguments: input.raw output.mp3 sampleRate channels kbps [weighing]. Not part of the app.
  */
 fun main(args: Array<String>) {
     val raw = File(args[0]).readBytes()
@@ -14,7 +14,7 @@ fun main(args: Array<String>) {
     val channels = args[3].toInt()
     val samples = ShortArray(raw.size / 2)
     ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
-    val encoder = Mp3Encoder(sampleRate, channels, args[4].toInt())
+    val encoder = Mp3Encoder(sampleRate, channels, args[4].toInt(), if (args.size > 5) args[5].toFloat() else 0f)
     val started = System.nanoTime()
     File(args[1]).outputStream().buffered().use { out ->
         val frames = samples.size / channels

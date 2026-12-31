@@ -9,15 +9,26 @@ import kotlin.math.roundToInt
  *
  * What it does: the standard's filter bank and transform (long blocks), one quantiser step a
  * granule, the same for all of a frame and as fine as the frame's bits allow, and the Huffman
- * tables that say each stretch in the fewest bits. What it does not do: weigh the bits by what the ear hears
- * (no scale factors), short blocks for sharp attacks, or joint stereo. At the lower bit
- * rates what is too high for most ears to miss is left out (`Mp3Format.highestHertz`). Spare bits of easy
- * frames are kept for hard ones (the format's bit reservoir): each frame is said as exactly
- * for its loudness as the ones before it, as far as what was saved allows. The higher bit rates are where it is at its best.
+ * tables that say each stretch in the fewest bits. At the lower bit rates what is too high
+ * for most ears to miss is left out (`Mp3Format.highestHertz`). Spare bits of easy frames are
+ * kept for hard ones (the format's bit reservoir): each frame is said as exactly for its
+ * loudness as the ones before it, as far as what was saved allows. What it does not do:
+ * short blocks for sharp attacks, or joint stereo; and it weighs the bits by what the ear
+ * hears (scale factors) only when asked to. The higher bit rates are where it is at its best.
  *
  * Sound is handed over in any pieces with [encode]; [finish] must be called once at the end.
  */
-class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private val bitrateKbps: Int) {
+class Mp3Encoder(
+    private val sampleRate: Int,
+    private val channels: Int,
+    private val bitrateKbps: Int,
+    /**
+     * How far the error is moved to where a model of hearing says it hides, 0 to 1. Off by
+     * default: measured against another decoder, the test sounds came back less exact with
+     * it (see [Mp3Hearing]); whether it sounds better can only be judged by ear.
+     */
+    weighing: Float = 0f,
+) {
     private val bands: IntArray
     private val analysis: Array<Mp3Analysis>
     private val granules: Array<Array<Mp3Granule>>
@@ -49,7 +60,8 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         bands = Mp3Format.longBands(sampleRate)
         analysis = Array(channels) { Mp3Analysis() }
         val kept = Mp3Format.linesKept(sampleRate, bitrateKbps, channels)
-        granules = Array(2) { Array(channels) { Mp3Granule(bands, kept) } }
+        val hearing = if (weighing > 0f) Mp3Hearing(sampleRate, bands, weighing.coerceAtMost(1f).toDouble()) else null
+        granules = Array(2) { Array(channels) { Mp3Granule(bands, kept, hearing) } }
         inFrame = Array(2 * channels) { granules[it / channels][it % channels] }
         frameBytes = Mp3Format.frameBytes(bitrateKbps, sampleRate)
         remainder = Mp3Format.frameRemainder(bitrateKbps, sampleRate)

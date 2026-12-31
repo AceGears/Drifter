@@ -17,14 +17,14 @@ java -Xmx1g -cp "$COMPILER_CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-st
   -cp "$STDLIB:$OUT/main" -d "$WORK/classes" "$ROOT/tools/mp3check/Mp3Check.kt" 2>&1 | grep -v -e '^Picked up' -e 'warning: unable to find kotlin-' || true
 
 failed=0
-check() { # sound rate channels kbps wanted-dB [level-slack [lag]]
-  local name="$1-$2-$3ch-$4k"
+check() { # sound rate channels kbps wanted-dB [level-slack [lag [weighing]]]
+  local name="$1-$2-$3ch-$4k${8:+-weighed}"
   python3 "$ROOT/tools/mp3check/compare.py" make "$1" "$2" "$3" "$WORK/$name.raw"
-  java -cp "$STDLIB:$OUT/main:$WORK/classes" Mp3CheckKt "$WORK/$name.raw" "$WORK/$name.mp3" "$2" "$3" "$4" > "$WORK/$name.time" 2>&1 | grep -v '^Picked up' || true
+  java -cp "$STDLIB:$OUT/main:$WORK/classes" Mp3CheckKt "$WORK/$name.raw" "$WORK/$name.mp3" "$2" "$3" "$4" ${8:-} > "$WORK/$name.time" 2>&1 | grep -v '^Picked up' || true
   if ! ffmpeg -v error -nostdin -y -i "$WORK/$name.mp3" -f s16le -acodec pcm_s16le "$WORK/$name.dec" 2> "$WORK/$name.err" || [ -s "$WORK/$name.err" ]; then
     echo "FAILED $name: the decoder complained: $(head -c 300 "$WORK/$name.err")"; failed=1; return
   fi
-  if result=$(python3 "$ROOT/tools/mp3check/compare.py" compare "$WORK/$name.raw" "$WORK/$name.dec" "$3" "$5" ${6:-} ${7:-}); then
+  if result=$(python3 "$ROOT/tools/mp3check/compare.py" compare "$WORK/$name.raw" "$WORK/$name.dec" "$3" "$5" "${6:-0.02}" "${7:--1}" "$2"); then
     echo "ok     $name: $result"
   else
     echo "FAILED $name: $result (wanted $5 dB)"; failed=1
@@ -45,6 +45,16 @@ check noise  44100 2 128 8 0.08
 check noise  44100 2 320 15
 check noise  32000 1 160 12
 check clicks 44100 2 192 12
+check music  44100 2 128 15 0.03
+check music  44100 2 192 20 0.03
+check music  48000 2 320 25 0.03
+# The same with the error weighed by the model of hearing (off unless asked for): the stream then
+# carries scale factors, which a decoder must undo. These come back LESS exact by every figure here;
+# they are checked for being read right, not for being better.
+check music  44100 2 128 10 0.06 -1 0.7
+check chord  44100 2 192 40 0.02 -1 0.7
+check noise  44100 2 128 6 0.12 -1 0.7
+check tone   48000 1 320 45 0.02 1057 0.7
 # At 32 kbit/s nothing above 11 kHz is said: the chord comes back without its highest tone, so quieter.
 check chord  44100 1 32 5 0.06
 grep -h "encoded" "$WORK"/noise-44100-2ch-320k.time || true

@@ -20,9 +20,9 @@ class Mp3EncoderTest {
         return samples
     }
 
-    private fun encode(samples: ShortArray, rate: Int, channels: Int, kbps: Int, chunk: Int = 1000): ByteArray {
+    private fun encode(samples: ShortArray, rate: Int, channels: Int, kbps: Int, chunk: Int = 1000, weighing: Float = 0f): ByteArray {
         val out = java.io.ByteArrayOutputStream()
-        val encoder = Mp3Encoder(rate, channels, kbps)
+        val encoder = Mp3Encoder(rate, channels, kbps, weighing)
         val frames = samples.size / channels
         var done = 0
         // Handed over in pieces that do not line up with the format's frames.
@@ -261,6 +261,51 @@ class Mp3EncoderTest {
         val high = Mp3TestReader(encode(pcm, rate, 2, 320)).frames().drop(2)
         assertTrue(high.any { frame -> frame.granules.flatten().any { granule -> (480 until 522).any { granule.values[it] != 0 } } })
         assertTrue(high.all { frame -> frame.granules.flatten().all { granule -> (523 until 576).all { granule.values[it] == 0 } } })
+    }
+
+    @Test fun askedToTheErrorIsMadeSmallerWhereLessCanHide() {
+        // A loud low tone, a faint high one and a little noise: with one step everywhere the high
+        // tone would carry as much error as the low one, where it hides far less well.
+        val rate = 44_100
+        val pcm = ShortArray(rate * 2) { i ->
+            val t = i.toDouble() / rate
+            (12_000 * sin(2 * PI * 200 * t) + 150 * sin(2 * PI * 6_000 * t) + (i * 7_919 % 61 - 30)).toInt().toShort()
+        }
+        val frames = Mp3TestReader(encode(pcm, rate, 1, 128, weighing = 0.7f)).frames()
+        // Unless it is asked for, no band is amplified and no scale factor is said.
+        assertTrue(Mp3TestReader(encode(pcm, rate, 1, 128)).frames().all { frame -> frame.granules.all { it[0].factorBits == 0 && !it[0].emphasis } })
+        val bands = Mp3Format.longBands(rate)
+        val analysis = Mp3Analysis()
+        val input = FloatArray(576)
+        val spectrum = FloatArray(576)
+        val errors = DoubleArray(22)
+        var granule = 0
+        var shaped = 0
+        for (frame in frames.take(40)) {
+            for (side in frame.granules) {
+                for (i in 0 until 576) {
+                    val at = granule * 576 + i
+                    input[i] = if (at < pcm.size) pcm[at] / 32_768f else 0f
+                }
+                analysis.granule(input, spectrum)
+                val read = side[0].spectrum()
+                if (granule >= 4) {
+                    for (band in 0 until 22) for (i in bands[band] until bands[band + 1]) errors[band] += (spectrum[i] - read[i]).toDouble() * (spectrum[i] - read[i]) / (bands[band + 1] - bands[band])
+                    // The low tone's band (lines 4 to 7 hold 200 Hz) is the measure; the band of the high tone is amplified.
+                    assertEquals("granule $granule", 0, side[0].amplified(1))
+                    if (side[0].amplified(15) >= 4) shaped++
+                    // What the stream says is within its own limits, and its scale factors are counted in the part's length.
+                    assertTrue((0..10).all { side[0].factors[it] in 0..15 } && (11..20).all { side[0].factors[it] in 0..7 })
+                    assertTrue(side[0].factorBits > 0 && side[0].factorBits <= side[0].partLength)
+                }
+                granule++
+            }
+        }
+        assertTrue("$shaped granules amplified the high tone's band", shaped > 60)
+        // The error a line carries at 6 kHz (band 15: lines 134 to 161) is at least 10 dB under that at 200 Hz.
+        val low = 10 * log10(errors[1])
+        val high = 10 * log10(errors[15])
+        assertTrue("error at 200 Hz $low dB, at 6 kHz $high dB", high < low - 10)
     }
 
     @Test fun theLoudestSoundThereIsStillFits() {

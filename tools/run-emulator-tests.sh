@@ -84,7 +84,9 @@ echo "::group::Start the emulator"
 "$SDK/emulator/emulator" -avd "$AVD" -no-window -gpu swiftshader_indirect -no-snapshot -noaudio \
     -no-boot-anim -camera-back none -camera-front none -memory 3072 -cores 2 > emulator.log 2>&1 &
 EMULATOR_PID=$!
+WATCHER_PID=""
 stop_emulator() {
+    [ -z "$WATCHER_PID" ] || kill "$WATCHER_PID" > /dev/null 2>&1 || true
     "$ADB" emu kill > /dev/null 2>&1 || true
     sleep 2
     kill "$EMULATOR_PID" > /dev/null 2>&1 || true
@@ -176,6 +178,27 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 done
 "$ADB" logcat -c || true
 echo "::endgroup::"
+
+# An app of the emulator's own that stops answering gets a dialog from Android that lies over
+# Drifter until somebody presses it, and every test that looks at the screen then fails (seen
+# once, Android 10: the launcher, "Quickstep isn't responding", 27 tests and the minified walk).
+# Android names such a dialog's window after the app; a watcher sends that app away, which takes
+# its dialog with it. Drifter itself is never touched: if it hangs or crashes, that is to be seen.
+watch_for_stuck_apps() {
+    while sleep 10; do
+        stuck=$(timeout 20 "$ADB" shell dumpsys window 2> /dev/null | tr -d '\r' \
+            | sed -n 's/.*mCurrentFocus=.*Application \(Not Responding\|Error\): \([A-Za-z0-9_.]*\).*/\2/p' | head -n 1) || true
+        case "$stuck" in
+            "" | com.acegears.drifter*) ;;
+            *)
+                echo "WATCHER: $stuck had stopped answering on the emulator and its dialog lay over the screen; it was stopped"
+                timeout 20 "$ADB" shell am force-stop "$stuck" > /dev/null 2>&1 || true
+                ;;
+        esac
+    done
+}
+watch_for_stuck_apps &
+WATCHER_PID=$!
 
 # The tests take a few minutes. A run that hangs (seen once, on Android 9: no output for
 # twenty minutes) is stopped here, so that what follows still prints which test was running.
