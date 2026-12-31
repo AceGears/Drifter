@@ -374,9 +374,18 @@ private fun ControlButton(
     size: Dp,
     fill: Color? = null,
 ) {
+    // A filled button is a disc. Before Android 12 Android cannot round it, so the disc is a picture (as the widget's own background is).
+    val disc = fill != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.S
     var modifier = GlanceModifier.size(size).cornerRadius(size / 2).clickable(action)
-    if (fill != null) modifier = modifier.background(ColorProvider(fill))
+    if (fill != null && !disc) modifier = modifier.background(ColorProvider(fill))
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (fill != null && disc) {
+            val density = LocalContext.current.resources.displayMetrics.density
+            val picture = remember(size, fill, density) {
+                roundedPlate(WidgetPlate.of(size.value, size.value, radiusDp = size.value.toInt(), density = density), fill.toArgb())
+            }
+            Image(provider = ImageProvider(picture), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = GlanceModifier.fillMaxSize())
+        }
         Image(
             provider = ImageProvider(icon),
             contentDescription = description,
