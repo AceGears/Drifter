@@ -1,6 +1,7 @@
 package com.acegears.drifter.app
 
 import android.Manifest
+import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -14,14 +15,20 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.testing.TestMedia
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -390,8 +397,11 @@ class EditAndExportEndToEndTest {
         val export = compose.onNode(hasText("Export") and hasClickAction())
         runCatching { export.performScrollTo() }
         export.performClick()
-        compose.waitFor("the exports list") { shows("Exports and projects") }
 
+        // Left at once, and nothing of the screen is looked at again. Under this test rule a
+        // screen's own coroutines only run while the test looks at the screen, so from here on
+        // the export has to get on without the screen: by itself, as it must when a person
+        // presses Export and leaves.
         shell("input keyevent KEYCODE_HOME")
 
         // Drifter is no longer on screen, so the library is asked directly.
@@ -402,7 +412,38 @@ class EditAndExportEndToEndTest {
             if (made.isNotEmpty() && made.all { it.durationMs > 0 }) break
             Thread.sleep(500)
         }
+        if (made.isEmpty()) {
+            // Seen twice in many runs and never explained: say what the app itself knows of the export.
+            val state = whatBecameOfTheExport()
+            TestMedia.writeReport(appContext, "export-after-leaving.txt", "Android ${Build.VERSION.RELEASE}. $state")
+            fail("no exported file three minutes after leaving the app. $state")
+        }
         assertEquals("exported files: $made", 1, made.size)
         assertTrue("length ${made.single().durationMs} ms", made.single().durationMs in 13_500L..14_500L)
+    }
+
+    /**
+     * For a failure's message: what the exports list holds for the newest exports, whether the
+     * working file is still growing, and what Android says of the export service.
+     */
+    private fun whatBecameOfTheExport(): String {
+        val rows = Room.databaseBuilder(appContext, DrifterDatabase::class.java, "drifter.db").addMigrations(*DrifterDatabase.MIGRATIONS).build().run {
+            try {
+                runBlocking { exportDao().observeAll().first() }
+            } finally {
+                close()
+            }
+        }
+        val listed = rows.take(3).joinToString("; ") { "\"${it.title}\" ${it.status} \"${it.message.take(300)}\" (asked ${(System.currentTimeMillis() - it.createdAtMs) / 1000} s ago)" }
+        val working = File(appContext.cacheDir, "export-tmp")
+        fun sizes() = working.listFiles().orEmpty().joinToString(", ") { "${it.name} ${it.length()} bytes" }.ifEmpty { "none" }
+        val before = sizes()
+        Thread.sleep(3_000)
+        val service = shell("dumpsys activity services ${appContext.packageName}").lineSequence()
+            .dropWhile { "ExportService" !in it }
+            .filter { line -> listOf("ExportService", "isForeground", "startRequested", "createTime", "lastActivity", "foregroundId").any { it in line } }
+            .take(8).joinToString(" | ") { it.trim().take(160) }
+        return "Exports listed, newest first: [$listed]. Working files: $before; three seconds later: ${sizes()}. " +
+            "The export service, as Android has it: ${service.ifEmpty { "not running" }}."
     }
 }
