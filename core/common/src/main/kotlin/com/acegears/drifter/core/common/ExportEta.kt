@@ -65,14 +65,22 @@ object ExportEta {
         return if (rest == 0L) "about $hourWords left" else "about $hourWords $rest minutes left"
     }
 
-    /** A running export's line on the Exports screen. */
+    /**
+     * A running export's line on the Exports screen. Figures that have reached the end while
+     * the export has not are an export closing its file, which on some machines takes many
+     * seconds: that is said, in place of a "100%" that does not end.
+     */
     fun line(percent: Int, saving: Boolean, leftMs: Long?): String = when {
         saving -> "Saving the file"
         percent < 0 -> "Starting"
+        percent >= 100 -> "Finishing the file"
         else -> listOfNotNull("Exporting, $percent%", inWords(leftMs)).joinToString(", ")
     }
 
     /** The same for the notification, which has its own bar: the figure and what is left; null before there is a figure. */
-    fun brief(percent: Int, leftMs: Long?): String? =
-        if (percent < 0) null else listOfNotNull("$percent%", inWords(leftMs)).joinToString(" · ")
+    fun brief(percent: Int, leftMs: Long?): String? = when {
+        percent < 0 -> null
+        percent >= 100 -> "Finishing"
+        else -> listOfNotNull("$percent%", inWords(leftMs)).joinToString(" · ")
+    }
 }

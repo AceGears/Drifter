@@ -118,6 +118,10 @@ class ExportEtaTest {
         assertEquals("Exporting, 97%, less than a minute left", ExportEta.line(percent = 97, saving = false, leftMs = 4_000))
         // While the finished file is being copied to where it is kept there is no figure to give.
         assertEquals("Saving the file", ExportEta.line(percent = 100, saving = true, leftMs = 4_000))
+        // The figures have reached the end and the file is still being closed: that is said, not "100%".
+        assertEquals("Finishing the file", ExportEta.line(percent = 100, saving = false, leftMs = null))
+        assertEquals("Finishing", ExportEta.brief(percent = 100, leftMs = null))
+        assertEquals("Exporting, 99%", ExportEta.line(percent = 99, saving = false, leftMs = null))
         // The notification's short form: the figure, and what is left when that is known.
         assertEquals("42% · about 3 minutes left", ExportEta.brief(percent = 42, leftMs = 170_000))
         assertEquals("42%", ExportEta.brief(percent = 42, leftMs = null))

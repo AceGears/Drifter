@@ -242,7 +242,8 @@ private fun JobRow(
         )
         if (job.status == ExportStatus.RUNNING) {
             val percent = progress?.percent ?: -1
-            if (percent in 0..100 && progress?.saving != true) {
+            // At 100 the file is being closed, which has no figure of its own: the bar keeps moving instead of standing full.
+            if (percent in 0..99 && progress?.saving != true) {
                 LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

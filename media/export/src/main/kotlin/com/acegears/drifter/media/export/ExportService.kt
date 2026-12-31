@@ -164,7 +164,8 @@ class ExportService : Service() {
             .setContentTitle(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setProgress(100, percent.coerceIn(0, 100), percent < 0)
+            // Before the first figure and once the figures have reached the end the bar only shows that work goes on.
+            .setProgress(100, percent.coerceIn(0, 100), percent !in 0..99)
         if (words != null) builder.setContentText(words)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setContentIntent(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
