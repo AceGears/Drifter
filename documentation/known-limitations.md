@@ -5,9 +5,11 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 
 ## About this build
 
-- **The app has run on emulators, never on a phone.** It was written in a workspace with
+- **The app has run on emulators, and on the owner's phone, from which there is one
+  report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
+  the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 116 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 118 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -38,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 33 of the 116
-  tests are skipped and on Android 8.0 37 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 34 of the 118
+  tests are skipped and on Android 8.0 38 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 116 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 118 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -61,8 +63,19 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   tens of thousands of tracks; not measured.
 - Genre, album artist, bitrate and disc number are only available from MediaStore on
   Android 11 and newer. On Android 8–10 the Genres tab is empty and says why.
-- Album artwork is whatever the system's media library provides for the album. Embedded
-  per-track artwork and custom artwork are not read yet.
+- A track shows the cover in its own file (MP3, FLAC, M4A and whatever else Android's
+  own reader finds a picture in). A track without one shows its album's picture, as
+  Android keeps it, only if the file names an album; a song with neither shows none,
+  also where a cover image lies in its folder. An album's picture is Android's: for a
+  folder of songs without an album tag that is one of the songs' covers. Covers are
+  read from the files as rows come on screen and kept in memory only, so a long list
+  scrolled fast shows them a moment late; how late on a phone is not measured.
+  Outside Drifter (Android Auto's lists, a Bluetooth display) a track without a cover
+  of its own still gets its album's picture. Custom artwork cannot be chosen.
+- Settings' search looks in the names, descriptions and headings as they are written
+  on the screen, and in a few more words for the rows without a name (themes, accent,
+  corners). It knows no other words for a thing: "dark mode" does not find the
+  themes. With the keyboard open the list is short; the keyboard's search key closes it.
 - The library is "all music MediaStore lists, minus excluded folders". Choosing specific
   folders to include is not implemented.
 - Formats: Drifter plays what Media3 ExoPlayer plays without extensions. WMA, APE, AIFF,

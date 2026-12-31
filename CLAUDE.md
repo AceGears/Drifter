@@ -40,6 +40,26 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 - MediaStore is the source of truth for files. Room mirrors it for fast grouped queries.
   User state (favourites, play counts, hidden flags, playlists) is in separate tables keyed
   by track id, so a rescan never destroys it.
+- **A track's picture is the cover in its own file.** Android keeps one picture an
+  album, and a folder of songs without an album tag is one album to it: every song of
+  such a folder was shown with one picture (reported by the owner from a phone, the
+  first report from one). A track's `artworkUri` is therefore its album's address
+  **with the track named in it** (`TrackArtwork.ofTrack`, pure, tested:
+  `…/albumart/<album>?track=<id>`), made where a track's row becomes a `Track`
+  (`TrackEntity.toModel`). Drifter's own loaders read the track from it:
+  `ArtworkSource.read` (`:core:designsystem`) takes the cover from the file
+  (`MediaMetadataRetriever`, the file only read), and the album's picture only when
+  the file has no cover **and itself names an album** (without an album tag the
+  album is the folder and its picture some other song's). The screens come to it
+  through the image loader (`installArtworkLoader`, called first thing in
+  `DrifterApplication.onCreate`: a Coil fetcher for such addresses), the widget
+  calls it itself. Everything outside Drifter that is handed the address (the
+  notification, a car, Bluetooth) opens it as it stands, and Android, which goes by
+  the path, gives the album's picture as before; the notification's picture is the
+  player's own reading of the file where the file has a cover. An album's picture is
+  still Android's. Covers are read anew when a row comes on screen (the loader keeps
+  what fits in memory; nothing is kept on disk). **A new place that shows a track's
+  picture goes through `Artwork` or `ArtworkSource`, never the address by itself.**
 - **Edited track details** (title, artist, album artist, genre, year, track number) are
   user state too: `track_edits`, one row a track, a null column meaning "as the file
   says". They are laid over the file's details by `TrackEdits.apply` (pure, tested) at
@@ -69,8 +89,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks` + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork` + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -80,7 +100,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics, `TrackEditDialog` |
-| `:feature:settings` | Android lib | Settings screen |
+| `:feature:settings` | Android lib | Settings screen, its rows put together with the words each is found by (`SettingsList`), its search |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
@@ -175,6 +195,17 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - The activity handles orientation and size changes itself (`configChanges`), so rotating
   or entering picture-in-picture does not rebuild it.
 - Inside the Music Player: home (carousel) → library (opened at a tab) → collection; search.
+- **Settings has a search.** `SettingsSearch` and `SettingsFilter` (pure, tested): every
+  word typed must be in a setting's name, description or heading, as a word or part
+  of one, whatever the capitals, accents and signs; rows that are one setting (a
+  name, its choices, a note) are found and shown together; a heading stays only over
+  something found. The screen's rows are put together in a `SettingsList`, which
+  takes **every row with the words it is found by**: `switchRow`, `infoRow`,
+  `actionRow` and `stepSliderRow` use the very name and description they draw, a
+  row drawn its own way (`row`, `rows`) says its words, and `together { }` makes
+  several rows one setting. **A new setting is added through these, never as a bare
+  `item`**, so it cannot be on the screen and out of the search's reach. What is
+  typed is not saved or sent anywhere; it is forgotten when Settings is left.
 - Navigation-Compose is not used: nested `NavHost`s inside a pager compete for the back
   gesture.
 - Future editors must disable pager swiping while a timeline or waveform is being touched
@@ -937,8 +968,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 116 tests; on Android 8.0
-  and 9 thirty-three are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 118 tests; on Android 8.0
+  and 9 thirty-four are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -974,6 +1005,10 @@ Rules learnt in the phase 13 audit:
     is tested in `:feature:visualizer` itself. A module with such tests is named in three
     places: its build file, `tools/run-emulator-tests.sh` and both test-building steps
     of the workflow.
+  - A music file with a cover is made by `TestMedia.writeSilentMp3`: an ID3 tag with a
+    title and a picture, then MP3 frames that are a heading and nothing else, which
+    Android lists and plays as silence. Two such files in one folder are one album
+    to Android (`TrackArtworkTest` says so before it says anything else).
   - A music file with tags is made by `TestMedia.writeFlac` (uncompressed FLAC with
     comments, or with an ID3 tag in front as MP3 files carry them; checked once against ffmpeg): nothing on a phone writes tags. What the
     player's sound path does to a sound is measured by playing through `DrifterRenderers`
@@ -1130,16 +1165,18 @@ The full table is `documentation/feature-completion.md`. Vocabulary:
 - **device-dependent** — can only be confirmed on hardware.
 - **pending** — not started. **blocked** — cannot proceed, with the reason.
 
-As of 2026-12-30 (UTC), after the fifteen phases and the first round of gap fixes
+As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixes
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (511 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 116
-instrumentation tests pass (83 on Android 9 and 79 on 8.0, the rest skipped) and the minified build
+is verified (530 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 118
+instrumentation tests pass (84 on Android 9 and 80 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
-**Nothing has run on a phone, nothing about performance has been measured, and most of the
-specification's editing tools are not built.** `documentation/final-delivery.md` sets all
+**The owner has run a build on a phone and sent one report from it (2026-12-31: every
+song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
+nothing else there has been confirmed, nothing about performance has been measured, and
+most of the specification's editing tools are not built.** `documentation/final-delivery.md` sets all
 of this against the specification's list of deliverables, line by line: 23 of 40
 delivered, 15 as a first version, and what is missing from each.
 
@@ -1236,6 +1273,9 @@ See `documentation/known-limitations.md`.
 | Saved looks as one string in DataStore, written by a tested codec, not a database table | They are settings, a dozen at most, read and written whole; a table would have been a migration for a list nothing queries. The price: the list is rewritten on every change, and a damaged string loses what cannot be read of it |
 | A saved look refers to its background picture; the read access is kept while anything refers to it | Nothing of the user's is copied into Drifter, and a look stays whole for as long as the picture exists. The price: Drifter holds read access to pictures that are only in saved looks, until those looks are deleted |
 | A name that is taken is refused in the dialog; only a name Drifter offers itself gets a number | The user's own word is never changed behind their back. The price: one more thing a dialog can say no to |
+| A track's picture address is its album's with the track named in it, not an address of Drifter's own | One string goes everywhere a track's picture went before (the database's mapper, the queue, the saved snapshots, the widget, the session) and nothing outside Drifter has to understand it: Android goes by the path and gives the album's picture as it always did. The price: it leans on Android ignoring what follows the path (tested on the emulators where files can be added), and outside Drifter a track without a cover of its own still gets the album's |
+| A track without a cover borrows its album's picture only if its file names an album | Without an album tag the "album" is the folder, and its picture is another song's: that was the fault. The price: such a song shows no picture even where a cover image lies in its folder |
+| Every Settings row is handed over with the words it is found by | A setting cannot be drawn without being findable, and the rows with a name and a description are found by exactly what they show. The price: the screen is put together through Drifter's own small builder instead of the list's, and a row drawn its own way has its words written beside it |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1277,8 +1317,8 @@ visualizer styles, theme ambience, a background picture of the user's, a text si
 Drifter's own, the visualizer with the screen to itself and saved looks. **With it the
 four building stages the owner named are each done as a first version.** What the roadmap
 still holds that can be done from here: rounded widget corners on Android 8 to 11
-(D1.10), and of D1.13 a search in Settings,
-dragging in the queue, project thumbnails and embedded artwork; after those, the
+(D1.10), and of D1.13 dragging in the queue and project thumbnails (a search in
+Settings and each track's own cover are done); after those, the
 inventory below.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").

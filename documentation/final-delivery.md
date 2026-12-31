@@ -6,7 +6,7 @@ here with its true state.
 
 **Read this first.** Drifter today is a working first version of the four modes, not the
 complete product the specification describes. It builds, it is tested on an Android
-emulator, and it has never run on a phone. The specification asks for "fully functional"
+emulator, and the owner has run it on a phone, from which there is one report so far (wrong covers, fixed). The specification asks for "fully functional"
 editors with dozens of tools each; what exists is the core of each editor, real and
 tested as far as an emulator allows, with most of the advanced tools not built. Nothing in
 the app is a placeholder: what is not built is absent, not faked.
@@ -20,7 +20,7 @@ States used:
 
 "Tested" always means by the automatic tests described in `testing-report.md`: unit tests,
 and tests on Android emulators (versions 8.0 to 16 since the gap fixes that followed; see
-`roadmap.md`). Nothing has been confirmed on a phone.
+`roadmap.md`). On a phone one fault has been reported and fixed; nothing has been confirmed there.
 
 ## The list
 
@@ -56,7 +56,7 @@ and tests on Android emulators (versions 8.0 to 16 since the gap fixes that foll
 | 28 | Performance optimizations | **Designed, not measured** | Design choices and performance modes are in `performance-report.md`. No measurement of any kind exists |
 | 29 | Comprehensive CLAUDE.md | **Delivered** | 28 sections, current to this phase |
 | 30 | Project documentation | **Delivered** | `README.md` and the `documentation` folder (this file, the completion, testing and performance reports, known limitations, formats, licences, installing, building) |
-| 31 | Automated tests | **Delivered** | 511 unit tests and 116 emulator tests on ten Android versions, all passing, run on every push |
+| 31 | Automated tests | **Delivered** | 530 unit tests and 118 emulator tests on ten Android versions, all passing, run on every push |
 | 32 | Debug APK | **Delivered** | Built by CI on every push to `main` and published at the link in `installation.md` |
 | 33 | Release build configuration | **Delivered, unsigned** | Minified and resource-shrunk; compiles in CI, and on the emulator it installs, starts without crashing and shows its four tabs (nothing more of it is tested). No signing key exists: the owner deferred it, and how to add one is in `build-and-release.md` |
 | 34 | Installation instructions | **Delivered** | `installation.md` |
