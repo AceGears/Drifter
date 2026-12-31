@@ -104,6 +104,7 @@ class MissingSoundTest {
         assertTrue(compose.screenText(), shows("\"missing-tone.wav\" (44.1 kHz stereo, 0:02 long)", substring = true))
         assertTrue(compose.screenText(), compose.onAllNodes(hasText("Choose the file again") and hasClickAction()).fetchSemanticsNodes().isNotEmpty())
         compose.onAllNodes(hasContentDescription("Back")).onLast().performClick()
+        compose.waitFor("the editor to have closed") { !shows("A sound of this project cannot be used") }
         compose.waitFor("the Music Editor's home again") { shows("Edit a song from your library") }
 
         // Failing to open changed nothing: the saved project is what it was.

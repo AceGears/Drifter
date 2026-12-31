@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 547 unit tests of its
-pure logic; 121 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 556 unit tests of its
+pure logic; 123 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 547, all passing
+## 1. Unit tests: 556, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -45,6 +45,7 @@ tests". In short:
 | Saved looks: a name tidied and kept to its length; a name that is empty or taken refused with its reason, a look's own name allowed; a name that is offered always free; looks added, renamed and removed, nothing changed by a name that cannot be used or a place that is not there; no more than twelve; the look in use found, every part counting; a picture's access given back only when neither the background nor a saved look refers to it; the list back from its text as it was; damaged text giving what can be read and never failing; too many or twice-named looks repaired on reading | 10 |
 | The search in Settings: nothing typed finds everything; capitals, accents and the signs between words make no difference; every word must be found, in any order, a part of a word is enough; a word typed twice counts once; the field kept to one line of sixty characters; the words said when nothing is found; a setting found shown under its heading and headings with nothing found left out; rows that belong together found and shown together; a heading's own word finds everything under it; words of two different settings find neither | 13 |
 | The widget's rounded background before Android 12: drawn as fine as the screen up to two points a dp; a large one no more than 400 points on its longer side; the corners never more than half the shorter side, none for a radius of nothing; always a size, whatever it is given | 4 |
+| A sound project's file chosen again: the new address takes the old one's place and nothing else changes; the first file is also the project's clip; a file joined twice and the sound under the edit follow; a project from before joining; a file the project does not have changes nothing; a chosen file fits only at the same rate, channels and frames, and the reason is said by kind, by length, or by frames when the lengths would read the same; how the wanted file is described | 9 |
 | A saved project's picture: a video project's is its first clip half a second into the part used, the middle of a shorter one, none without clips; a sound project's is the cover of its first file when that is a song of the library, however the library is addressed, none for a picked file, a recording or anything else; a sound-only project from before sound edits goes by its first clip | 6 |
 | A dragged row of a list: it lands in the place of the row its middle is over, past the rows on screen on the first or last of them, rows of different heights taken as they lie, nowhere else when there are no rows to go by; the line that shows the place is under that row going down and over it going up; the list scrolls while the row is near an edge, faster the nearer, and not in a view too short for two edges | 7 |
 | A track's picture address: an album's is Android's own and an album without an id has none; a track's is its album's with the track named in it, and gives the track and the album back; two tracks of one album have two addresses; a track without an album still has one; other addresses name no track and are left as they are | 6 |
@@ -54,7 +55,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 121, all passing
+## 2. Instrumentation tests on emulators: 123, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -62,17 +63,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 82 | 39 | yes |
-| Android 9 (API 28) | default | 86 | 35 | yes |
-| Android 10 (API 29) | default | 121 | 0 | yes |
-| Android 11 (API 30) | ATD | 121 | 0 | yes |
-| Android 12 (API 31) | ATD | 121 | 0 | yes |
-| Android 13 (API 33) | ATD | 121 | 0 | yes |
-| Android 14 (API 34) | ATD | 121 | 0 | yes |
-| Android 15 (API 35) | ATD | 121 | 0 | yes |
-| Android 16 (API 36) | ATD | 121 | 0 | yes |
-| Android 17 (API 37) | ATD | 121 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 121 | 0 | yes |
+| Android 8.0 (API 26) | default | 84 | 39 | yes |
+| Android 9 (API 28) | default | 88 | 35 | yes |
+| Android 10 (API 29) | default | 123 | 0 | yes |
+| Android 11 (API 30) | ATD | 123 | 0 | yes |
+| Android 12 (API 31) | ATD | 123 | 0 | yes |
+| Android 13 (API 33) | ATD | 123 | 0 | yes |
+| Android 14 (API 34) | ATD | 123 | 0 | yes |
+| Android 15 (API 35) | ATD | 123 | 0 | yes |
+| Android 16 (API 36) | ATD | 123 | 0 | yes |
+| Android 17 (API 37) | ATD | 123 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 123 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -96,6 +97,7 @@ encoded with the emulator's H.264 encoder.
 | `AmbienceDrawingTest` | 2 | Each of the six kinds of ambience is drawn into a picture of the test's own in its theme's colours: it draws at least a hundred points, is another picture a second and a half later and the same picture at the same clock, and no point is covered by more than the rule (0.16, one step of 255 allowed for rounding); a theme without ambience draws nothing |
 | `AccessibilityTreeTest` | 1 | The first screen is read the way a screen reader reads it (Android's accessibility tree through `UiAutomation`, not Compose's test tree): each of the four tabs is told of, has a place on the screen that is not empty, and is told as visible |
 | `WidgetCornersTest` | 1 | A widget is placed in a host, as a launcher places it, and its views draw themselves into memory. Where the widget is drawn is found first (a host before Android 12 leaves a margin). The background reaches the middle of every edge, solid, and nothing is drawn in the four corners: by Drifter's own rounding on Android 8.0 to 11, by Android's from Android 12. The test and the change went in together: it was not seen to fail on Android 8.0 to 11 before the change |
+| `MissingSoundTest` | 1 | A Music Editor project is saved as the app saves one and its sound file is then moved. Opened from the editor's list, the editor says a sound of the project cannot be used, names the file with its kind and length and offers "Choose the file again"; the saved project is the same after that as before. With the file back where it was the project opens. Android's chooser is not pressed. |
 | `ProjectPictureTest` | 1 | A second of video made by the test, four to three, its four quarters of four brightnesses, is the one clip of a project. The rule names that file and the moment half a second in; the reader gives a picture no larger than asked, in the video's own shape, with the quarters where they were made and as bright (the right file, the right way up and round); and a file that has gone gives no picture and nothing thrown. Needs no media library, so it runs on Android 9 too |
 | `QueueOrderTest` | 1 | Three sounds on the phone are played from the music home, so that they are the queue, and paused. In the queue's sheet, which says a row can be held and dragged, the first row's arrow puts it second in the player's own order; the third row, held by its name and carried two rows up with injected touches, is then first in the player's order; and letting it go started nothing: the player is still paused on the same track. Skipped on Android 8.0 and 9 |
 | `TrackArtworkTest` | 1 | Three silent MP3 files made by the test are put in one folder: two with covers of their own in their tags (one red, one blue), one without, none naming an album. Read by the library's own classes into a database of the test's, the three are one album to Android; each has a picture address of its own; and what the app's image loader gives for each address (the way every screen loads a picture) is red for the first, blue for the second and nothing for the third. Skipped on Android 8.0 and 9 |
@@ -110,6 +112,7 @@ encoded with the emulator's H.264 encoder.
 | `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
 | `VisualizerDrawingTest` (`:feature:visualizer`) | 4 | At a full screen's size (540 by 1100, with the middle space the full-screen visualizer leaves) every one of the eleven styles is drawn across more than half the width, and the full screen's words are what they should be (nothing with a picture, the reason while resting, a line of its own for Pulsing artwork). Each of the eleven styles that draw on a surface is drawn into a picture of the test's own from made-up figures: after two seconds of loud sound it has drawn something, and after five seconds of silence the picture is another one. Particles, Rotating vinyl and Light waves are another picture a third of a second later with the sound unchanged. A record says it is still turning just after the sound ends, has come to rest twenty seconds later, and then stays as it is |
 | `SoundExportTest` | 15 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; FLAC export smaller than WAV, saying its own length, and decoded by Android back to exactly the samples; at twice the tempo half the frames, still 440 Hz and as loud; an octave up the same frames at 880 Hz; with the 1 kHz band at -12 dB a 1 kHz tone comes out a quarter as loud and still 1 kHz; a cut from a crest to a trough is a step of nearly the whole height without smoothing and no steeper than the tone with it, and nothing but the 5 ms before the cut differs; M4A export reopened as AAC with the right rate, channels and length; a mono sound at half the rate joined to the stereo one: the first exact, the second at the right length and pitch, as loud, the same in both channels; a joined file that has changed refused by name; a mono sound put under the second half of the stereo one at half its level: the first half exact, and what is added to each channel after it is that sound's pitch at half its height, the same in both; a changed sound under the edit refused by name; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
+| `SoundRelinkTest` | 1 | A project is made on a tone and the file is moved: opening fails and names that file. A longer sound, a sound of another rate and channel count and an address with nothing at it are each refused with the reason; the moved file is taken, the project names it and keeps its cut, the export is the second half of the tone to the sample, and the chosen file's bytes are unchanged. |
 | `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |
 | `ClipToolsExportTest` | 8 | The Video Editor's clip tools, measured on the exported file. A picture with four quarters of four brightnesses is exported and a frame read back: as drawn; with the left half cropped (half as wide, only the left quarters left); turned a quarter (upright, the quarters moved clockwise); mirrored; turned and mirrored as seen. Double and half speed give half and double the length, for picture and for sound. Half and double volume give half and double the measured loudness; a fade is quiet at the clip's ends and full in the middle |
 | `TransitionExportTest` | 4 | Frames of an export read back at chosen moments. With a fade through black between two clips the bright quarter is dimmer half way into the fade, nearly black on both sides of the join, and bright again after; with a fade through white the dark quarter is nearly white at the join; a transition after the last clip darkens the project's end; without a transition the join is a straight cut. The second clip starts part way into its file, which is what shows that the fade follows the project's clock |

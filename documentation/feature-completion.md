@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (547 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (556 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -352,6 +352,7 @@ gaps are named below.
 | Preview playback of the edit as it stands; loop the selection or the whole | Implemented, builds: rendered live from the edit, the same code path as export | Renderer: unit tests | That logic verified; on screen unverified |
 | Undo and redo; automatic saving; reopening a project | Implemented, builds | History and file format: unit tests | That logic verified; on screen unverified |
 | Original file never changed | The source is opened for reading only; edits live in the project | By construction. Emulator: source size compared after edit and export | Verified on an emulator |
+| A project whose file was moved, renamed, deleted or changed: the editor names the file and it can be chosen again, taken only if it is exactly the same sound | Implemented, builds | 9 unit tests. Emulator: SoundRelinkTest, MissingSoundTest | The check, the refusals and the export after it verified on an emulator, and that the screen names the file and offers the choice; choosing in Android's chooser and what the screen does next unverified |
 | Multi-track timeline, level meters, track controls, markers, snapping, original/edited comparison | Pending | — | — |
 
 ### Tools (spec §6.3)

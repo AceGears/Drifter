@@ -447,13 +447,30 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - An edit only fits the exact samples it was made from: opening and exporting check each
   file's sample rate, channel count and frame count and refuse one that has changed,
   by name when there are several.
+- **A file that is not where it was can be chosen again.** When one file is why a
+  project cannot be opened (moved, renamed, deleted, access lost, changed),
+  `PcmStore.openEdit` says which (`EditSoundResult.Failed.part`) and the editor names
+  it (`AudioSources.wanted`: name, kind, length) with a button that opens Android's
+  chooser. `PcmStore.relink` decodes the chosen file and takes it only when it is
+  exactly the sound the edit was made from (`AudioSources.misfit`, pure, tested:
+  the same rate, channels and frames; otherwise the reason in words, by kind, by
+  length, or by frames when the lengths would read the same).
+  `AudioSources.relinked` (pure, tested) then names the new address everywhere the
+  project named the old one (a file joined twice, the sound under the edit, the
+  project's clip) and changes nothing else; the view model saves the project and
+  opens it, and a project with several files gone asks for the next. Read access to
+  the chosen document is kept as for any picked file. Failing to open, and a
+  refused file, change nothing in the saved project; the files are only read.
+  Measured by `SoundRelinkTest` (a moved file taken, three others refused, the
+  export exact) and `MissingSoundTest` (the screen); the chooser itself and the
+  view model's step after it are not reached by a test.
 - Export of an audio edit goes through the same queue as video (§16); `ExportCoordinator`
   picks `AudioEditExporter` when `project.audioEdit` is set.
 - Not built: more than the one sound under an edit (a mixing desk of tracks), cutting or
   moving that sound except by its start, lowering it by itself where the voice speaks,
   adding a file anywhere but at the end, removing a file from a
   project, effects other than the equalizer (compression, reverb, noise removal), an equalizer or a speed for one part only, long crossfades,
-  MP3 and OGG output, relinking. A speed for a part of the sound would need
+  MP3 and OGG output. A speed for a part of the sound would need
   the segment model extended; the whole-sound speed deliberately did not touch it.
 - `CancellationException` is an `IllegalStateException`. Any `catch (IllegalStateException)`
   around suspending MediaCodec work must rethrow cancellation first (see `PcmStore`).
@@ -1002,7 +1019,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 121 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 123 tests; on Android 8.0
   and 9 thirty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1055,6 +1072,10 @@ Rules learnt in the phase 13 audit:
     `drifter.db` (same migrations), opened once the app has its database open, used for
     one write and closed (`VideoEndToEndTest`, the subtitle file). A video paused by the
     test cannot end under it, and a paused player keeps its controls on screen.
+  - A saved project for a test is written with a `ProjectStore` of the test's own (it
+    is the app's folder; an editor's home reads the folder when its tab is opened)
+    and deleted by its id; its sound can be a `file:` address in the app's cache, so
+    such a test needs no media library and runs on every version (`MissingSoundTest`).
   - A migration that changes a table is tested from a file in the old shape: the table
     is rebuilt without the new column by plain SQL (old SQLite cannot drop a column), the
     version set back, and the file opened by the app's code (`DatabaseTest`).
@@ -1211,9 +1232,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (547 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 121
-instrumentation tests pass (86 on Android 9 and 82 on 8.0, the rest skipped) and the minified build
+is verified (556 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 123
+instrumentation tests pass (88 on Android 9 and 84 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1321,6 +1342,7 @@ See `documentation/known-limitations.md`.
 | A dragged queue row is a copy over the list, and the player's order changes once, when it is let go | The copy stays under the finger whatever the list does, also while the list scrolls the row's own place out of sight, and the player is asked for one move instead of one for every row passed. The price: the other rows do not make room while the row is carried; a line shows the place instead |
 | A project's picture is worked out and read each time it is listed, never stored | A project stays a small text file that refers to its sources, nothing has to be kept in step when a clip is trimmed or replaced, and nothing is left behind when a project is deleted. The price: a file is opened for each project when a list is first shown (two at a time, then from memory), and a project whose source has gone has only its sign |
 | Before Android 12 the widget's rounded background is a picture drawn by Drifter, not a tinted shape | The picture carries the exact colour and opacity the widget's settings ask for; a tint laid on a shape through a widget's views cannot be see-through there. The price: a picture is sent with every update of the widget on those versions, and where the widget's place is larger than the size its layout was chosen for, the corners are stretched with it |
+| A sound project takes a file chosen again only if it decodes to exactly the rate, channels and frames the edit was made from | An edit counts frames in its files: a sound that is nearly the same would move every cut without saying so, and "original media is never modified" leaves no way to make it fit. The price: a file that was re-encoded, trimmed or re-tagged into another length cannot be taken, and two different sounds of exactly the same kind and length cannot be told apart |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1364,7 +1386,8 @@ four building stages the owner named are each done as a first version.** What th
 held that could be done from here is done: rounded widget corners on Android 8 to 11
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
-inventory below, taken in the specification's order of priority.
+inventory below, taken in the specification's order of priority. Done from it since:
+a sound project's moved file can be chosen again (§12).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1388,7 +1411,8 @@ inventory below, taken in the specification's order of priority.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
    and one sound mixed under the edit are done): more tracks than that, long crossfades, other effects, compression, markers, level meters; OGG output (MP3 needs an encoder Android does not
-   have), tags and artwork; relinking sound projects; M4A bitrate for recordings.
+   have), tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
    background music and voice-over, colour, stabilisation, keyframes, frame stepping, pinch
