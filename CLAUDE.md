@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -805,6 +805,17 @@ renderer is the music visualizer:
   (`WidgetSettings.from` / `writeTo`). `WidgetConfigActivity` edits them; nothing is applied
   until Save.
 - Widgets are created by the system, not Hilt: dependencies come from `WidgetEntryPoint`.
+- **Round corners before Android 12.** Android rounds a widget's corners itself only
+  from Android 12 (Glance's `cornerRadius` does nothing before). On Android 8 to 11
+  `WidgetFrame` therefore gives the widget no background colour: it lays a picture of
+  the rounded shape, in the widget's own colour and opacity, under everything else
+  and stretches it to the widget (`roundedPlate`); the filled Play button's disc is
+  drawn the same way. `WidgetPlate` (pure, tested) says how large and how round: as
+  fine as the screen up to two points a dp, the longer side 400 points at most (a
+  widget's pictures are sent to the launcher whole at every update), the corners
+  never more than half the shorter side. A tinted shape drawable was not used: before
+  Android 12 a tint through a widget's views mixes a see-through colour with the
+  shape's own instead of showing through. Measured by `WidgetCornersTest` in a widget host on every emulator: the background is solid to the middle of every edge and nothing is drawn in the four corners. Not seen on a real launcher.
 - Artwork is decoded on IO at no more than 360 px and shaped in software; it is fitted,
   never cropped, except that the circle shape shows the centred square.
 - Android Auto: `LibraryBrowser` serves the browse tree (ids in `BrowseIds`); when Auto asks
@@ -991,7 +1002,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 120 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 121 tests; on Android 8.0
   and 9 thirty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1108,6 +1119,11 @@ Rules learnt in the phase 13 audit:
   - What is on screen can be read as a picture (`captureToImage` on the root, as
     `SettingsTest` does for the ambience): because the emulator's animations are off,
     Drifter's decoration stands still and the same screen gives the same picture twice.
+  - What a hosted widget looks like is read with `HostedWidget.picture()`: the views
+    lay themselves out again and draw into memory. A host before Android 12 leaves a
+    margin round a widget, so a test finds where the widget is drawn before it looks
+    at its corners (`WidgetCornersTest`). The rounded corners are in that picture on
+    every version, Android's own rounding from Android 12 included.
   - A hosted widget's button is pressed with `HostedWidget.press`, which tries for ten
     seconds: once (Android 14, a run that changed only documents) the Play button the
     test had just read was not there to press; a widget is drawn again whenever its
@@ -1195,9 +1211,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (543 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 120
-instrumentation tests pass (85 on Android 9 and 81 on 8.0, the rest skipped) and the minified build
+is verified (547 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 121
+instrumentation tests pass (86 on Android 9 and 82 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1304,6 +1320,7 @@ See `documentation/known-limitations.md`.
 | Every Settings row is handed over with the words it is found by | A setting cannot be drawn without being findable, and the rows with a name and a description are found by exactly what they show. The price: the screen is put together through Drifter's own small builder instead of the list's, and a row drawn its own way has its words written beside it |
 | A dragged queue row is a copy over the list, and the player's order changes once, when it is let go | The copy stays under the finger whatever the list does, also while the list scrolls the row's own place out of sight, and the player is asked for one move instead of one for every row passed. The price: the other rows do not make room while the row is carried; a line shows the place instead |
 | A project's picture is worked out and read each time it is listed, never stored | A project stays a small text file that refers to its sources, nothing has to be kept in step when a clip is trimmed or replaced, and nothing is left behind when a project is deleted. The price: a file is opened for each project when a list is first shown (two at a time, then from memory), and a project whose source has gone has only its sign |
+| Before Android 12 the widget's rounded background is a picture drawn by Drifter, not a tinted shape | The picture carries the exact colour and opacity the widget's settings ask for; a tint laid on a shape through a widget's views cannot be see-through there. The price: a picture is sent with every update of the widget on those versions, and where the widget's place is larger than the size its layout was chosen for, the corners are stretched with it |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1344,10 +1361,10 @@ last of those. Stage C4, the looks, is done as the owner named it: the four rema
 visualizer styles, theme ambience, a background picture of the user's, a text size of
 Drifter's own, the visualizer with the screen to itself and saved looks. **With it the
 four building stages the owner named are each done as a first version.** What the roadmap
-still holds that can be done from here: rounded widget corners on Android 8 to 11
-(D1.10); D1.13 is done (a search in Settings, each track's own cover, dragging in the
-queue and a picture beside each saved project); after that, the
-inventory below.
+held that could be done from here is done: rounded widget corners on Android 8 to 11
+(D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
+queue and a picture beside each saved project). What is left is the
+inventory below, taken in the specification's order of priority.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1357,8 +1374,8 @@ inventory below.
    from it: Kotlin 2.5; Room 3; targetSdk 37, blocked on the decoder failure in §6.
 4. Phase 5 leftovers (play next under shuffle, saved pitch and a fade between tracks are done): a crossfade in which two tracks are heard at once, play/pause fades, parametric EQ (loudness from ReplayGain tags is done; measuring untagged files is not), virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
-5. Phase 6 leftovers: Android Auto voice search; smoother widget progress; rounded widget
-   corners on Android 8–11 (needs shape drawables); widget layout thresholds tuned on real
+5. Phase 6 leftovers: Android Auto voice search; smoother widget progress (rounded
+   widget corners on Android 8–11 are done); widget layout thresholds tuned on real
    launchers.
 6. Phase 7 leftovers: picture enhancement (spec §7.7), (video playlists and the kept
    subtitle timing are done; drag-and-drop order and adding several videos at once are not),

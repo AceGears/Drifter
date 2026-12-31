@@ -10,8 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A widget's corners are round also where Android does not round them (before Android 12):
- * there Drifter draws its background as a rounded shape, and what is drawn can be looked at.
+ * A widget's corners are round, also where Android does not round them (before Android 12):
+ * there Drifter draws its background as a rounded shape. What is drawn can be looked at on
+ * every version, so it is.
  */
 @RunWith(AndroidJUnit4::class)
 class WidgetCornersTest {
@@ -58,10 +59,8 @@ class WidgetCornersTest {
             )
             assertTrue("the widget's background fills $left,$top to $right,$bottom of a $w × $h place", right - left >= w / 2 && bottom - top >= h / 2)
             assertTrue("the background does not reach the middle of every edge: $edges", edges.all { it == 255 })
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                // Drifter's own rounding: nothing is drawn in the very corners.
-                assertTrue("the corners are not cut round: $corners", corners.all { it == 0 })
-            }
+            // Nothing is drawn in the very corners: by Drifter's own rounding before Android 12, by Android's from then on.
+            assertTrue("the corners are not cut round: $corners", corners.all { it == 0 })
         } finally {
             widget.remove()
         }

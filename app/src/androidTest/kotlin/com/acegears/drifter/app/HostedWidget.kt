@@ -57,9 +57,9 @@ internal class HostedWidget private constructor(private val host: AppWidgetHost,
     }
 
     /**
-     * The widget as it is drawn, at the size it was placed at. Drawn by the views themselves
-     * into memory: what Android 12 and later round off at a widget's corners is done by the
-     * screen's own drawing and is not in this picture.
+     * The widget as it is drawn, at the size it was placed at: the views draw themselves
+     * into memory. A widget's rounded corners are in this picture on every Android version
+     * the tests run on (seen from Android 10 to 17; asserted on 8.0 and 9).
      */
     fun picture(): Bitmap {
         var drawn: Bitmap? = null

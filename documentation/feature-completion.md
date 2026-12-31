@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (543 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (547 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -213,7 +213,7 @@ from the space the launcher gives it.
 | Settings per widget: theme (same as app, dark, light), background opacity, artwork on/off, artwork shape, accent (theme, from artwork, five colours), corners, larger text, compact, which of shuffle/repeat/favorite to show | Implemented, builds | None | Unverified |
 | Settings screen with a preview that follows every setting | Implemented, builds. The preview is drawn by the settings screen at the 4 × 2 size; it is not the launcher's rendering | None | Unverified |
 | Missing artwork shows a note icon | Implemented, builds | None | Unverified |
-| Rounded widget corners and round play button on Android 8–11 | Not available: the platform supports this for widgets from Android 12 | — | — |
+| Rounded widget corners and round play button on Android 8–11 | The widget's background and the Play button's disc are pictures drawn by Drifter in the widget's own colour and opacity, where Android cannot round a widget itself | 4 unit tests; `WidgetCornersTest` on the emulators (the corners; the button's disc is not looked at) | Verified on an emulator (the corners); implemented, builds (the disc) |
 | Android Auto: browse Tracks, Albums, Artists, Playlists, Favorites, Recently played; choosing a track queues the list it is in | Implemented, builds | Browse ids: 3 tests | Device-dependent: needs Android Auto or the Desktop Head Unit |
 | Android Auto voice search | Pending | — | — |
 | Background playback, notification, lock screen | From phase 4, unchanged | None | Device-dependent |
