@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 128 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 129 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 128
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 129
   tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 128 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 129 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -216,7 +216,13 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   as WAV and as M4A; how the waveform looks, its gestures, the preview by ear, a phone's
   own encoder and the recorder are all untried.
 - One track, with one more sound under it. No mixing desk of several tracks, no effects
-  but the equalizer, no markers. These are still much of the specification's list.
+  but the equalizer. These are still much of the specification's list.
+- Markers (a hundred a sound at most, one to a place) are put at the playhead only: to
+  mark a place, move the playhead there first; a marker cannot be dragged. A marker
+  goes with its sound, so cutting a part out removes the markers in it (Undo brings
+  them back). They are kept in the project and are not written into an exported
+  file. On the waveform they are lines without their names; the names are in the
+  list under it. How the lines look on a phone is not seen.
 - The sound under an edit (music under a voice) is one file: where it starts, how loud,
   whether it repeats and whether its ends fade. It cannot be cut, moved in pieces or
   lowered only where the voice speaks, and there is no third sound. It is not drawn in

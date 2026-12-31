@@ -173,7 +173,7 @@ stable debug key are the owner's to create or approve.
    whole version of each** (the five steps in the table above, 2026-12-30): FLAC; tempo
    and pitch; the equalizer and smoothing at cuts; joining files; one sound under the
    edit. Left, and in `CLAUDE.md` §28 item 8: more than two sounds at once, other
-   effects, long crossfades, markers, OGG output (possible), MP3 (not possible without
+   effects, long crossfades, OGG output (possible), MP3 (not possible without
    an added encoder).
 3. **Player features**: crossfade, ReplayGain, video playlists, tag editing, and the
    players' other leftovers (§28 items 4–7).
@@ -187,7 +187,7 @@ stable debug key are the owner's to create or approve.
 still be done from here was D1.10 and the rest of D1.13 above, both done; what is left
 is the leftovers in `CLAUDE.md` §28, in the specification's own priority order (done from them so far, 2026-12-31: a
 sound project's moved file can be chosen again; a fade at pause and play;
-bookmarks in the music player). Everything in D2 waits
+bookmarks in the music player; markers in the Music Editor). Everything in D2 waits
 for a phone or a person, everything in D3 for the owner.
 
 Each step ends the way the phases did: pure logic written test-first, every CI job read

@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -104,7 +104,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
-| `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `WaveformView`, `RecorderScreen` and their view models |
+| `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `EditorMarkers`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 | `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style), `FullScreenVisualizer` |
@@ -510,6 +510,23 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   Measured by `SoundRelinkTest` (a moved file taken, three others refused, the
   export exact) and `MissingSoundTest` (the screen); the chooser itself and the
   view model's step after it are not reached by a test.
+- **Markers.** An `AudioEdit` carries `markers` (`AudioMarker`: a frame of the edit and
+  a name, which may be empty; at most 100, one to a frame, kept in order). `Markers`
+  (pure, tested) holds the rules, and `AudioEditor` moves them in the edits that move
+  sound: **a marker belongs to the sound that begins at it.** Cut that sound away and
+  the marker goes; what lies after a cut moves up with its sound (a marker at the
+  cut's end lands at the cut, one at the sound's very end stays the end); a paste,
+  inserted silence or a duplicate moves those from the place on; reversing a part
+  mirrors those strictly inside it; silence, loudness and fades leave them. They
+  are part of the edit, so Undo takes a marker's adding, naming and removing back
+  like any change, and they are saved in the project file (`markers` inside
+  `audioEdit`: an optional field, no new format number; repaired on load). The
+  editor's Markers row (`EditorMarkers.kt`) puts one at the playhead (refused with
+  the reason where one already is), steps the playhead to the one before or after,
+  and lists each with Rename and Remove; a press on one moves the playhead there.
+  The waveform draws each as a line with a small flag. Markers are in edit frames,
+  like cuts: tempo does not move them. **They are not in an exported file** (no
+  cue points or chapters are written). Measured by `SoundMarkersTest`.
 - Export of an audio edit goes through the same queue as video (§16); `ExportCoordinator`
   picks `AudioEditExporter` when `project.audioEdit` is set.
 - Not built: more than the one sound under an edit (a mixing desk of tracks), cutting or
@@ -1073,7 +1090,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 128 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 129 tests; on Android 8.0
   and 9 thirty-seven are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1169,6 +1186,12 @@ Rules learnt in the phase 13 audit:
     root on those images, starts Android's processes again once the setting is there,
     and gives root up again; it also says so in capitals when a run's results name
     that limit. This is a remedy for a cause that was reasoned, not observed.
+    **Becoming root takes the phone offline for a moment**, and once (Android 9, a run
+    that changed only documents) the script went on at once, every command after it
+    met "device offline" and no test ran ("Android  (API ) started" in the job's
+    log). The script no longer goes by what `adb root` answers: it waits until the
+    phone says who we are, both ways, and ends the job with the reason if the phone
+    does not come back.
   - A failing test's message can hold characters XML refuses (Drifter's saved settings
     use U+001F); Gradle then cannot read its own results and the job seems to have run
     nothing. `tools/summarize-android-tests.py` takes them out before reading. "Passed 0"
@@ -1304,9 +1327,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (569 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 128
-instrumentation tests pass (91 on Android 9 and 87 on 8.0, the rest skipped) and the minified build
+is verified (581 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 129
+instrumentation tests pass (92 on Android 9 and 88 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1420,6 +1443,8 @@ See `documentation/known-limitations.md`.
 | An export is queued from the view model's scope, with a callback to the screen | Pressing Export is a promise; the screen that took the press may be gone a moment later, and with it anything running in its scope. The price: the view model calls back into a screen that may have left, so the callback may only change state that outlives the screen |
 | The fade at pause and play is the player's volume moved by the clock, in the player the session is given | The audio processors work on sound up to a second before it is heard, so only the volume can fade what is heard now; in a wrapper it reaches every pause that is asked for and none the player makes itself. The price: the volume changes in steps of a hundredth of a second, not sample by sample, and a pause takes effect one fade later than it was asked |
 | The screens say "paused" from the press, for a second and a half, whatever the player says | The button must not flip back while the sound goes down, and a second press must mean Play. The price: if something else starts the music again within that time, the screens say so only when it is over |
+| A marker belongs to the sound that begins at it | One rule says what every edit does to a marker: it goes with its sound when that is cut away and moves with it otherwise, so a marker named "Chorus" is still at the chorus after any cut before it. The price: cutting a part out takes the markers inside it along (Undo brings them back), and a marker cannot be kept at a fixed time |
+| Markers live in the edit, identified by their frame | They are undone, redone and saved with the edit without a second history, and no ids have to be kept unique across undo. The price: two markers cannot share a place, and they are not written into exported files |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1464,7 +1489,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1487,7 +1512,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    estimated time; resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   and one sound mixed under the edit are done): more tracks than that, long crossfades, other effects, compression, markers, level meters; OGG output (MP3 needs an encoder Android does not
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, level meters; OGG output (MP3 needs an encoder Android does not
    have), tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,

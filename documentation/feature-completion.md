@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (569 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (581 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -355,7 +355,8 @@ gaps are named below.
 | Undo and redo; automatic saving; reopening a project | Implemented, builds | History and file format: unit tests | That logic verified; on screen unverified |
 | Original file never changed | The source is opened for reading only; edits live in the project | By construction. Emulator: source size compared after edit and export | Verified on an emulator |
 | A project whose file was moved, renamed, deleted or changed: the editor names the file and it can be chosen again, taken only if it is exactly the same sound | Implemented, builds | 9 unit tests. Emulator: SoundRelinkTest, MissingSoundTest | The check, the refusals and the export after it verified on an emulator, and that the screen names the file and offers the choice; choosing in Android's chooser and what the screen does next unverified |
-| Multi-track timeline, level meters, track controls, markers, snapping, original/edited comparison | Pending | — | — |
+| Markers: named places in the sound that stay with it through cuts and pastes; put at the playhead, stepped between, renamed, removed, undone, drawn on the waveform, saved with the project (not written into exports) | Implemented, builds | 12 unit tests. Emulator: SoundMarkersTest | Verified on an emulator, Android 8.0 to 17 (the waveform's lines are not looked at by a test) |
+| Multi-track timeline, level meters, track controls, snapping, original/edited comparison | Pending | — | — |
 
 ### Tools (spec §6.3)
 
