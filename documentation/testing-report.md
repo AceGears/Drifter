@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 537 unit tests of its
-pure logic; 119 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 543 unit tests of its
+pure logic; 120 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 537, all passing
+## 1. Unit tests: 543, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -44,6 +44,7 @@ tests". In short:
 | Drifter's own text size: four sizes with the phone's own among them; a saved figure taken to the nearest; laid on the phone's size; together never past twice the normal size, and a phone already past it left as it is; never below 0.7 by Drifter's doing; each size in words | 6 |
 | Saved looks: a name tidied and kept to its length; a name that is empty or taken refused with its reason, a look's own name allowed; a name that is offered always free; looks added, renamed and removed, nothing changed by a name that cannot be used or a place that is not there; no more than twelve; the look in use found, every part counting; a picture's access given back only when neither the background nor a saved look refers to it; the list back from its text as it was; damaged text giving what can be read and never failing; too many or twice-named looks repaired on reading | 10 |
 | The search in Settings: nothing typed finds everything; capitals, accents and the signs between words make no difference; every word must be found, in any order, a part of a word is enough; a word typed twice counts once; the field kept to one line of sixty characters; the words said when nothing is found; a setting found shown under its heading and headings with nothing found left out; rows that belong together found and shown together; a heading's own word finds everything under it; words of two different settings find neither | 13 |
+| A saved project's picture: a video project's is its first clip half a second into the part used, the middle of a shorter one, none without clips; a sound project's is the cover of its first file when that is a song of the library, however the library is addressed, none for a picked file, a recording or anything else; a sound-only project from before sound edits goes by its first clip | 6 |
 | A dragged row of a list: it lands in the place of the row its middle is over, past the rows on screen on the first or last of them, rows of different heights taken as they lie, nowhere else when there are no rows to go by; the line that shows the place is under that row going down and over it going up; the list scrolls while the row is near an edge, faster the nearer, and not in a view too short for two edges | 7 |
 | A track's picture address: an album's is Android's own and an album without an id has none; a track's is its album's with the track named in it, and gives the track and the album back; two tracks of one album have two addresses; a track without an album still has one; other addresses name no track and are left as they are | 6 |
 | Performance policy; small rules; fitting a label; media access; high-contrast colours | 28 |
@@ -52,7 +53,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 119, all passing
+## 2. Instrumentation tests on emulators: 120, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -60,17 +61,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 80 | 39 | yes |
-| Android 9 (API 28) | default | 84 | 35 | yes |
-| Android 10 (API 29) | default | 119 | 0 | yes |
-| Android 11 (API 30) | ATD | 119 | 0 | yes |
-| Android 12 (API 31) | ATD | 119 | 0 | yes |
-| Android 13 (API 33) | ATD | 119 | 0 | yes |
-| Android 14 (API 34) | ATD | 119 | 0 | yes |
-| Android 15 (API 35) | ATD | 119 | 0 | yes |
-| Android 16 (API 36) | ATD | 119 | 0 | yes |
-| Android 17 (API 37) | ATD | 119 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 119 | 0 | yes |
+| Android 8.0 (API 26) | default | 81 | 39 | yes |
+| Android 9 (API 28) | default | 85 | 35 | yes |
+| Android 10 (API 29) | default | 120 | 0 | yes |
+| Android 11 (API 30) | ATD | 120 | 0 | yes |
+| Android 12 (API 31) | ATD | 120 | 0 | yes |
+| Android 13 (API 33) | ATD | 120 | 0 | yes |
+| Android 14 (API 34) | ATD | 120 | 0 | yes |
+| Android 15 (API 35) | ATD | 120 | 0 | yes |
+| Android 16 (API 36) | ATD | 120 | 0 | yes |
+| Android 17 (API 37) | ATD | 120 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 120 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -93,6 +94,7 @@ encoded with the emulator's H.264 encoder.
 | `EditAndExportEndToEndTest` | 7 | Music Editor: open a library song, duplicate it, export WAV; the new file is in Music/Drifter, twice as long, exact in size; the original unchanged. Again with the tempo set to twice (by its slider, undone and redone): the screen says how long the result is and the exported file is half as long, exact in size. Again with the equalizer: one of its settings and a slider, applied; the screen says it in words; Flat takes it off and Undo brings it back; smoothing is switched off and undone; the export is as long as the sound. Again with two library sounds of different kinds: the second is chosen from the library's list inside the editor and joined; the screen says what the edit is made of and how long it is; Undo and Redo take the sound away and bring it back; the export is the two lengths together, exact in size. Again with the second sound put under the first: the screen says what is under and the length does not change; its level is set by a slider, repeat is switched on and the fades off, each said in words; Remove takes it away and Undo brings it back; the export is as long as the first sound, exact in size. Video: trim a second off each end, export; the new file is in Movies/Drifter at the cut length; the original unchanged. Third: Export is pressed, then Home; the file still arrives in the library with the right length |
 | `AmbienceDrawingTest` | 2 | Each of the six kinds of ambience is drawn into a picture of the test's own in its theme's colours: it draws at least a hundred points, is another picture a second and a half later and the same picture at the same clock, and no point is covered by more than the rule (0.16, one step of 255 allowed for rounding); a theme without ambience draws nothing |
 | `AccessibilityTreeTest` | 1 | The first screen is read the way a screen reader reads it (Android's accessibility tree through `UiAutomation`, not Compose's test tree): each of the four tabs is told of, has a place on the screen that is not empty, and is told as visible |
+| `ProjectPictureTest` | 1 | A second of video made by the test, four to three, its four quarters of four brightnesses, is the one clip of a project. The rule names that file and the moment half a second in; the reader gives a picture no larger than asked, in the video's own shape, with the quarters where they were made and as bright (the right file, the right way up and round); and a file that has gone gives no picture and nothing thrown. Needs no media library, so it runs on Android 9 too |
 | `QueueOrderTest` | 1 | Three sounds on the phone are played from the music home, so that they are the queue, and paused. In the queue's sheet, which says a row can be held and dragged, the first row's arrow puts it second in the player's own order; the third row, held by its name and carried two rows up with injected touches, is then first in the player's order; and letting it go started nothing: the player is still paused on the same track. Skipped on Android 8.0 and 9 |
 | `TrackArtworkTest` | 1 | Three silent MP3 files made by the test are put in one folder: two with covers of their own in their tags (one red, one blue), one without, none naming an album. Read by the library's own classes into a database of the test's, the three are one album to Android; each has a picture address of its own; and what the app's image loader gives for each address (the way every screen loads a picture) is red for the first, blue for the second and nothing for the third. Skipped on Android 8.0 and 9 |
 | `BackdropTest` | 3 | Three picture files made by the test (bright, dark, half white and half black) are read by the app's loader (a copy 256 across gives the samples); for each of the twelve themes the picture that fights its text gets at least half the shade, the one that suits it at most a fifth, the half-and-half one about as much as the worse; each is drawn at its shade over the theme's background into a picture of the test's own, and at every point drawn both texts have at least 4.5 and the accent at least 3, and no point is see-through. A picture of three upright bands fills a square area with its middle band, unstretched, and with all of the shade nothing of it is left. A file 3000 across is read at 600 to 1500 in its own shape; a file that is not there and a file of words are not read, and Settings' own question about them gets the same answer |

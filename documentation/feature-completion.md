@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (537 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (543 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -314,7 +314,8 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | Recent projects, continue, rename, duplicate, delete (never touches media) | Implemented, builds | Emulator: ProjectStoreTest | Save, read back and delete verified on an emulator; rename, duplicate and the screen unverified |
 | Missing source detection and relinking | Implemented, builds: says the file is gone and lets you choose it again | None | Unverified |
 | Storage used by projects and working files; removing working files | Implemented, builds | None | Unverified |
-| Project thumbnails, manual save, "save as new project" | Pending (duplicate covers the last in part) | — | — |
+| A small picture beside each saved project | A still of a video project's first clip, the cover of the song a sound project was made from, the project's sign otherwise; read from the source each time, nothing stored. On both editors' homes and in Exports | 6 unit tests; `ProjectPictureTest` on the emulators (the rule and the reader; the rows themselves are not looked at by a test) | Verified on an emulator (the reader); implemented, builds (the rows) |
+| Manual save, "save as new project" | Pending (duplicate covers the last in part) | — | — |
 | Export a video: choose the part, picture size, H.264 or H.265, three quality levels, keep or drop the sound | Implemented, builds (Media3 Transformer) | Sums tested; no export run. Emulator: a trim exported through the screen and through the engine | Trimming to H.264 verified on an emulator; resizing, H.265 and the quality choices unverified |
 | Extract the sound of a video as M4A (AAC) at 96–320 kbit/s | Implemented, builds | No export run. Emulator: a silent video fails with a reason | Unverified for a video that has sound |
 | Real progress, cancel, queue of several exports | Implemented, builds | Emulator: DatabaseTest | Queue order rules verified on an emulator; the progress display and cancel unverified |

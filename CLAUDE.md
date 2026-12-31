@@ -89,8 +89,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder` + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures` + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -741,6 +741,17 @@ renderer is the music visualizer:
   file, synced, then swapped in, with the previous good save kept as `.bak` and used when
   the newest is damaged. `autosave` debounces 800 ms; `flush` before anything depends on
   the file. Deleting a project deletes those files only.
+- **A saved project is listed with a small picture** (the two editors' homes and
+  Exports). `ProjectPictures.of` (pure, tested) says what it is taken from: for a
+  video project its first clip's file, half a second into the part used (the middle
+  of a shorter one); for a sound project the cover of its first file, when that is a
+  song of the phone's library (its picture address, §3); otherwise nothing, and the
+  project's sign is drawn as before. `ProjectThumbnail` (`:core:designsystem`) draws
+  it, fitted; `projectStill` reads the still small from the file itself (the frame
+  nearest the moment that a decoder can start from, two files open at a time, a
+  2 MB cache in memory). **Nothing is kept in the project or beside it and nothing
+  is written**: a source that has gone gives no picture and the sign stands in. The
+  still is the file's picture: a clip's turn, flip and crop are not in it.
 - Exporting: `ExportRepository.enqueue` stores the request (the project as JSON, the file
   name, an optional destination document) as a `QUEUED` row in the `exports` table and
   starts `ExportService`. The service (foreground; `mediaProcessing` on Android 15+,
@@ -980,7 +991,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 119 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 120 tests; on Android 8.0
   and 9 thirty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1184,9 +1195,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (537 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 119
-instrumentation tests pass (84 on Android 9 and 80 on 8.0, the rest skipped) and the minified build
+is verified (543 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 120
+instrumentation tests pass (85 on Android 9 and 81 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1292,6 +1303,7 @@ See `documentation/known-limitations.md`.
 | A track without a cover borrows its album's picture only if its file names an album | Without an album tag the "album" is the folder, and its picture is another song's: that was the fault. The price: such a song shows no picture even where a cover image lies in its folder |
 | Every Settings row is handed over with the words it is found by | A setting cannot be drawn without being findable, and the rows with a name and a description are found by exactly what they show. The price: the screen is put together through Drifter's own small builder instead of the list's, and a row drawn its own way has its words written beside it |
 | A dragged queue row is a copy over the list, and the player's order changes once, when it is let go | The copy stays under the finger whatever the list does, also while the list scrolls the row's own place out of sight, and the player is asked for one move instead of one for every row passed. The price: the other rows do not make room while the row is carried; a line shows the place instead |
+| A project's picture is worked out and read each time it is listed, never stored | A project stays a small text file that refers to its sources, nothing has to be kept in step when a clip is trimmed or replaced, and nothing is left behind when a project is deleted. The price: a file is opened for each project when a list is first shown (two at a time, then from memory), and a project whose source has gone has only its sign |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1333,8 +1345,8 @@ visualizer styles, theme ambience, a background picture of the user's, a text si
 Drifter's own, the visualizer with the screen to itself and saved looks. **With it the
 four building stages the owner named are each done as a first version.** What the roadmap
 still holds that can be done from here: rounded widget corners on Android 8 to 11
-(D1.10), and of D1.13 project thumbnails (a search in Settings, each track's own
-cover and dragging in the queue are done); after those, the
+(D1.10); D1.13 is done (a search in Settings, each track's own cover, dragging in the
+queue and a picture beside each saved project); after that, the
 inventory below.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
