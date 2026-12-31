@@ -1442,7 +1442,8 @@ Rules learnt in the phase 13 audit:
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
     (`HostedWidget`); `performClick` presses a node's middle, which on a narrow screen is
-    the mini player's Previous button.
+    the mini player's Previous button, and in a bookmark's row its Rename button (the
+    test presses the name, `performTouchInput { click(Offset(…)) }`).
 - New pure logic is written test-first. A change to a screen's fixed text or to the first
   screens' layout should be followed by reading the emulator job.
 

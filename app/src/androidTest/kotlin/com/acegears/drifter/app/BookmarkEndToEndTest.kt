@@ -1,6 +1,8 @@
 package com.acegears.drifter.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -127,8 +130,9 @@ class BookmarkEndToEndTest {
         keepThisPlace()
         compose.waitFor("the second bookmark") { says("Bookmark at 0:30") && says("The solo, at 0:12") }
 
-        // A press on the first takes the player back there.
-        compose.onNode(hasContentDescription("The solo, at 0:12") and hasClickAction()).performClick()
+        // A press on the first takes the player back there. On its name, where a finger goes: on a
+        // narrow screen the row's middle is its Rename button.
+        compose.onNode(hasContentDescription("The solo, at 0:12") and hasClickAction()).performTouchInput { click(Offset(width * 0.15f, height / 2f)) }
         compose.waitFor("the sheet to close after going there") { !shows("Name (optional)") }
         compose.waitFor("the player to be at the bookmark") { onPlayer { it.currentPosition } in 11_500L..12_500L }
 
