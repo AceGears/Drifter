@@ -29,7 +29,9 @@ import com.acegears.drifter.media.export.EditSoundResult
 import com.acegears.drifter.media.export.ExportRepository
 import com.acegears.drifter.media.export.PcmStore
 import com.acegears.drifter.media.export.ProjectStore
+import com.acegears.drifter.media.export.RelinkResult
 import com.acegears.drifter.media.export.openEdit
+import com.acegears.drifter.media.export.relink
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +51,8 @@ data class AudioEditorUi(
     val loading: Boolean = false,
     val loadProgress: Float = 0f,
     val problem: String? = null,
+    /** The file [problem] is about, when choosing it again could mend the project. */
+    val missing: AudioPart? = null,
     val project: Project? = null,
     val peaks: WaveformPeaks? = null,
     /** The selected range in frames of the edited sound; there is a selection when the end is past the start. */
@@ -86,6 +90,9 @@ class AudioEditorViewModel @Inject constructor(
     private val sounds = HashMap<Pair<List<AudioPart>, AudioPart?>, EditSound>()
     private var clipboard: List<AudioSegment> = emptyList()
     private var loadJob: Job? = null
+
+    // The project that could not be opened because of one file; kept so that the file can be chosen again.
+    private var unopened: Project? = null
 
     private val _ui = MutableStateFlow(AudioEditorUi())
     val ui: StateFlow<AudioEditorUi> = _ui.asStateFlow()
@@ -204,16 +211,54 @@ class AudioEditorViewModel @Inject constructor(
             _ui.value = AudioEditorUi(problem = entry.problem ?: "This is not a Music Editor project.")
             return@open
         }
-        val opened = pcm.openEdit(parts, edit.sampleRate, edit.channels, edit.under?.part) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }
-        val sound = when (opened) {
-            is EditSoundResult.Failed -> {
-                _ui.value = AudioEditorUi(problem = opened.message)
-                return@open
-            }
-            is EditSoundResult.Ok -> opened.sound
+        if (openFiles(project) && entry.recovered) _messages.tryEmit("This project's last save was damaged; the save before it was opened.")
+    }
+
+    /** Opens [project]'s files and shows it; when one file is the reason it cannot be, that file can be chosen again. */
+    private suspend fun openFiles(project: Project): Boolean {
+        val edit = project.audioEdit ?: return false
+        val opened = pcm.openEdit(AudioSources.of(project), edit.sampleRate, edit.channels, edit.under?.part) { fraction ->
+            _ui.update { it.copy(loadProgress = fraction) }
         }
-        show(project, sound)
-        if (entry.recovered) _messages.tryEmit("This project's last save was damaged; the save before it was opened.")
+        return when (opened) {
+            is EditSoundResult.Failed -> {
+                unopened = project.takeIf { opened.part != null }
+                _ui.value = AudioEditorUi(problem = opened.message, missing = opened.part)
+                false
+            }
+            is EditSoundResult.Ok -> {
+                show(project, opened.sound)
+                true
+            }
+        }
+    }
+
+    /**
+     * The file the project could not be opened for, chosen again at [uri]. It is taken only
+     * when it is exactly the sound the edit was made from; the project is then saved naming
+     * it and opened. Otherwise nothing changes and the reason is shown. A project made of
+     * several files that have gone asks for the next one after this.
+     */
+    fun relink(uri: String, name: String) {
+        val project = unopened ?: return
+        val part = _ui.value.missing ?: return
+        open {
+            val result = pcm.relink(project, part, uri, name) { fraction -> _ui.update { it.copy(loadProgress = fraction) } }
+            when (result) {
+                is RelinkResult.Refused -> {
+                    unopened = project
+                    _ui.value = AudioEditorUi(problem = result.message, missing = part)
+                }
+                is RelinkResult.Ok -> {
+                    if (result.project !== project && !store.save(result.project)) {
+                        unopened = project
+                        _ui.value = AudioEditorUi(problem = "The project could not be saved with the file chosen. Check that there is free storage.", missing = part)
+                    } else {
+                        openFiles(result.project)
+                    }
+                }
+            }
+        }
     }
 
     /** Stops the preview and writes any save still waiting. Call when the editor is left. */
@@ -364,6 +409,7 @@ class AudioEditorViewModel @Inject constructor(
         player.pause()
         history = null
         audio = null
+        unopened = null
         _ui.value = AudioEditorUi(loading = true)
         loadJob = viewModelScope.launch { block() }
     }

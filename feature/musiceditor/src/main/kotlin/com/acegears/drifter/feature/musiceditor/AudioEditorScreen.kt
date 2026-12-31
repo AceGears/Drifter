@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -108,6 +109,10 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val underFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { viewModel.addUnder(uri.toString(), home.adopt(uri)) }
     }
+    // A file the project was made from that has gone, been moved or changed: chosen again as a file.
+    val relinkFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { viewModel.relink(uri.toString(), home.adopt(uri)) }
+    }
     BackHandler(enabled = picking != Picking.NOTHING) { picking = Picking.NOTHING }
     var underLevelDialog by remember { mutableStateOf(false) }
     var volumeDialog by remember { mutableStateOf(false) }
@@ -162,11 +167,23 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     )
                     LinearProgressIndicator(progress = { ui.loadProgress }, modifier = Modifier.fillMaxWidth())
                 }
-                edit == null || peaks == null -> MessagePanel(
-                    icon = DrifterIcons.ModeMusicEdit,
-                    title = "This sound cannot be edited",
-                    body = ui.problem ?: "Nothing is open.",
-                )
+                edit == null || peaks == null -> {
+                    val missing = ui.missing
+                    MessagePanel(
+                        icon = DrifterIcons.ModeMusicEdit,
+                        title = if (missing == null) "This sound cannot be edited" else "A sound of this project cannot be used",
+                        body = if (missing == null) {
+                            ui.problem ?: "Nothing is open."
+                        } else {
+                            // The file is only read; the project keeps its cuts and takes the file chosen if it is the same sound.
+                            "${ui.problem.orEmpty()}\n\nThe project was made from ${AudioSources.wanted(missing)}. If that file " +
+                                "has been moved or renamed, choose it again: the project keeps its edits. The file is not changed."
+                        },
+                        actions = {
+                            if (missing != null) Button(onClick = { relinkFile.launch(arrayOf("audio/*")) }) { Text("Choose the file again") }
+                        },
+                    )
+                }
                 else -> Workspace(
                     viewModel = viewModel,
                     ui = ui,

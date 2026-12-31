@@ -6,6 +6,7 @@ import com.acegears.drifter.core.common.JoinedPeaks
 import com.acegears.drifter.core.common.JoinedSource
 import com.acegears.drifter.core.common.PcmSource
 import com.acegears.drifter.core.common.PeaksPart
+import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.SourcePart
 import com.acegears.drifter.core.common.WaveformPeaks
 import java.io.IOException
@@ -59,7 +60,9 @@ class OpenedSound(private val source: PcmSource, val under: PcmSource?, private 
 
 sealed interface EditSoundResult {
     data class Ok(val sound: EditSound) : EditSoundResult
-    data class Failed(val message: String) : EditSoundResult
+
+    /** [part] is the file that could not be used, when one file is the reason: it can be chosen again ([relink]). */
+    data class Failed(val message: String, val part: AudioPart? = null) : EditSoundResult
 }
 
 /**
@@ -78,7 +81,7 @@ suspend fun PcmStore.openEdit(
     val decoded = ArrayList<DecodedAudio>(all.size)
     all.forEachIndexed { index, part ->
         val audio = when (val opened = open(part.uri) { fraction -> onProgress((index + fraction) / all.size) }) {
-            is DecodeResult.Failed -> return EditSoundResult.Failed(if (all.size == 1) opened.message else "\"${part.name}\": ${opened.message}")
+            is DecodeResult.Failed -> return EditSoundResult.Failed(if (all.size == 1) opened.message else "\"${part.name}\": ${opened.message}", part)
             is DecodeResult.Ok -> opened.audio
         }
         if (audio.frames != part.frames || audio.channels != part.channels || audio.sampleRate != part.sampleRate) {
@@ -88,9 +91,36 @@ suspend fun PcmStore.openEdit(
                 } else {
                     "\"${part.name}\" has changed since this project was made, so the project's edits no longer fit it."
                 },
+                part,
             )
         }
         decoded += audio
     }
     return EditSoundResult.Ok(EditSound(parts, decoded.take(parts.size), sampleRate, channels, under, if (under == null) null else decoded.last()))
+}
+
+sealed interface RelinkResult {
+    /** The project naming the chosen file; not saved yet. */
+    data class Ok(val project: Project) : RelinkResult
+    data class Refused(val message: String) : RelinkResult
+}
+
+/**
+ * [project] with the file [part] names found again at [uri]. The chosen file is decoded and
+ * taken only when it is exactly the sound the edit was made from (rate, channels, frames);
+ * otherwise the project is left as it is and the reason is given. The file is only read.
+ */
+suspend fun PcmStore.relink(
+    project: Project,
+    part: AudioPart,
+    uri: String,
+    name: String,
+    onProgress: (Float) -> Unit = {},
+): RelinkResult {
+    val audio = when (val opened = open(uri, onProgress)) {
+        is DecodeResult.Failed -> return RelinkResult.Refused(opened.message)
+        is DecodeResult.Ok -> opened.audio
+    }
+    AudioSources.misfit(part, audio.sampleRate, audio.channels, audio.frames)?.let { return RelinkResult.Refused(it) }
+    return RelinkResult.Ok(AudioSources.relinked(project, part, uri, name.ifBlank { part.name }))
 }

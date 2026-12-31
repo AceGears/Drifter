@@ -55,6 +55,51 @@ object AudioSources {
 
     /** How long [parts] are together at [rate]. */
     fun frames(parts: List<AudioPart>, rate: Int): Long = parts.sumOf { it.framesAt(rate) }
+
+    /**
+     * Why a file that decodes to [sampleRate], [channels] and [frames] cannot stand in for
+     * [part], in words for the user; null when it is exactly the sound the edit was made
+     * from. An edit counts frames in its files, so "nearly the same" does not fit.
+     */
+    fun misfit(part: AudioPart, sampleRate: Int, channels: Int, frames: Long): String? {
+        val start = "This is not the same sound: it is"
+        val made = "the one this project was made from"
+        if (sampleRate != part.sampleRate || channels != part.channels) {
+            return "$start ${format(sampleRate, channels)}, and $made is ${format(part.sampleRate, part.channels)}."
+        }
+        if (frames == part.frames) return null
+        val apart = abs(frames - part.frames)
+        // Less than a second apart the two lengths would read the same; the frames say it then.
+        if (apart < sampleRate) {
+            return "$start $apart ${if (apart == 1L) "frame" else "frames"} ${if (frames > part.frames) "longer" else "shorter"} than $made."
+        }
+        return "$start ${length(frames, sampleRate)} long, and $made is ${length(part.frames, sampleRate)} long."
+    }
+
+    /** "\"one.wav\" (44.1 kHz stereo, 0:02 long)": what to look for when [part]'s file has to be chosen again. */
+    fun wanted(part: AudioPart): String {
+        val name = if (part.name.isEmpty()) "a sound" else "\"${part.name}\""
+        return "$name (${format(part.sampleRate, part.channels)}, ${length(part.frames, part.sampleRate)} long)"
+    }
+
+    private fun length(frames: Long, sampleRate: Int): String = TimeFormat.duration(if (sampleRate <= 0) 0 else frames * 1000 / sampleRate)
+
+    /**
+     * [project] with the file [part] names found again at [uri] under [name]: every place
+     * the project names that file (a file joined twice, the sound under the edit, the
+     * project's own clip) names the new one. The pieces, the cuts and everything else stay,
+     * because the sound is the same. A project that does not have the file is returned as it is.
+     */
+    fun relinked(project: Project, part: AudioPart, uri: String, name: String): Project {
+        val edit = project.audioEdit ?: return project
+        val old = part.uri
+        if (uri == old && name == part.name) return project
+        val parts = edit.parts.map { if (it.uri == old) it.copy(uri = uri, name = name) else it }
+        val under = edit.under?.let { if (it.part.uri == old) it.copy(part = it.part.copy(uri = uri, name = name)) else it }
+        val clips = project.clips.map { if (it.sourceUri == old) it.copy(sourceUri = uri, sourceName = name) else it }
+        if (parts == edit.parts && under == edit.under && clips == project.clips) return project
+        return project.copy(clips = clips, audioEdit = edit.copy(parts = parts, under = under))
+    }
 }
 
 /** A decoded sound and the rate it is at. */
