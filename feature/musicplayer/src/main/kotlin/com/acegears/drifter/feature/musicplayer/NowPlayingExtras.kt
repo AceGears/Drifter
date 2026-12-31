@@ -37,7 +37,9 @@ internal fun ExtrasRow(
     playback: PlaybackViewModel,
     onOpenEqualizer: () -> Unit,
     onOpenLyrics: () -> Unit,
+    onOpenBookmarks: () -> Unit,
 ) {
+    val bookmarks by playback.bookmarks.collectAsStateWithLifecycle()
     val sleepEndsAt by playback.sleepTimerEndsAtMs.collectAsStateWithLifecycle()
     val loop by playback.abRepeat.collectAsStateWithLifecycle()
     // Re-read the clock every few seconds so the remaining time stays current.
@@ -65,6 +67,11 @@ internal fun ExtrasRow(
             onClick = onOpenEqualizer,
             label = { Text("Equalizer") },
             leadingIcon = { Icon(DrifterIcons.Equalizer, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        AssistChip(
+            onClick = onOpenBookmarks,
+            label = { Text(if (bookmarks.isEmpty()) "Bookmarks" else "Bookmarks · ${bookmarks.size}") },
+            leadingIcon = { Icon(DrifterIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
         )
         MenuChip(
             icon = DrifterIcons.Speed,

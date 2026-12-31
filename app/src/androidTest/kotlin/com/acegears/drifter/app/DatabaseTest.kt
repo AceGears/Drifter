@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.TrackEdit
 import com.acegears.drifter.core.database.AlbumEditEntity
+import com.acegears.drifter.core.database.BookmarkEntity
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.ExportEntity
 import com.acegears.drifter.core.database.FavoriteEntity
@@ -44,10 +45,10 @@ class DatabaseTest {
     }
 
     /**
-     * Versions 2, 3, 4, 6 and 7 each only added a table, and version 5 two more and a column
+     * Versions 2, 3, 4, 6, 7 and 8 each only added a table, and version 5 two more and a column
      * of a table version 1 did not have. A version 1 file is therefore today's file without
-     * those seven tables; it is made that way here, with a favourite in it,
-     * and then opened by the app's own code. Room runs the six migrations and afterwards
+     * those eight tables; it is made that way here, with a favourite in it,
+     * and then opened by the app's own code. Room runs the seven migrations and afterwards
      * compares every table with what the code expects: a migration whose SQL differed from
      * its entity by one column or one NOT NULL would fail right there.
      */
@@ -58,6 +59,7 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE track_bookmarks")
             raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.execSQL("DROP TABLE video_playlist_items")
@@ -70,7 +72,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            assertEquals(8, migrated.openHelper.writableDatabase.version)
             assertEquals(listOf(7L), migrated.userStateDao().observeFavoriteIds().first())
             // The tables the migrations made can be used through their DAOs.
             migrated.lyricsDao().put(LyricsEntity(trackId = 7, text = "la la", source = "EDITED", offsetMs = 0))
@@ -95,6 +97,7 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE track_bookmarks")
             raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.execSQL("DROP TABLE video_playlist_items")
@@ -115,7 +118,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            assertEquals(8, migrated.openHelper.writableDatabase.version)
             val kept = migrated.videoStateDao().find(9)
             assertEquals(61_000L, kept?.positionMs)
             assertEquals(true, kept?.favorite)
@@ -141,6 +144,7 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE track_bookmarks")
             raw.execSQL("DROP TABLE album_edits")
             raw.execSQL("DROP TABLE track_edits")
             raw.version = 5
@@ -148,7 +152,7 @@ class DatabaseTest {
 
         val migrated = open()
         try {
-            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            assertEquals(8, migrated.openHelper.writableDatabase.version)
             assertEquals(listOf(7L), migrated.userStateDao().observeFavoriteIds().first())
 
             val dao = migrated.trackEditDao()
@@ -175,13 +179,14 @@ class DatabaseTest {
             close()
         }
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE track_bookmarks")
             raw.execSQL("DROP TABLE album_edits")
             raw.version = 6
         }
 
         val migrated = open()
         try {
-            assertEquals(7, migrated.openHelper.writableDatabase.version)
+            assertEquals(8, migrated.openHelper.writableDatabase.version)
             val dao = migrated.trackEditDao()
             assertEquals(TrackEdit(title = "Morning"), dao.find(7)?.toModel())
 
@@ -195,6 +200,41 @@ class DatabaseTest {
             dao.deleteAlbum(4)
             assertNull(dao.albumTitle(4))
             assertEquals("Demos", dao.albumTitle(9))
+        } finally {
+            migrated.close()
+        }
+    }
+
+    /** Version 8 added a table: a version 7 file is today's without it. A named album stays named, and places in tracks can be kept. */
+    @Test
+    fun aVersionSevenDatabaseIsBroughtUpToDateAndKeepsBookmarks() = runBlocking {
+        open().apply {
+            trackEditDao().putAlbum(AlbumEditEntity(albumId = 4, title = "Live at Home"))
+            close()
+        }
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("DROP TABLE track_bookmarks")
+            raw.version = 7
+        }
+
+        val migrated = open()
+        try {
+            assertEquals(8, migrated.openHelper.writableDatabase.version)
+            assertEquals("Live at Home", migrated.trackEditDao().albumTitle(4))
+
+            val dao = migrated.bookmarkDao()
+            assertEquals(emptyList<BookmarkEntity>(), dao.of(7))
+            val solo = dao.insert(BookmarkEntity(trackId = 7, positionMs = 95_000, label = "The solo", createdAtMs = 2))
+            val start = dao.insert(BookmarkEntity(trackId = 7, positionMs = 5_000, label = "", createdAtMs = 3))
+            dao.insert(BookmarkEntity(trackId = 9, positionMs = 1_000, label = "Another track", createdAtMs = 4))
+            // Each has an id of its own, and a track's are given in the track's order.
+            assertTrue("ids $solo and $start", solo > 0 && start > 0 && solo != start)
+            assertEquals(listOf(5_000L to "", 95_000L to "The solo"), dao.of(7).map { it.positionMs to it.label })
+            assertEquals(listOf(start, solo), dao.observe(7).first().map { it.id })
+            // Removing one takes that one only.
+            dao.delete(start)
+            assertEquals(listOf("The solo"), dao.of(7).map { it.label })
+            assertEquals(listOf("Another track"), dao.of(9).map { it.label })
         } finally {
             migrated.close()
         }

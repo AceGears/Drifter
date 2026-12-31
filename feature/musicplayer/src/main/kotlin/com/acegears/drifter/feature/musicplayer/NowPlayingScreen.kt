@@ -70,6 +70,7 @@ fun NowPlayingScreen(
     val isFavorite by playback.isCurrentFavorite.collectAsStateWithLifecycle()
     val haptics = rememberDrifterHaptics()
     var queueOpen by rememberSaveable { mutableStateOf(false) }
+    var bookmarksOpen by rememberSaveable { mutableStateOf(false) }
     var fullScreen by rememberSaveable { mutableStateOf(false) }
 
     // Nothing left to show (queue cleared): leave rather than present an empty player.
@@ -196,13 +197,22 @@ fun NowPlayingScreen(
 
             SeekBar(playback = playback, durationMs = state.durationMs)
             TransportRow(state = state, playback = playback)
-            ExtrasRow(state = state, playback = playback, onOpenEqualizer = onOpenEqualizer, onOpenLyrics = onOpenLyrics)
+            ExtrasRow(
+                state = state,
+                playback = playback,
+                onOpenEqualizer = onOpenEqualizer,
+                onOpenLyrics = onOpenLyrics,
+                onOpenBookmarks = { bookmarksOpen = true },
+            )
         }
     }
     }
 
     if (queueOpen) {
         QueueSheet(state = state, playback = playback, onDismiss = { queueOpen = false })
+    }
+    if (bookmarksOpen) {
+        BookmarksSheet(state = state, playback = playback, onDismiss = { bookmarksOpen = false })
     }
 }
 

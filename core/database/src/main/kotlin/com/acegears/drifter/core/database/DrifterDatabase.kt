@@ -33,8 +33,9 @@ import javax.inject.Singleton
         VideoPlaylistItemEntity::class,
         TrackEditEntity::class,
         AlbumEditEntity::class,
+        BookmarkEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class DrifterDatabase : RoomDatabase() {
@@ -46,6 +47,7 @@ abstract class DrifterDatabase : RoomDatabase() {
     abstract fun exportDao(): ExportDao
     abstract fun videoPlaylistDao(): VideoPlaylistDao
     abstract fun trackEditDao(): TrackEditDao
+    abstract fun bookmarkDao(): BookmarkDao
 
     companion object {
         /** Version 2 adds the lyrics table. Existing data is untouched. */
@@ -119,8 +121,18 @@ abstract class DrifterDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 8 adds the places in tracks the listener asked to keep. Existing data is untouched. */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `track_bookmarks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`track_id` INTEGER NOT NULL, `position_ms` INTEGER NOT NULL, `label` TEXT NOT NULL, `created_at` INTEGER NOT NULL)",
+                )
+            }
+        }
+
         /** Every migration, in order: what a database builder is given. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
 }
 
@@ -155,6 +167,9 @@ object DatabaseModule {
 
     @Provides
     fun provideTrackEditDao(database: DrifterDatabase): TrackEditDao = database.trackEditDao()
+
+    @Provides
+    fun provideBookmarkDao(database: DrifterDatabase): BookmarkDao = database.bookmarkDao()
 
     @Provides
     fun provideVideoPlaylistDao(database: DrifterDatabase): VideoPlaylistDao = database.videoPlaylistDao()

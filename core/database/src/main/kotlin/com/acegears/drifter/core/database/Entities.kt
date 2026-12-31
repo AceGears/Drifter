@@ -71,6 +71,20 @@ data class AlbumEditEntity(
     val title: String,
 )
 
+/**
+ * A place in a track the listener asked to keep, with a name if one was given. Keyed by an
+ * id of its own and found by the track's id, like the rest of what the user did: a rescan
+ * or a file that is away for a while does not remove it.
+ */
+@Entity(tableName = "track_bookmarks")
+data class BookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "position_ms") val positionMs: Long,
+    val label: String,
+    @ColumnInfo(name = "created_at") val createdAtMs: Long,
+)
+
 @Entity(tableName = "favorites")
 data class FavoriteEntity(
     @PrimaryKey @ColumnInfo(name = "track_id") val trackId: Long,
