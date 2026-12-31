@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (563 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (569 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -154,7 +154,8 @@ and looked at (`tools/render-icons.py`).
 | Sleep timer (fades out, then pauses) | Implemented, builds | None | Unverified |
 | A–B repeat | Implemented, builds | None | Unverified |
 | Fade-in and fade-out at play and pause, off to one second (Settings; off by default) | Implemented, builds: the player's volume goes down before a pause takes effect and comes up after Play; Play during the fade turns it round | 7 unit tests. Emulator: PauseFadeTest (2), SettingsTest | When the pause takes effect, what the volume does on the way and after, the screen saying paused from the press, and the setting being kept: verified on an emulator. Unheard |
-| Crossfade (two tracks heard at once), bookmarks, auto-resume | Pending. A fade between tracks without overlap and loudness from ReplayGain tags are built: stage C3 below | — | — |
+| Bookmarks: a place in the playing track kept with an optional name, gone back to, removed (Now Playing → Bookmarks) | Implemented, builds | 6 unit tests. Emulator: BookmarkEndToEndTest, DatabaseTest | Verified on an emulator, Android 10 to 17 (the table and its migration on every version) |
+| Crossfade (two tracks heard at once), auto-resume | Pending. A fade between tracks without overlap and loudness from ReplayGain tags are built: stage C3 below | — | — |
 | Library: tracks, albums, artists, genres, folders | Implemented, builds | None | Unverified |
 | Album artists, composers as browse categories | Pending (data is stored) | — | — |
 | Favorites, recently added | Implemented, builds | None | Unverified |

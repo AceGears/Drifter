@@ -38,7 +38,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 - The UI never touches ExoPlayer; it talks to `PlayerConnection`, which wraps a
   `MediaController` connected to the one `PlaybackService`.
 - MediaStore is the source of truth for files. Room mirrors it for fast grouped queries.
-  User state (favourites, play counts, hidden flags, playlists) is in separate tables keyed
+  User state (favourites, play counts, hidden flags, playlists, bookmarks) is in separate tables keyed
   by track id, so a rescan never destroys it.
 - **A track's picture is the cover in its own file.** Android keeps one picture an
   album, and a folder of songs without an album tag is one album to it: every song of
@@ -89,17 +89,17 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion` + tests |
-| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
+| `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `BookmarkRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `PauseFadePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
-| `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics, `TrackEditDialog` |
+| `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, bookmarks, equalizer, lyrics, `TrackEditDialog` |
 | `:feature:settings` | Android lib | Settings screen, its rows put together with the words each is found by (`SettingsList`), its search |
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
@@ -154,6 +154,13 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   `AudioEdit.kt`, `VideoPlayerControls.kt`, `VideoEditorViewModel.kt`.)
 - Structured concurrency only: `viewModelScope`, or a `SupervisorJob` scope owned by a
   `@Singleton`. No `GlobalScope`.
+- **What must finish once it was asked for** (queueing an export, saving) is started in
+  a view model's or a singleton's scope, never in a screen's `rememberCoroutineScope`
+  or a `LaunchedEffect`: a screen's scope ends with the screen. A screen's scope is
+  for what only serves the screen (an animation, opening what a chooser returned,
+  showing a result). Audited 2026-12-31, all seven screen scopes and every effect:
+  the export start (§16) and the widget settings' Save (§17) were the two that had
+  to change.
 - Errors are handled where they can be explained to the user; nothing is swallowed
   silently. Cancellation is never caught.
 - Comments explain why, or a constraint the code cannot show. No comments that restate code.
@@ -315,6 +322,20 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   `AudioAnalyzer` (pure, `:media:dsp`) owned through `VisualizerTap`. This is audio-thread
   code: no allocation, no locks, no waiting. While no visualizer is on screen only the
   analyser's clock is advanced (`skip`), nothing is analysed. See §15.
+- **Bookmarks.** A place in a track kept with a name if one is given (`track_bookmarks`,
+  database version 8: an id of its own, the track's id, the place, the name, when it
+  was made; `BookmarkRepository` in `:media:library`). `Bookmarks` (pure, tested): a
+  name tidied and kept to 60 characters; the place kept inside the track; called by
+  its name or "At 1:35"; listed in the track's order; a second one within a second
+  of one that is there is refused with the reason, and so is the fifty-first. Now
+  Playing's Bookmarks chip (it counts them) opens a sheet for the track that plays:
+  a field for a name, a button that says the place it will keep, the list; a press
+  on one moves the player there and closes the sheet; Remove asks first. The view
+  model follows the playing track's id (`PlaybackViewModel.bookmarks`). They are
+  user state like favourites: kept by track id, untouched by a rescan, never
+  written into the file. Measured by `BookmarkEndToEndTest` and `DatabaseTest`.
+  Not built: renaming one (remove and add), bookmarks for videos, moving to the
+  next or previous one from the player's own buttons.
 - Lyrics found in a file's tags are stored when the track first plays; imported and typed
   lyrics live in the `lyrics` table. Audio files are never written.
 
@@ -852,7 +873,8 @@ renderer is the music visualizer:
   `updatePeriodMillis` is 0.
 - Settings are per widget instance, in that instance's Glance preferences state
   (`WidgetSettings.from` / `writeTo`). `WidgetConfigActivity` edits them; nothing is applied
-  until Save.
+  until Save, whose two steps (keeping the settings, drawing the widget again) finish
+  also when the screen is closed at that moment (`NonCancellable`).
 - Widgets are created by the system, not Hilt: dependencies come from `WidgetEntryPoint`.
 - **Round corners before Android 12.** Android rounds a widget's corners itself only
   from Android 12 (Glance's `cornerRadius` does nothing before). On Android 8 to 11
@@ -1051,8 +1073,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 126 tests; on Android 8.0
-  and 9 thirty-six are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 128 tests; on Android 8.0
+  and 9 thirty-seven are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -1282,9 +1304,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (563 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 126
-instrumentation tests pass (90 on Android 9 and 86 on 8.0, the rest skipped) and the minified build
+is verified (569 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 128
+instrumentation tests pass (91 on Android 9 and 87 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1345,6 +1367,8 @@ See `documentation/known-limitations.md`.
 | Details are edited in Drifter's database, never written into the music file | "Original media is never modified" is a rule that does not bend; writing tags would also need Android's per-file write request and a tag writer for each format. The price: other apps, and Drifter after a reinstall, show what the file says |
 | An album's name is changed for the whole album, not for one track | An album here is Android's album id, which its artwork follows; a track given another album name would either split its album or lose its artwork. A name kept by album id changes what the album is called and nothing about what it is. The price: one track cannot be moved to another album |
 | Database version 7 with a hand-written migration | Adds `album_edits` without touching existing rows |
+| Database version 8 with a hand-written migration | Adds `track_bookmarks` without touching existing rows. No index: a track's bookmarks are fifty at most and the table a listener's own notes |
+| A bookmark is kept in Drifter's database by the track's id, never written into the file | "Original media is never modified", and it is the listener's note, not the file's content. The price: other apps do not see it, it is lost with a reinstall, and a file that Android gives a new id (moved to another storage) starts without its bookmarks |
 | A preview that has not begun after Play is replaced by a new player, once | Seen twice on one emulator and never explained; a Play button that does nothing is the worst outcome, and a new player given the same project is cheap. The price: it is a remedy for an unknown cause, and a preview that is merely slow to begin (more than six seconds) is started twice |
 | A schema change comes with the code that uses it, not ahead of it | Version 5 could have carried a table for edited track details too; it would have been a table nothing reads. Nothing has been released that a later version 6 would inconvenience: every build is a debug build installed afresh (§28 item 15) |
 | One kind of video list, called a playlist, for the specification's "playlists" and "custom collections" | Both are a named set of videos chosen by hand; a second kind that differed only in having no order would be a second screen for the same thing |
@@ -1440,7 +1464,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12) and a fade at pause and play (§10).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.

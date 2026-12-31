@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 563 unit tests of its
-pure logic; 126 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 569 unit tests of its
+pure logic; 128 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 563, all passing
+## 1. Unit tests: 569, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -26,6 +26,7 @@ tests". In short:
 | Edited track details: an edit laid over a track, the form it starts from, only what differs from the file kept, empty and retyped fields meaning "as in the file", numbers refused in words, long text cut, what was edited said in words; an album's new name laid over its tracks with the album left the same album, and what counts as a new name | 11 |
 | Lyrics, queue and now-playing snapshots, Android Auto ids, shuffle order after an add | 27 |
 | Equalizer and effects maths | 15 |
+| Bookmarks: a name tidied and kept to its length; a place kept inside the track when its length is known; called by its name or its place, and both to a screen reader; listed in the track's order, the older first at one place; a second one within a second of another refused with its reason; no more than fifty a track | 6 |
 | The fade at pause and play: a length kept to the steps offered; a whole fade from one end to the other in its length; a fade caught part-way takes its share; no length or nowhere to go is there at once; the loudness is the level's square and never turns back; a fade only where there is a length and something to hear; the length in words | 7 |
 | The fade between tracks: its curve, when a track follows another, streams announced without sound, sound left untouched where nothing fades | 14 |
 | Loudness from tags: gains and peaks as taggers write them and what is not one, Opus's figures, which figure each mode takes, no turning up past the peak or without one, the limits; the glide from one loudness to another | 20 |
@@ -56,7 +57,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 126, all passing
+## 2. Instrumentation tests on emulators: 128, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -64,17 +65,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 86 | 40 | yes |
-| Android 9 (API 28) | default | 90 | 36 | yes |
-| Android 10 (API 29) | default | 126 | 0 | yes |
-| Android 11 (API 30) | ATD | 126 | 0 | yes |
-| Android 12 (API 31) | ATD | 126 | 0 | yes |
-| Android 13 (API 33) | ATD | 126 | 0 | yes |
-| Android 14 (API 34) | ATD | 126 | 0 | yes |
-| Android 15 (API 35) | ATD | 126 | 0 | yes |
-| Android 16 (API 36) | ATD | 126 | 0 | yes |
-| Android 17 (API 37) | ATD | 126 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 126 | 0 | yes |
+| Android 8.0 (API 26) | default | 87 | 41 | yes |
+| Android 9 (API 28) | default | 91 | 37 | yes |
+| Android 10 (API 29) | default | 128 | 0 | yes |
+| Android 11 (API 30) | ATD | 128 | 0 | yes |
+| Android 12 (API 31) | ATD | 128 | 0 | yes |
+| Android 13 (API 33) | ATD | 128 | 0 | yes |
+| Android 14 (API 34) | ATD | 128 | 0 | yes |
+| Android 15 (API 35) | ATD | 128 | 0 | yes |
+| Android 16 (API 36) | ATD | 128 | 0 | yes |
+| Android 17 (API 37) | ATD | 128 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 128 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -89,7 +90,7 @@ encoded with the emulator's H.264 encoder.
 |---|---|---|
 | `LaunchSmokeTest` | 4 | The app starts; four tabs in the fixed order; each opens its first screen; the open tab survives the screen being rebuilt and the phone being turned |
 | `InstalledAppTest` | 4 | No `INTERNET` permission in Android's record of the installed app; Android refuses the app an internet socket; exactly five components reachable by other apps; one widget registered, with its settings screen, never polling |
-| `DatabaseTest` | 6 | A version 1 database migrated to version 7 with its data, passing Room's schema validation; a version 4 database with a video's saved place and favourite in it migrated to version 7 with that row whole and "no delay", and the new column written by itself; a version 5 database with a favourite in it migrated to version 7, where an edit is kept, replaced whole and removed; a version 6 database with an edited track in it migrated to version 7, where an album's name is kept, replaced and removed by itself; a video playlist keeps its order, is rewritten without gaps, is listed by name, and is deleted without taking another playlist or anything remembered about a video; the export queue's ordering and restart rules |
+| `DatabaseTest` | 7 | A version 7 database gains the bookmarks' table with a named album kept; bookmarks are kept with ids of their own, given in the track's order, and removed one at a time without touching another track's. A version 1 database migrated to version 7 with its data, passing Room's schema validation; a version 4 database with a video's saved place and favourite in it migrated to version 7 with that row whole and "no delay", and the new column written by itself; a version 5 database with a favourite in it migrated to version 7, where an edit is kept, replaced whole and removed; a version 6 database with an edited track in it migrated to version 7, where an album's name is kept, replaced and removed by itself; a video playlist keeps its order, is rewritten without gaps, is listed by name, and is deleted without taking another playlist or anything remembered about a video; the export queue's ordering and restart rules |
 | `PreferencesTest` | 1 | Settings are saved and read back |
 | `PlaybackServiceTest` | 1 | The media service accepts the app and plays nothing unasked |
 | `MusicEndToEndTest` | 6 | A sound on the phone is scanned, shown, found by search, played (the player's position advances), paused (it holds); Now Playing opens; the full-screen visualizer opens in its place (Now Playing's queue button is gone), says why it rests and names what plays, closes with Back and, opened again, with its own button; the queue opens; a widget shows the title and its Play button starts playback. Second: with a fade between tracks of two seconds set, the track is made to follow itself and playback moved near its end; it starts again and goes on playing, without an error, with time passing (the fade itself is not heard by a test). Third: from a search result's menu the track is given a new title and artist; the result shows them; search finds it by the new title and by the new artist; the edit screen says "Edited in Drifter: title and artist."; "As in the file" brings the file's title back and the artist is no longer found. Fourth: the library's own reading of the phone, into a database of the test's, lists the test file; with an edit kept for it (a title and a year) and its row written again, the row has the edited title and year, the file's own artist and length, and sorts by the edited title; without the edit the file's title is back; with a name kept for its album the row carries that name and the same album id, and without it the files' name. Fifth: the tone's album is opened from the Albums tab and given a new name; its heading and the album list show the name, with the track still in it; opened again, the rename screen says it was renamed and "As in the files" brings the files' name back in both places. Sixth: while the tone plays (made to follow itself) it is given a new title from a search result's menu; the player carries the new title, is still playing the one item, without an error and with time passing; "As in the file" gives the player the file's title back, still playing |
@@ -100,6 +101,7 @@ encoded with the emulator's H.264 encoder.
 | `WidgetCornersTest` | 1 | A widget is placed in a host, as a launcher places it, and its views draw themselves into memory. Where the widget is drawn is found first (a host before Android 12 leaves a margin). The background reaches the middle of every edge, solid, and nothing is drawn in the four corners: by Drifter's own rounding on Android 8.0 to 11, by Android's from Android 12. The test and the change went in together: it was not seen to fail on Android 8.0 to 11 before the change |
 | `MissingSoundTest` | 1 | A Music Editor project is saved as the app saves one and its sound file is then moved. Opened from the editor's list, the editor says a sound of the project cannot be used, names the file with its kind and length and offers "Choose the file again"; the saved project is the same after that as before. With the file back where it was the project opens. Android's chooser is not pressed. |
 | `ProjectPictureTest` | 1 | A second of video made by the test, four to three, its four quarters of four brightnesses, is the one clip of a project. The rule names that file and the moment half a second in; the reader gives a picture no larger than asked, in the video's own shape, with the quarters where they were made and as bright (the right file, the right way up and round); and a file that has gone gives no picture and nothing thrown. Needs no media library, so it runs on Android 9 too |
+| `BookmarkEndToEndTest` | 1 | A tone is played, paused and put at twelve seconds. In Now Playing's Bookmarks sheet the button says that place; with a name typed (with stray spaces) it is kept and listed by name and place; the same place again is refused with the reason. At thirty seconds a second one is kept without a name and called by its place. A press on the first closes the sheet and the player is at twelve seconds. Remove asks, naming the bookmark and saying the track is not changed; confirmed, only that one goes and the chip counts one. The app's database then holds one bookmark for that track's id, at thirty seconds. Android 10 and later. |
 | `PauseFadeTest` | 2 | A player of the test's own behind `PauseFadePlayer`, a fade of 0.4 s: a track just loaded starts with the volume untouched; after Pause the player goes on, its volume only going down to nothing, pauses no sooner than 0.35 s later and has its volume back at full; Play is at once, from a volume of nothing, only going up to full; Play straight after Pause never stops the player; with the volume at nothing first a pause is at once and the next volume asked for is the player's; without a length Play and Pause are at once and the volume is never touched. Then in the app, with 0.8 s set (Android 10 and later): a tone is played from the music home and paused on the screen; a second controller hears the app's player go on for at least half a second with its volume below a half on the way, pause, and end at full volume, while the screen says paused from the press and never says Pause again in between; Play on the screen plays again and ends at full volume. |
 | `QueueOrderTest` | 1 | Three sounds on the phone are played from the music home, so that they are the queue, and paused. In the queue's sheet, which says a row can be held and dragged, the first row's arrow puts it second in the player's own order; the third row, held by its name and carried two rows up with injected touches, is then first in the player's order; and letting it go started nothing: the player is still paused on the same track. Skipped on Android 8.0 and 9 |
 | `TrackArtworkTest` | 1 | Three silent MP3 files made by the test are put in one folder: two with covers of their own in their tags (one red, one blue), one without, none naming an album. Read by the library's own classes into a database of the test's, the three are one album to Android; each has a picture address of its own; and what the app's image loader gives for each address (the way every screen loads a picture) is red for the first, blue for the second and nothing for the third. Skipped on Android 8.0 and 9 |

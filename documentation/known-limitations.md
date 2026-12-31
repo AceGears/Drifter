@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 126 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 128 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 36 of the 126
-  tests are skipped and on Android 8.0 40 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 128
+  tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 126 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 128 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -100,6 +100,13 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   but no test has played such a file, no MP3 file itself has been played by a test, and an MP3 whose figures
   are only in its LAME header or an APE tag is not seen. Like the equalizer it works on
   16-bit mono and stereo sound. Nobody has heard it.
+- Bookmarks are for the music player's tracks only (not videos), fifty a track at
+  most. One cannot be renamed (remove it and keep the place again), and the player's
+  own buttons do not step from one to the next. They are kept in Drifter by the
+  track's id: other apps do not see them, they do not survive a reinstall, and a file
+  that Android lists anew under another id starts without them. The place kept is
+  where the screen last knew the player to be, which while playing can be up to
+  half a second behind.
 - The fade at pause and play (Settings, off to one second, off by default) moves the
   player's volume in steps of a hundredth of a second. On the emulators the player
   was seen to go on for the fade's length with its volume going down, to pause, and
