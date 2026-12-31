@@ -221,7 +221,8 @@ class MoreScreensTest {
         val export = compose.onAllNodes(hasText("Export") and hasClickAction()).onLast()
         runCatching { export.performScrollTo() }
         export.performClick()
-        compose.waitFor("the exports list") { shows("Exports and projects") }
+        // By a heading only the exports list has: the editors' homes carry "Exports and projects" too.
+        compose.waitFor("the exports list") { shows("Exports") }
         compose.waitFor("the exported file in the phone's library", timeoutMs = 180_000) {
             TestMedia.findInLibrary(appContext, "video/mp4", "Movies/Drifter", clip).isNotEmpty()
         }

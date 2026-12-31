@@ -88,7 +88,8 @@ class EditAndExportEndToEndTest {
      * happens only once it is complete.
      */
     private fun waitForExportedFile(mimeType: String, folder: String, namePrefix: String): TestMedia.LibraryFile {
-        compose.waitFor("the exports list") { shows("Exports and projects") }
+        // By a heading only the exports list has: the editors' homes carry "Exports and projects" too.
+        compose.waitFor("the exports list") { shows("Exports") }
         compose.waitFor("the exported file in the phone's library", timeoutMs = 120_000) {
             TestMedia.findInLibrary(appContext, mimeType, folder, namePrefix).isNotEmpty()
         }

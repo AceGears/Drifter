@@ -71,7 +71,9 @@ import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import kotlin.math.roundToInt
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Settings for one widget. The launcher opens it when a widget is added and again from the
@@ -158,8 +160,12 @@ private fun WidgetConfigScreen(glanceId: GlanceId, appThemeKey: String?, onCance
                 Button(
                     onClick = {
                         scope.launch {
-                            updateAppWidgetState(context, glanceId) { prefs -> current.writeTo(prefs) }
-                            DrifterWidget().update(context, glanceId)
+                            // Save was pressed: what follows is finished even if this screen is closed
+                            // at that moment, so the widget is never left drawn from half-kept settings.
+                            withContext(NonCancellable) {
+                                updateAppWidgetState(context, glanceId) { prefs -> current.writeTo(prefs) }
+                                DrifterWidget().update(context, glanceId)
+                            }
                             onSaved()
                         }
                     },
