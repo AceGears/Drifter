@@ -8,6 +8,9 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.EditOutput
+import com.acegears.drifter.media.dsp.Level
+import com.acegears.drifter.media.dsp.LevelMeter
+import com.acegears.drifter.media.dsp.LevelTimeline
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.concurrent.thread
@@ -45,9 +48,19 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
     /** Where the preview is, in frames of the edited sound. */
     val position: StateFlow<Long> = _position.asStateFlow()
 
+    private val _level = MutableStateFlow(Level.SILENT)
+
+    /**
+     * How loud what is being heard is: of the block the sound card is in, not of the one just
+     * handed over, falling as a meter's bars do. Silent while nothing plays; clipping heard in
+     * a preview stays said after it until the next one starts or the edit changes.
+     */
+    val level: StateFlow<Level> = _level.asStateFlow()
+
     /** Sets what is played. Changing it stops a preview that is running. */
     fun load(audio: EditSound, edit: AudioEdit) {
         pause()
+        _level.value = Level.SILENT
         this.audio = audio
         this.edit = edit
         _position.value = _position.value.coerceIn(0, edit.frames)
@@ -73,6 +86,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
         if (end - start <= 0) return
         if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
         stopRequested = false
+        _level.value = Level.SILENT
         _isPlaying.value = true
         worker = thread(name = "drifter-edit-preview") { playLoop(audio, edit, start, end, loopFrom) }
     }
@@ -114,6 +128,8 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                 val playLoop = if (loopFrom >= 0) speed.toOutput(loopFrom) else -1L
                 var position = speed.toOutput(start)
                 var written = 0L
+                val handedOver = LevelTimeline()
+                var shown = Level.SILENT
                 track.play()
                 while (!stopRequested) {
                     if (position >= playEnd) {
@@ -129,6 +145,10 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                     // What has been handed over is ahead of what has been heard by the buffer's length.
                     val unheard = (written - track.playbackHeadPosition.toLong()).coerceIn(0, written)
                     _position.value = speed.toSource(position - unheard).coerceAtLeast(if (loopFrom >= 0) minOf(start, loopFrom) else start)
+                    // The meter shows the block that is being heard; this loop comes round once a block.
+                    handedOver.add(written, LevelMeter.measure(block, got, edit.channels))
+                    shown = LevelMeter.settle(shown, handedOver.at(written - unheard), got * 1000L / edit.sampleRate)
+                    _level.value = shown
                 }
                 if (!stopRequested) {
                     // Let what is still in the buffer be heard before closing.
@@ -158,6 +178,7 @@ class EditPlayer @Inject constructor(@param:ApplicationContext private val conte
                 // Already stopped.
             }
             opened?.release()
+            _level.value = Level.SILENT.copy(clipped = _level.value.clipped)
             _isPlaying.value = false
         }
     }

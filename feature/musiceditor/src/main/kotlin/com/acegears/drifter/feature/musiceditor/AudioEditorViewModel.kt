@@ -22,6 +22,7 @@ import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.WaveformPeaks
 import com.acegears.drifter.media.dsp.EffectSettings
+import com.acegears.drifter.media.dsp.Level
 import com.acegears.drifter.media.export.DecodeResult
 import com.acegears.drifter.media.export.DecodedAudio
 import com.acegears.drifter.media.export.EditPlayer
@@ -102,6 +103,9 @@ class AudioEditorViewModel @Inject constructor(
 
     val isPlaying: StateFlow<Boolean> = player.isPlaying
     val position: StateFlow<Long> = player.position
+
+    /** How loud the preview is where it is being heard. */
+    val level: StateFlow<Level> = player.level
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()

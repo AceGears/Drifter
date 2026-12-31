@@ -436,6 +436,7 @@ private fun Workspace(
             OutlinedButton(onClick = viewModel::selectAll) { Text("Select all") }
             OutlinedButton(onClick = viewModel::clearSelection, enabled = ui.hasSelection) { Text("Select none") }
         }
+        PreviewLevel(viewModel)
         ui.busy?.let { Text("$it…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = Spacing.lg)) }
 
         ToolTitle("Cut and arrange")
