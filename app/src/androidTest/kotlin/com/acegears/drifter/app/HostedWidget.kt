@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -52,6 +54,25 @@ internal class HostedWidget private constructor(private val host: AppWidgetHost,
             if (pressed || System.currentTimeMillis() >= deadline) return pressed
             Thread.sleep(250)
         }
+    }
+
+    /**
+     * The widget as it is drawn, at the size it was placed at. Drawn by the views themselves
+     * into memory: what Android 12 and later round off at a widget's corners is done by the
+     * screen's own drawing and is not in this picture.
+     */
+    fun picture(): Bitmap {
+        var drawn: Bitmap? = null
+        instrumentation.runOnMainSync {
+            // What the widget's app sent since the view was placed has not been laid out: nothing lays out a view that is on no screen.
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(view.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(view.height, View.MeasureSpec.EXACTLY),
+            )
+            view.layout(0, 0, view.width, view.height)
+            drawn = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        return drawn!!
     }
 
     fun remove() {

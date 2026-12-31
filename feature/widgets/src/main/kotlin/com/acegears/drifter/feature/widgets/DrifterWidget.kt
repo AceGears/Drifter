@@ -1,11 +1,18 @@
 package com.acegears.drifter.feature.widgets
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -47,6 +54,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.acegears.drifter.core.common.NowPlayingSnapshot
+import com.acegears.drifter.core.common.WidgetPlate
 import com.acegears.drifter.core.model.RepeatMode
 
 class DrifterWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -99,12 +107,38 @@ private enum class WidgetLayout { COMPACT, BAR, SQUARE, EXPANDED, IMMERSIVE }
 private fun WidgetFrame(colors: WidgetColors, corners: WidgetCorners, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-    var modifier = GlanceModifier
-        .fillMaxSize()
-        .background(ColorProvider(colors.background))
-        .cornerRadius(corners.radiusDp.dp)
+    // Android rounds a widget's corners itself from Android 12. Before that it cannot, so
+    // there the background is a picture of the rounded shape in the widget's own colour,
+    // laid under everything else, in the place of a background colour.
+    val plate = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && corners.radiusDp > 0
+    var modifier = GlanceModifier.fillMaxSize()
+    if (!plate) modifier = modifier.background(ColorProvider(colors.background)).cornerRadius(corners.radiusDp.dp)
     if (launch != null) modifier = modifier.clickable(actionStartActivity(launch))
-    Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (plate) {
+            val size = LocalSize.current
+            val density = context.resources.displayMetrics.density
+            val picture = remember(size, corners, colors.background, density) {
+                roundedPlate(WidgetPlate.of(size.width.value, size.height.value, corners.radiusDp, density), colors.background.toArgb())
+            }
+            Image(
+                provider = ImageProvider(picture),
+                contentDescription = null,
+                // Stretched to the widget: its place on the home screen may be larger than the size this layout was chosen for.
+                contentScale = ContentScale.FillBounds,
+                modifier = GlanceModifier.fillMaxSize(),
+            )
+        }
+        content()
+    }
+}
+
+/** [plate] drawn in one colour, see-through outside its corners. */
+internal fun roundedPlate(plate: WidgetPlate, argb: Int): Bitmap {
+    val picture = Bitmap.createBitmap(plate.width, plate.height, Bitmap.Config.ARGB_8888)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb }
+    Canvas(picture).drawRoundRect(RectF(0f, 0f, plate.width.toFloat(), plate.height.toFloat()), plate.radius, plate.radius, paint)
+    return picture
 }
 
 /** Nothing has been played yet: say so, and let a tap open the app. */
