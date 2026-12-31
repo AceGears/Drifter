@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 556 unit tests of its
-pure logic; 123 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 563 unit tests of its
+pure logic; 126 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 556, all passing
+## 1. Unit tests: 563, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -26,6 +26,7 @@ tests". In short:
 | Edited track details: an edit laid over a track, the form it starts from, only what differs from the file kept, empty and retyped fields meaning "as in the file", numbers refused in words, long text cut, what was edited said in words; an album's new name laid over its tracks with the album left the same album, and what counts as a new name | 11 |
 | Lyrics, queue and now-playing snapshots, Android Auto ids, shuffle order after an add | 27 |
 | Equalizer and effects maths | 15 |
+| The fade at pause and play: a length kept to the steps offered; a whole fade from one end to the other in its length; a fade caught part-way takes its share; no length or nowhere to go is there at once; the loudness is the level's square and never turns back; a fade only where there is a length and something to hear; the length in words | 7 |
 | The fade between tracks: its curve, when a track follows another, streams announced without sound, sound left untouched where nothing fades | 14 |
 | Loudness from tags: gains and peaks as taggers write them and what is not one, Opus's figures, which figure each mode takes, no turning up past the peak or without one, the limits; the glide from one loudness to another | 20 |
 | Colours: artwork accents, chosen accents on every theme | 11 |
@@ -55,7 +56,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 123, all passing
+## 2. Instrumentation tests on emulators: 126, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -63,17 +64,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 84 | 39 | yes |
-| Android 9 (API 28) | default | 88 | 35 | yes |
-| Android 10 (API 29) | default | 123 | 0 | yes |
-| Android 11 (API 30) | ATD | 123 | 0 | yes |
-| Android 12 (API 31) | ATD | 123 | 0 | yes |
-| Android 13 (API 33) | ATD | 123 | 0 | yes |
-| Android 14 (API 34) | ATD | 123 | 0 | yes |
-| Android 15 (API 35) | ATD | 123 | 0 | yes |
-| Android 16 (API 36) | ATD | 123 | 0 | yes |
-| Android 17 (API 37) | ATD | 123 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 123 | 0 | yes |
+| Android 8.0 (API 26) | default | 86 | 40 | yes |
+| Android 9 (API 28) | default | 90 | 36 | yes |
+| Android 10 (API 29) | default | 126 | 0 | yes |
+| Android 11 (API 30) | ATD | 126 | 0 | yes |
+| Android 12 (API 31) | ATD | 126 | 0 | yes |
+| Android 13 (API 33) | ATD | 126 | 0 | yes |
+| Android 14 (API 34) | ATD | 126 | 0 | yes |
+| Android 15 (API 35) | ATD | 126 | 0 | yes |
+| Android 16 (API 36) | ATD | 126 | 0 | yes |
+| Android 17 (API 37) | ATD | 126 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 126 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -99,10 +100,11 @@ encoded with the emulator's H.264 encoder.
 | `WidgetCornersTest` | 1 | A widget is placed in a host, as a launcher places it, and its views draw themselves into memory. Where the widget is drawn is found first (a host before Android 12 leaves a margin). The background reaches the middle of every edge, solid, and nothing is drawn in the four corners: by Drifter's own rounding on Android 8.0 to 11, by Android's from Android 12. The test and the change went in together: it was not seen to fail on Android 8.0 to 11 before the change |
 | `MissingSoundTest` | 1 | A Music Editor project is saved as the app saves one and its sound file is then moved. Opened from the editor's list, the editor says a sound of the project cannot be used, names the file with its kind and length and offers "Choose the file again"; the saved project is the same after that as before. With the file back where it was the project opens. Android's chooser is not pressed. |
 | `ProjectPictureTest` | 1 | A second of video made by the test, four to three, its four quarters of four brightnesses, is the one clip of a project. The rule names that file and the moment half a second in; the reader gives a picture no larger than asked, in the video's own shape, with the quarters where they were made and as bright (the right file, the right way up and round); and a file that has gone gives no picture and nothing thrown. Needs no media library, so it runs on Android 9 too |
+| `PauseFadeTest` | 2 | A player of the test's own behind `PauseFadePlayer`, a fade of 0.4 s: a track just loaded starts with the volume untouched; after Pause the player goes on, its volume only going down to nothing, pauses no sooner than 0.35 s later and has its volume back at full; Play is at once, from a volume of nothing, only going up to full; Play straight after Pause never stops the player; with the volume at nothing first a pause is at once and the next volume asked for is the player's; without a length Play and Pause are at once and the volume is never touched. Then in the app, with 0.8 s set (Android 10 and later): a tone is played from the music home and paused on the screen; a second controller hears the app's player go on for at least half a second with its volume below a half on the way, pause, and end at full volume, while the screen says paused from the press and never says Pause again in between; Play on the screen plays again and ends at full volume. |
 | `QueueOrderTest` | 1 | Three sounds on the phone are played from the music home, so that they are the queue, and paused. In the queue's sheet, which says a row can be held and dragged, the first row's arrow puts it second in the player's own order; the third row, held by its name and carried two rows up with injected touches, is then first in the player's order; and letting it go started nothing: the player is still paused on the same track. Skipped on Android 8.0 and 9 |
 | `TrackArtworkTest` | 1 | Three silent MP3 files made by the test are put in one folder: two with covers of their own in their tags (one red, one blue), one without, none naming an album. Read by the library's own classes into a database of the test's, the three are one album to Android; each has a picture address of its own; and what the app's image loader gives for each address (the way every screen loads a picture) is red for the first, blue for the second and nothing for the third. Skipped on Android 8.0 and 9 |
 | `BackdropTest` | 3 | Three picture files made by the test (bright, dark, half white and half black) are read by the app's loader (a copy 256 across gives the samples); for each of the twelve themes the picture that fights its text gets at least half the shade, the one that suits it at most a fifth, the half-and-half one about as much as the worse; each is drawn at its shade over the theme's background into a picture of the test's own, and at every point drawn both texts have at least 4.5 and the accent at least 3, and no point is see-through. A picture of three upright bands fills a square area with its middle band, unstretched, and with all of the shade nothing of it is left. A file 3000 across is read at 600 to 1500 in its own shape; a file that is not there and a file of words are not read, and Settings' own question about them gets the same answer |
-| `SettingsTest` | 11 | Settings' search: a word of a description in capitals and a part of a name find that one setting under its heading, with no other heading; the name of one choice finds the whole setting, every choice and its note; words no setting has are said back with an offer of the whole list, which brings it; the field's own button clears it; and Settings opened again shows everything. The look in use is saved under a name typed into the dialog and is marked as the one in use; with another theme and the largest text size chosen it is no longer marked; taking it up brings the first theme and the phone's text size back together; it is renamed, then deleted after a question that says the picture's file is not touched, and the look in use stays as it was. With "Largest (130 %)" chosen for Drifter's text size the words of a row are at least 1.15 times as high as before, still so and still chosen after a rebuild, and exactly as high as before once put back; the Background picture row says none is chosen and offers to choose one, with nothing to remove; with the Cybernetic theme chosen through Settings, the screen behind the Music Editor's home is read as a picture: switching "Theme ambience" off changes more than a hundredth of the screen's points, and switching it on again gives the first picture back (fewer than a tenth as many points differ); the switch starts on, is switched off, is still off after a rebuild, and is switched on again; tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
+| `SettingsTest` | 12 | Settings' search: a word of a description in capitals and a part of a name find that one setting under its heading, with no other heading; the name of one choice finds the whole setting, every choice and its note; words no setting has are said back with an offer of the whole list, which brings it; the field's own button clears it; and Settings opened again shows everything. The look in use is saved under a name typed into the dialog and is marked as the one in use; with another theme and the largest text size chosen it is no longer marked; taking it up brings the first theme and the phone's text size back together; it is renamed, then deleted after a question that says the picture's file is not touched, and the look in use stays as it was. With "Largest (130 %)" chosen for Drifter's text size the words of a row are at least 1.15 times as high as before, still so and still chosen after a rebuild, and exactly as high as before once put back; the Background picture row says none is chosen and offers to choose one, with nothing to remove; with the Cybernetic theme chosen through Settings, the screen behind the Music Editor's home is read as a picture: switching "Theme ambience" off changes more than a hundredth of the screen's points, and switching it on again gives the first picture back (fewer than a tenth as many points differ); the switch starts on, is switched off, is still off after a rebuild, and is switched on again; tab labels off and on take effect at once and survive a rebuild; a performance mode is chosen and remembered; high contrast is switched on, survives a rebuild with the app still drawing, and is switched off; the fade between tracks is set to four seconds by its slider, is still four after a rebuild, and is set back; the fade at pause and play is set to a quarter of a second by its slider, is still so after a rebuild, and is set back; "Every track equally loud" is chosen, is still chosen after a rebuild, and is set back |
 | `LoudnessTagsTest` | 3 | Two FLAC files made in the test hold the same tone; one is tagged as 12 dB too loud. Played one after the other through the music player's own sound path, with "every track equally loud" the tagged one is heard at a quarter of the level (within 0.012 of 0.092) and the untagged one after it as recorded (0.366); with the setting off both are heard as recorded. Third: the same figures written as an ID3 tag in front of the file (the kind MP3 files carry, names in lower case) turn the track down to the same quarter. Skipped on Android 8.0, where the player has no FLAC decoder |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextWithMediaTest` | 2 | At 200 % font size, with a sound open: Now Playing, the queue, the equalizer (switched on), the lyrics and the sound editor; with a video open: the video player paused, its speed, subtitle and sleep-timer sheets, the Video Editor with a clip selected and each of its six panels. Each is scrolled through without touches; none of Drifter's own text may be cut off (a track's artist line and the test's file names may), and every screen must have been reached |
@@ -158,7 +160,7 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 | FLAC test on Android 8.0, three runs | That Android's encoder gives the sound without the block that must open the file; that Android opens no FLAC file whose description is marked as the last block; and the encoder never gives the last, shorter block of the sound (1570 frames were missing from the test's half second) | Drifter writes the opening itself from the first frame's heading, ending in an empty padding block, and writes the end of the sound itself as uncompressed blocks. The test passes there now: every sample comes back |
 | Second-sound test on the small screen, first run | The press on Level did nothing: the message saying the sound had been put under lay over the foot of the screen, where that button is, and under the tests it stayed (Android keeps messages up longer while an accessibility service is connected) | A real nuisance for someone using such a service on a small phone, so adding a sound no longer shows a message: what the edit is made of and what is under it, with any conversion, is said in the editor's own lines, which stay |
 | Preferences test on Android 14, once (2026-12-30) | "Nothing else moved" was false: between the test's two readings the app itself had cleared the saved "now playing" (the player saving a moment after an earlier test emptied its queue). And because that setting holds a character XML refuses, Gradle could not read its own results, so the job seemed to have run nothing | A fault in the test, not the app: it now leaves out the two settings the running app writes. The summary script takes such characters out, so a failure like this is shown as one failure |
-| Export-after-leaving test, small screen, once (2026-12-29) | A video export started before pressing Home had not arrived in the library three minutes later. The same build's job, run again, passed in five seconds, as did every run before and the other nine emulators in that run | **Cause unknown.** Nothing in that change touched video export. Recorded, not explained: if it comes back, the export service's start as the app leaves the screen is where to look |
+| Export-after-leaving test: small screen once (2026-12-29), Android 12 and 14 in one run (2026-12-31) | A video export started before pressing Home had not arrived in the library three minutes later | **Found and fixed (2026-12-31).** The screen queued the export in its own coroutine scope, and under the tests' rule a screen's coroutines only run while the test looks at the screen. The test waited for words that another tab's home also carries; when that home happened to be composed, the wait ended before the export was queued and the test never looked again. Made to leave straight after the press, the test failed on all eight emulators it finished on (the exports list held no row for the export, and no service ran). The export is now queued from the view model's scope, which also keeps it when a person leaves the screen in the moment the project is saved |
 | Tempo test on the small screen | The press on Tempo did nothing: scrolling to a button in a sideways row does not scroll the page it is in | The test scrolls the page first. Not a fault in the app: a person scrolls |
 | `LargeTextTest` on a 320 dp screen | At the largest font size two tab labels were cut again | Labels step down until the widest fits |
 | Merged-manifest check (toolchain upgrade) | Media3 1.11 adds an exported activity for Android's Bluetooth | Kept: only the system can start it; listed with its reason |

@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (556 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (563 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -153,7 +153,8 @@ and looked at (`tools/render-icons.py`).
 | Play history (recently played, most played) | Implemented, builds | None | Unverified |
 | Sleep timer (fades out, then pauses) | Implemented, builds | None | Unverified |
 | A–B repeat | Implemented, builds | None | Unverified |
-| Crossfade (two tracks heard at once), fade-in/out on play and pause, bookmarks, auto-resume | Pending. A fade between tracks without overlap and loudness from ReplayGain tags are built: stage C3 below | — | — |
+| Fade-in and fade-out at play and pause, off to one second (Settings; off by default) | Implemented, builds: the player's volume goes down before a pause takes effect and comes up after Play; Play during the fade turns it round | 7 unit tests. Emulator: PauseFadeTest (2), SettingsTest | When the pause takes effect, what the volume does on the way and after, the screen saying paused from the press, and the setting being kept: verified on an emulator. Unheard |
+| Crossfade (two tracks heard at once), bookmarks, auto-resume | Pending. A fade between tracks without overlap and loudness from ReplayGain tags are built: stage C3 below | — | — |
 | Library: tracks, albums, artists, genres, folders | Implemented, builds | None | Unverified |
 | Album artists, composers as browse categories | Pending (data is stored) | — | — |
 | Favorites, recently added | Implemented, builds | None | Unverified |
@@ -876,7 +877,7 @@ is all that is known.
 | Change | Implementation | Testing | Verification |
 |---|---|---|---|
 | Deprecated APIs replaced (sliders, tab rows, queue sheet, test rules, the export engine's hand-over to Transformer, two Media3 overrides) | One slider wrapper and one range-slider wrapper in the design system; the rest in place | Every existing test, on ten emulators | 0 compiler warnings (were 50); all tests pass (run 52566394871; see `testing-report.md`). Sliders, tab rows and the queue sheet themselves are opened by few tests: **implemented, builds**, except where a test passes through them |
-| An export goes on after leaving the app | (Already so: a foreground service) | New test: Export, then Home, then the file is looked for in the library | **Verified on emulators**, Android 10 to 17 |
+| An export goes on after leaving the app | A foreground service; the export is queued from the view model's scope, so it does not need the screen it was asked from (2026-12-31: it did, and was lost when the screen stood still) | Test: Export, Home at once, nothing of the screen looked at again, then the file is looked for in the library | **Verified on emulators**, Android 10 to 17 |
 | Why exports failed on Android 17 in the engine's tests | They were built declaring Android 17; they now declare 16, as the app does | Three temporary tests told the causes apart, then were removed | All 38 tests pass on the Android 17 emulator. Raising the app's target to Android 17 is **blocked**: it brings a decoder failure not yet understood |
 | An export failure carries the encoder library's own words | `ExportOutcome.Failed.technical` | Used by the tests' messages | Not shown, stored or logged |
 | CI steadier | Wrapper download timeout 60 s; the emulator's install is retried | Two jobs had failed on downloads | Seen to pass since; a download can still fail |

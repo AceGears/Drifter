@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 123 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 126 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 35 of the 123
-  tests are skipped and on Android 8.0 39 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 36 of the 126
+  tests are skipped and on Android 8.0 40 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 123 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 126 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -100,6 +100,15 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   but no test has played such a file, no MP3 file itself has been played by a test, and an MP3 whose figures
   are only in its LAME header or an APE tag is not seen. Like the equalizer it works on
   16-bit mono and stereo sound. Nobody has heard it.
+- The fade at pause and play (Settings, off to one second, off by default) moves the
+  player's volume in steps of a hundredth of a second. On the emulators the player
+  was seen to go on for the fade's length with its volume going down, to pause, and
+  to come up again from silence at Play; **nobody has heard it**, so whether the
+  steps can be heard, or a click at either end, is not known. A pause takes effect
+  one fade later than it was asked for. It does not apply when another app takes the
+  sound, when headphones are unplugged, at the sleep timer's end (which has its own
+  fade) or to a track that is only now being loaded. For a second and a half after
+  Pause is pressed in Drifter the screens say "paused" whatever the player does.
 - The fade between tracks (Settings, 0 to 12 seconds) is a fade out and a fade in: the
   ending track goes down, then the next comes up. The two are never heard at once, so
   it is not what is usually called a crossfade. Its curve and its rules are tested as
@@ -501,10 +510,6 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   library. A sound project made from a picked file or a recording, and any project
   whose source has gone, shows its sign. The pictures are read from the files each
   time a list is first shown; how long that takes on a phone is not measured.
-- Once, on the small-screen emulator, a video export started just before leaving the app
-  had not arrived three minutes later; the same build passed when run again, and it has
-  passed every other time on every emulator. The cause is not known, so it may happen on
-  a phone: an export that seems stuck can be cancelled and started again from Exports.
 - The Video Editor's preview has failed by itself on emulators, about one test run in
   ten, after several edits in a row: nothing moving after Play (Android 10, twice), the
   player reporting that it gave up waiting (Android 10) and a failure to draw the

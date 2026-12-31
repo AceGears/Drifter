@@ -94,9 +94,9 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
-| `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
+| `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `PauseFadePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, equalizer, lyrics, `TrackEditDialog` |
@@ -264,6 +264,31 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   "follows" is decided against the last stream that carried sound. Sound that needs
   neither effects nor a fade still passes bit for bit. Fades are in the track's own
   time: at another playback speed they are heard shorter or longer.
+- **Fade at pause and play** (Settings, off to one second; off by default). `PlayFade`
+  (pure, `:media:dsp`, tested): a level that moves in a straight line with the clock,
+  the loudness its square, and a fade caught part-way turns round from where it is
+  and takes only its share of the length. It is **the player's volume**, not gain in
+  the audio processor: sound in the processors is heard up to a second later, so a
+  fade made there would come after its pause. `PauseFadePlayer` (a `ForwardingPlayer`
+  round `ShuffleAwarePlayer`; it is what the session is given) moves the volume on
+  the player's thread every 10 ms: at a pause the sound goes down and the player is
+  paused when it is silent, with the volume put back straight after; Play in the
+  middle of a track starts from silence and comes up; Play while the sound is going
+  down turns it round and the player never stops. A track that is only now being
+  loaded (chosen, skipped to) starts full; nothing fades where nothing is heard
+  (loading, or the volume already at nothing, as the sleep timer leaves it). The
+  volume asked for through the session is kept apart (`getVolume` says that one),
+  and **whenever no fade runs the player's volume is exactly that volume**. Only
+  what comes through the session fades (screens, widget, notification, headset
+  button); what ExoPlayer does itself (another app takes the sound, headphones
+  pulled out) and what the service asks of the player directly is at once.
+  **The screens say "paused" from the press**: a controller says paused at once by
+  itself and is then told the player still plays, which would flip the button
+  twice. `PlayerConnection` therefore takes a pause it asked for as done for 1.5 s
+  (`shownPlaying`), publishes again when that is over, and forgets it at any Play it
+  asks for; a second press in that time means Play. The widget and the
+  notification follow the player itself and change once, when it has stopped.
+  Measured by `PauseFadeTest`. Nobody has heard it.
 - **Loudness between tracks (ReplayGain).** Off, every track equally loud, or every
   album (`GainMode`, Settings). `ReplayGain` (pure, `:media:dsp`, tested) reads the
   figures a tagging program wrote (track and album gain and peak; Opus's R128 gains,
@@ -769,6 +794,13 @@ renderer is the music visualizer:
   2 MB cache in memory). **Nothing is kept in the project or beside it and nothing
   is written**: a source that has gone gives no picture and the sign stands in. The
   still is the file's picture: a clip's turn, flip and crop are not in it.
+- **An export is started from the view model's scope** (`ExportSetupViewModel.export`,
+  `AudioEditorViewModel.export`, each with a callback for the screen), never from a
+  screen's `rememberCoroutineScope`: before it is queued the project is saved, which
+  can take most of a second, and a screen's scope ends when the screen is left. If
+  Android refuses the service (`ExportRepository.startService`: from Android 12 an app
+  out of sight for more than a few seconds may not start one) the export is marked
+  interrupted with the reason instead of left waiting.
 - Exporting: `ExportRepository.enqueue` stores the request (the project as JSON, the file
   name, an optional destination document) as a `QUEUED` row in the `exports` table and
   starts `ExportService`. The service (foreground; `mediaProcessing` on Android 15+,
@@ -1019,8 +1051,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 123 tests; on Android 8.0
-  and 9 thirty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 126 tests; on Android 8.0
+  and 9 thirty-six are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -1072,6 +1104,10 @@ Rules learnt in the phase 13 audit:
     `drifter.db` (same migrations), opened once the app has its database open, used for
     one write and closed (`VideoEndToEndTest`, the subtitle file). A video paused by the
     test cannot end under it, and a paused player keeps its controls on screen.
+  - What the app's own player does with its volume is heard by a `MediaController` of
+    the test's that stays connected and listens (`onVolumeChanged`); whether it has
+    paused is read from that controller too, not from one that asked for the pause
+    (a controller says "paused" by itself the moment it asks) (`PauseFadeTest`).
   - A saved project for a test is written with a `ProjectStore` of the test's own (it
     is the app's folder; an editor's home reads the folder when its tab is opened)
     and deleted by its id; its sound can be a `file:` address in the app's cache, so
@@ -1119,9 +1155,23 @@ Rules learnt in the phase 13 audit:
   - A test that compares all of `UserPreferences` must leave out what the running app
     writes by itself (`nowPlayingSnapshot`, `queueSnapshot`): the player saves them a
     moment after an earlier test ends (`PreferencesTest` failed once on that).
-  - `aVideoExportGoesOnAfterLeavingTheApp` failed once on the small screen (no file after
-    three minutes) and passed when the job was run again; cause unknown. A second time
-    is a defect to find, not a job to re-run. `theClipToolsChangeTheClipAndWhatIsExported` did fail a second time, on Android
+  - **After a test's last look at the screen, the screen's own coroutines stand still.**
+    The tests' rule (Compose's v2) runs a composition's coroutines on a
+    `StandardTestDispatcher`: what a screen starts with `rememberCoroutineScope` or a
+    `LaunchedEffect` only goes on while the test looks at the screen (`waitFor`, a
+    click, an assertion). View models, services and `Dispatchers.Main` are not
+    affected. This is what `aVideoExportGoesOnAfterLeavingTheApp` failed on: once on
+    the small screen, then on Android 12 and 14 in one run (no file after three
+    minutes). The screen queued the export in its own scope, and the test waited for
+    the words "Exports and projects", which the editors' homes carry too: when a
+    neighbouring tab's home happened to be composed the wait was over at once, the
+    test pressed Home and polled the library without looking again, and the export
+    was never queued (the exports list held no row for it; the test says so now).
+    The test now leaves straight after the press; in that form it failed on every
+    emulator it ran on until the export was started from the view model's scope
+    (§16). **A wait for words that another screen also carries proves nothing**:
+    wait for something only the awaited screen has.
+  - `theClipToolsChangeTheClipAndWhatIsExported` did fail a second time, on Android
     10 again and in the same way (the preview had not started 90 s after Play, in builds
     that did not touch the editor; about one run in ten). It then failed a third and fourth time
     with the watch in place, and this time with an error on screen: `ERROR_CODE_TIMEOUT`
@@ -1232,9 +1282,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (556 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 123
-instrumentation tests pass (88 on Android 9 and 84 on 8.0, the rest skipped) and the minified build
+is verified (563 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 126
+instrumentation tests pass (90 on Android 9 and 86 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1343,6 +1393,9 @@ See `documentation/known-limitations.md`.
 | A project's picture is worked out and read each time it is listed, never stored | A project stays a small text file that refers to its sources, nothing has to be kept in step when a clip is trimmed or replaced, and nothing is left behind when a project is deleted. The price: a file is opened for each project when a list is first shown (two at a time, then from memory), and a project whose source has gone has only its sign |
 | Before Android 12 the widget's rounded background is a picture drawn by Drifter, not a tinted shape | The picture carries the exact colour and opacity the widget's settings ask for; a tint laid on a shape through a widget's views cannot be see-through there. The price: a picture is sent with every update of the widget on those versions, and where the widget's place is larger than the size its layout was chosen for, the corners are stretched with it |
 | A sound project takes a file chosen again only if it decodes to exactly the rate, channels and frames the edit was made from | An edit counts frames in its files: a sound that is nearly the same would move every cut without saying so, and "original media is never modified" leaves no way to make it fit. The price: a file that was re-encoded, trimmed or re-tagged into another length cannot be taken, and two different sounds of exactly the same kind and length cannot be told apart |
+| An export is queued from the view model's scope, with a callback to the screen | Pressing Export is a promise; the screen that took the press may be gone a moment later, and with it anything running in its scope. The price: the view model calls back into a screen that may have left, so the callback may only change state that outlives the screen |
+| The fade at pause and play is the player's volume moved by the clock, in the player the session is given | The audio processors work on sound up to a second before it is heard, so only the volume can fade what is heard now; in a wrapper it reaches every pause that is asked for and none the player makes itself. The price: the volume changes in steps of a hundredth of a second, not sample by sample, and a pause takes effect one fade later than it was asked |
+| The screens say "paused" from the press, for a second and a half, whatever the player says | The button must not flip back while the sound goes down, and a second press must mean Play. The price: if something else starts the music again within that time, the screens say so only when it is over |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1387,7 +1440,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12).
+a sound project's moved file can be chosen again (§12) and a fade at pause and play (§10).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1395,7 +1448,7 @@ a sound project's moved file can be chosen again (§12).
    microphone, camera, launchers, and everything judged by eye and ear).
 3. Done 2026-12-29: toolchain at current stable (§5, §6), deprecated APIs replaced. Left
    from it: Kotlin 2.5; Room 3; targetSdk 37, blocked on the decoder failure in §6.
-4. Phase 5 leftovers (play next under shuffle, saved pitch and a fade between tracks are done): a crossfade in which two tracks are heard at once, play/pause fades, parametric EQ (loudness from ReplayGain tags is done; measuring untagged files is not), virtual
+4. Phase 5 leftovers (play next under shuffle, saved pitch, a fade between tracks and a fade at pause and play are done): a crossfade in which two tracks are heard at once, parametric EQ (loudness from ReplayGain tags is done; measuring untagged files is not), virtual
    surround, per-output presets, Now Playing swipe gestures, carousel fine-tuning settings.
 5. Phase 6 leftovers: Android Auto voice search; smoother widget progress (rounded
    widget corners on Android 8–11 are done); widget layout thresholds tuned on real
