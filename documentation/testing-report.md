@@ -4,8 +4,8 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 
 ## In one paragraph
 
-Drifter is tested in three ways, all automatic, all on every push: 581 unit tests of its
-pure logic; 129 instrumentation tests that start the real app and use it, on emulators of
+Drifter is tested in three ways, all automatic, all on every push: 589 unit tests of its
+pure logic; 130 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -13,7 +13,7 @@ nothing about its performance has been measured.** What the tests prove is that 
 happen; not that they look, sound or feel right, and not that they happen on real
 hardware.
 
-## 1. Unit tests: 581, all passing
+## 1. Unit tests: 589, all passing
 
 Run by `./gradlew :core:common:test :media:dsp:test` in CI (Kotlin 2.4.21) and by
 `tools/verify-pure.sh` without Gradle (Kotlin 2.0.21). They cover the logic that needs no
@@ -47,6 +47,7 @@ tests". In short:
 | Saved looks: a name tidied and kept to its length; a name that is empty or taken refused with its reason, a look's own name allowed; a name that is offered always free; looks added, renamed and removed, nothing changed by a name that cannot be used or a place that is not there; no more than twelve; the look in use found, every part counting; a picture's access given back only when neither the background nor a saved look refers to it; the list back from its text as it was; damaged text giving what can be read and never failing; too many or twice-named looks repaired on reading | 10 |
 | The search in Settings: nothing typed finds everything; capitals, accents and the signs between words make no difference; every word must be found, in any order, a part of a word is enough; a word typed twice counts once; the field kept to one line of sixty characters; the words said when nothing is found; a setting found shown under its heading and headings with nothing found left out; rows that belong together found and shown together; a heading's own word finds everything under it; words of two different settings find neither | 13 |
 | The widget's rounded background before Android 12: drawn as fine as the screen up to two points a dp; a large one no more than 400 points on its longer side; the corners never more than half the shorter side, none for a radius of nothing; always a size, whatever it is given | 4 |
+| One picture at a time on a video project's timeline: in one plain clip the file's own frame, place for place the player's rule; thirty a second for a file that does not say; a clip that begins inside a frame; a frame at twice and at half the speed; across a join to the next clip's first picture and back to the last of the one before; each clip at its own file's rate; the stops at the first and the last picture and a project without clips; stepping through a project at six rates and five speeds visits every picture once, always moves, and comes back the same way | 8 |
 | Markers in a sound: a name tidied and kept to its length; kept inside the sound, in order, one to a frame, a hundred at most; a second one at a place and the hundred-and-first refused with the reason; what a cut, an insertion and a reversal do to them (a marker goes with the sound that begins at it); the one before and the one after a place; called by its name or its place, and both to a screen reader; through the editor's own operations (delete, keep, duplicate, paste, insert silence, reverse; silence and loudness leave them); added, renamed and removed; written to and read from a project file, repaired when out of range, and absent in an old file | 12 |
 | A sound project's file chosen again: the new address takes the old one's place and nothing else changes; the first file is also the project's clip; a file joined twice and the sound under the edit follow; a project from before joining; a file the project does not have changes nothing; a chosen file fits only at the same rate, channels and frames, and the reason is said by kind, by length, or by frames when the lengths would read the same; how the wanted file is described | 9 |
 | A saved project's picture: a video project's is its first clip half a second into the part used, the middle of a shorter one, none without clips; a sound project's is the cover of its first file when that is a song of the library, however the library is addressed, none for a picked file, a recording or anything else; a sound-only project from before sound edits goes by its first clip | 6 |
@@ -58,7 +59,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 129, all passing
+## 2. Instrumentation tests on emulators: 130, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -66,17 +67,17 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 88 | 41 | yes |
-| Android 9 (API 28) | default | 92 | 37 | yes |
-| Android 10 (API 29) | default | 129 | 0 | yes |
-| Android 11 (API 30) | ATD | 129 | 0 | yes |
-| Android 12 (API 31) | ATD | 129 | 0 | yes |
-| Android 13 (API 33) | ATD | 129 | 0 | yes |
-| Android 14 (API 34) | ATD | 129 | 0 | yes |
-| Android 15 (API 35) | ATD | 129 | 0 | yes |
-| Android 16 (API 36) | ATD | 129 | 0 | yes |
-| Android 17 (API 37) | ATD | 129 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 129 | 0 | yes |
+| Android 8.0 (API 26) | default | 89 | 41 | yes |
+| Android 9 (API 28) | default | 93 | 37 | yes |
+| Android 10 (API 29) | default | 130 | 0 | yes |
+| Android 11 (API 30) | ATD | 130 | 0 | yes |
+| Android 12 (API 31) | ATD | 130 | 0 | yes |
+| Android 13 (API 33) | ATD | 130 | 0 | yes |
+| Android 14 (API 34) | ATD | 130 | 0 | yes |
+| Android 15 (API 35) | ATD | 130 | 0 | yes |
+| Android 16 (API 36) | ATD | 130 | 0 | yes |
+| Android 17 (API 37) | ATD | 130 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 130 | 0 | yes |
 
 No test failed on any of them. The 33 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
@@ -117,6 +118,7 @@ encoded with the emulator's H.264 encoder.
 | `ProjectStoreTest` | 4 | Save and read back; fall back to the previous save when the newest is damaged; report a project with no readable file; delete every file; refuse an id that is not Drifter's |
 | `VisualizerDrawingTest` (`:feature:visualizer`) | 4 | At a full screen's size (540 by 1100, with the middle space the full-screen visualizer leaves) every one of the eleven styles is drawn across more than half the width, and the full screen's words are what they should be (nothing with a picture, the reason while resting, a line of its own for Pulsing artwork). Each of the eleven styles that draw on a surface is drawn into a picture of the test's own from made-up figures: after two seconds of loud sound it has drawn something, and after five seconds of silence the picture is another one. Particles, Rotating vinyl and Light waves are another picture a third of a second later with the sound unchanged. A record says it is still turning just after the sound ends, has come to rest twenty seconds later, and then stays as it is |
 | `SoundExportTest` | 15 | WAV decoded sample-exactly with a correct waveform outline; the working copy reused; WAV export sample-exact; FLAC export smaller than WAV, saying its own length, and decoded by Android back to exactly the samples; at twice the tempo half the frames, still 440 Hz and as loud; an octave up the same frames at 880 Hz; with the 1 kHz band at -12 dB a 1 kHz tone comes out a quarter as loud and still 1 kHz; a cut from a crest to a trough is a step of nearly the whole height without smoothing and no steeper than the tone with it, and nothing but the 5 ms before the cut differs; M4A export reopened as AAC with the right rate, channels and length; a mono sound at half the rate joined to the stereo one: the first exact, the second at the right length and pitch, as loud, the same in both channels; a joined file that has changed refused by name; a mono sound put under the second half of the stereo one at half its level: the first half exact, and what is added to each channel after it is that sound's pitch at half its height, the same in both; a changed sound under the edit refused by name; a changed source refused; a non-sound file reported; the export check rejects empty and broken files |
+| `EditorFrameStepTest` | 1 | A project of two clips from one file of thirty pictures a second (the file's first second and its third) is opened in the Video Editor from its home. The playhead reads 0:00.00; Back one frame leaves it there. Forward one frame three times: 0:00.03, 0:00.06, 0:00.10; back three times to 0:00.00. With the playhead put at 0:00.91 by its slider, four steps forward read 0:00.93, 0:00.96, 0:01.00 (the second clip's first picture, at the join) and 0:01.03; two steps back read 0:01.00 and 0:00.96. The preview reports no failure. The picture on screen is not looked at. Every Android version that can make the file. |
 | `SoundMarkersTest` | 1 | A project on a ten-second tone is opened in the Music Editor. The page says there are no markers; one is put at the playhead (the start) and called by its place; a second at the same place is refused with the reason. With the playhead moved to four seconds by its slider a second marker is put and given a name in the dialog (typed with stray spaces). The whole sound is copied and pasted in at two seconds: the sound is twenty seconds long, the first marker is where it was and the named one ten seconds on; Undo brings both back. From two seconds, Previous marker moves the playhead to the start and Next marker to four seconds. The first is removed, and the project file then holds exactly the named marker at four seconds. Every Android version. |
 | `SoundRelinkTest` | 1 | A project is made on a tone and the file is moved: opening fails and names that file. A longer sound, a sound of another rate and channel count and an address with nothing at it are each refused with the reason; the moved file is taken, the project names it and keeps its cut, the export is the second half of the tone to the sample, and the chosen file's bytes are unchanged. |
 | `VideoExportTest` | 4 | The generated source is what it claims; a trimmed clip exports at its cut length; two clips of different shapes join into one 16:9 picture; a sound-only export of a silent video fails with a reason |

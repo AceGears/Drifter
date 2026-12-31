@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 129 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 130 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 129
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 130
   tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 129 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 130 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -324,7 +324,13 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   shows as a short pause.
 - After a trim the preview is reloaded and shows the edge that moved; there is no live
   picture while a trim thumb is being dragged.
-- No frame-by-frame stepping in the editor, no pinch zoom on the timeline (zoom is by
+- Steps of one frame in the editor go by the frame rate each clip's file states, or
+  thirty a second when it states none or has not been read yet; a file whose frames
+  are not evenly spaced (many phones record so) can show the same picture twice or
+  skip one. The playhead's place after a step is tested, also across a join; the
+  picture on screen is not, and how quickly the preview shows it on a phone is not
+  known. The place is shown to the hundredth of a second, not as a frame number.
+- No pinch zoom on the timeline (zoom is by
   buttons), no dragging of clips (they move one place at a time) and no handles on the clips themselves.
 - Clips smaller than the exported picture are enlarged to fit it; clips of another shape
   get black bars. A joined export always re-encodes every clip.

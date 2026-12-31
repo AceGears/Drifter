@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -105,7 +105,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
 | `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `EditorMarkers`, `WaveformView`, `RecorderScreen` and their view models |
-| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
+| `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `FrameStepRow`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 | `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style), `FullScreenVisualizer` |
 
@@ -643,6 +643,23 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   and makes its edit when let go, so one drag is one undo step. The selected clip's line
   under the panel says in words what has been done to it (`ClipLook.summary`). **A new
   tool goes into the rules, the composition and a measuring test before it gets a control.**
+- **One picture at a time.** Under the transport, two buttons and between them the
+  playhead's place to the hundredth of a second (`FrameStepRow`). `TimelineFrames`
+  (pure, tested) says where a step goes: the pictures are those of the clips' own
+  files, so a frame of a clip at twice the speed lasts half as long on the timeline,
+  a clip that begins inside a frame begins with the rest of it, at a join the next
+  picture is the next clip's first, and the steps stop at the project's first and
+  last picture; for one plain clip it is `FrameStep`'s rule place for place. A
+  file's frame rate is what the file states (`VideoSources.frameRate`,
+  `MediaExtractor`, read once a file when the project is shown or changed; thirty a
+  second for a file that does not say or has not been read yet).
+  `VideoEditorViewModel.stepFrame` pauses (`ProjectPreview.pauseHere`, which asks
+  the player where it is when it was playing) and seeks; seeks are exact.
+  **While the preview stands still the playhead is where it was put**
+  (`ProjectPreview.put`): the player's own report can be of a seek before the last
+  one, which would take a second quick step from the wrong picture. Measured by
+  `EditorFrameStepTest` (the playhead's place after each step, across a join and
+  back); which picture is on screen is not looked at by a test.
 - Not built: more tracks, images, picture overlays, effects, transitions that overlap two clips, colour,
   fonts and animated text, text across a join, placing a text by dragging it,
   stabilisation, keyframes, proxies, keeping the pitch at another speed, crop handles on
@@ -1090,7 +1107,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 129 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 130 tests; on Android 8.0
   and 9 thirty-seven are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1290,6 +1307,17 @@ Rules learnt in the phase 13 audit:
     connected, and the test harness is one; 30 s was not enough). Do not press what is
     under one and do not wait for it to go. An action in the Music Editor that succeeds
     says so in the page's own lines, not in a message, for this reason.
+  - **What a press in Settings changed is waited for, not looked at once.** A press
+    saves the setting and the screen shows what was saved (the row's state comes from
+    DataStore), which Compose's "idle" does not wait for. For months the look
+    straight after the press was late enough; once, on Android 8.0, a mode just
+    pressed was still unchosen. `SettingsTest.settles` waits for the state, and says
+    what was on screen if it never comes (which would then be a press that did not
+    take, a different fault).
+  - After `performScrollToNode` a lazy list stands where it was scrolled to: its first
+    rows may be out of sight and so not exist. Back on that screen, wait for the row
+    scrolled to, not for the screen's first row (`EditorFrameStepTest` failed once on
+    the small screen on exactly that, after every step had been right).
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
@@ -1327,9 +1355,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (581 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 129
-instrumentation tests pass (92 on Android 9 and 88 on 8.0, the rest skipped) and the minified build
+is verified (589 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 130
+instrumentation tests pass (93 on Android 9 and 89 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1445,6 +1473,8 @@ See `documentation/known-limitations.md`.
 | The screens say "paused" from the press, for a second and a half, whatever the player says | The button must not flip back while the sound goes down, and a second press must mean Play. The price: if something else starts the music again within that time, the screens say so only when it is over |
 | A marker belongs to the sound that begins at it | One rule says what every edit does to a marker: it goes with its sound when that is cut away and moves with it otherwise, so a marker named "Chorus" is still at the chorus after any cut before it. The price: cutting a part out takes the markers inside it along (Undo brings them back), and a marker cannot be kept at a fixed time |
 | Markers live in the edit, identified by their frame | They are undone, redone and saved with the edit without a second history, and no ids have to be kept unique across undo. The price: two markers cannot share a place, and they are not written into exported files |
+| A frame step in the editor goes by the clip's own file, not by one rate for the project | A project has no frame rate until it is exported, and a step should show the next picture there is: the file's. One tested rule carries speed, a trimmed start and joins. The price: the figure is the file's stated rate, so a file with unevenly spaced frames can show a picture twice or skip one, and a file not read yet is counted at thirty |
+| The paused preview's playhead is where it was put, not where the player says | A step, a slider and a tap all put it somewhere exact; the player's report lags a seek and would undo a quick second step. The price: at the very end the playhead reads the end while the player rests a moment before it |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1489,7 +1519,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1517,7 +1547,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
-   background music and voice-over, colour, stabilisation, keyframes, frame stepping, pinch
+   background music and voice-over, colour, stabilisation, keyframes, pinch
    zoom, drag-and-drop arranging, timeline waveforms, proxies, project thumbnails.
 10. Phase 11 leftovers: app (internal) sound in screen recordings, floating controls,
    touch marks, following rotation, save-folder choice; camera frame rate, bitrate,

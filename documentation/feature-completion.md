@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (581 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (589 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -421,7 +421,7 @@ first version on **one track**; most of spec §8 is not built, and the gaps are 
 | Preview of the project as it stands | Implemented, builds: the clips played in order by an ordinary player, each cut to its part, muted clips silent, each fitted in the export's picture shape. It is not a render of the export; joins may hitch for a moment in the preview | None | Unverified |
 | Timeline with a still per clip, widths by length, playhead | Implemented, builds | Layout sums: 3 unit tests | That logic verified; on screen unverified |
 | Timeline scrolling and zoom | Implemented, builds: sideways scroll; seven zoom steps by buttons. No pinch | None | Unverified |
-| Playhead positioning | Tap a clip, or the position slider. As exact as the player's seek; no frame stepping | Position sums: unit tests | That logic verified; on screen unverified |
+| Playhead positioning | Tap a clip, the position slider, or one picture back and forward (two buttons under the slider, with the place to the hundredth of a second; by each clip's own file's frame rate, across joins) | Position sums and `TimelineFrames`: unit tests. Emulator: EditorFrameStepTest | Verified on an emulator: the playhead's place after each step. The picture on screen is not looked at |
 | Snapping | The position slider settles on joins between clips | 1 unit test | That logic verified; on screen unverified |
 | Undo and redo | Implemented, builds (100 steps; the name and export settings are not steps) | 4 unit tests (phase 8) | That logic verified; on screen unverified |
 | Automatic saving | Implemented, builds: saved shortly after each change and on leaving | Emulator: an edit made through the screen appeared as a project | That an edit is saved as a project verified on an emulator; the delay unverified |
