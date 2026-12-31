@@ -239,6 +239,30 @@ class Mp3EncoderTest {
         assertEquals(4, Mp3TestReader(encode(ShortArray(0), 44_100, 2, 128)).frames().size)
     }
 
+    @Test fun whatIsTooHighToMatterAtALowRateIsLeftOut() {
+        // How much of the spectrum is said goes with the bits there are for each channel.
+        assertEquals(16_000, Mp3Format.highestHertz(128, 2))
+        assertEquals(17_500, Mp3Format.highestHertz(160, 2))
+        assertEquals(18_500, Mp3Format.highestHertz(192, 2))
+        assertEquals(20_000, Mp3Format.highestHertz(256, 2))
+        assertEquals(20_000, Mp3Format.highestHertz(128, 1))
+        assertEquals(16_000, Mp3Format.highestHertz(64, 1))
+        assertEquals(11_000, Mp3Format.highestHertz(32, 1))
+        // In lines of a granule: 576 lines reach half the sample rate.
+        assertEquals(418, Mp3Format.linesKept(44_100, 128, 2))
+        assertEquals(576, Mp3Format.linesKept(32_000, 128, 2))
+        assertEquals(480, Mp3Format.linesKept(48_000, 320, 2))
+        // Noise that fills the whole spectrum: at 128 kbit/s nothing above 16 kHz is in the file, at 320 there is.
+        val rate = 44_100
+        val pcm = ShortArray(rate * 2) { i -> ((i / 2 * 48_271L % 20_011) - 10_005).toInt().toShort() }
+        val low = Mp3TestReader(encode(pcm, rate, 2, 128)).frames().drop(2)
+        assertTrue(low.all { frame -> frame.granules.flatten().all { granule -> (418 until 576).all { granule.values[it] == 0 } } })
+        assertTrue(low.any { frame -> frame.granules.flatten().any { granule -> (380 until 418).any { granule.values[it] != 0 } } })
+        val high = Mp3TestReader(encode(pcm, rate, 2, 320)).frames().drop(2)
+        assertTrue(high.any { frame -> frame.granules.flatten().any { granule -> (480 until 522).any { granule.values[it] != 0 } } })
+        assertTrue(high.all { frame -> frame.granules.flatten().all { granule -> (523 until 576).all { granule.values[it] == 0 } } })
+    }
+
     @Test fun theLoudestSoundThereIsStillFits() {
         // A square wave at full scale on both sides, at the smallest rate offered: the quantiser must
         // find a step that fits, and every value must be one the tables can say.

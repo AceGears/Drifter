@@ -11,7 +11,7 @@ import kotlin.math.sqrt
  * how the Huffman codes of the result are laid out. Which step is the frame's business
  * ([Mp3Frame]). Reused from granule to granule; nothing is allocated while encoding.
  */
-internal class Mp3Granule(private val bands: IntArray) {
+internal class Mp3Granule(private val bands: IntArray, private val kept: Int = Mp3Format.GRANULE) {
     val values = IntArray(Mp3Format.GRANULE)
     private val powered = FloatArray(Mp3Format.GRANULE)
 
@@ -51,7 +51,9 @@ internal class Mp3Granule(private val bands: IntArray) {
     fun take(lines: FloatArray) {
         var largest = 0f
         var squares = 0.0
-        for (i in 0 until Mp3Format.GRANULE) {
+        // Lines above what is said at this bit rate count as nothing.
+        powered.fill(0f, kept, Mp3Format.GRANULE)
+        for (i in 0 until kept) {
             val size = abs(lines[i])
             squares += size.toDouble() * size
             // The value a line is given goes with its size to the power 3/4.

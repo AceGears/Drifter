@@ -484,7 +484,10 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   every loud start (26 steps coarser; found with ffmpeg, 7 dB lost on steady sound):
   do not let a frame use less than its room except towards the reserve.** A file has
   at least four frames (`MIN_FRAMES`: ffmpeg wants two in a row and Android four
-  before taking a file for an MP3). **Every line of it was written for
+  before taking a file for an MP3). At the lower bit rates what is too high for most
+  ears to miss is left out, so that the bits go to what is heard
+  (`Mp3Format.highestHertz`, by the bits there are for each channel: 16 kHz at
+  128 kbit/s in stereo, 17.5 at 160, 18.5 at 192, 20 from 224). **Every line of it was written for
   Drifter; the fixed tables are the format's own** (`Mp3Tables`: the Huffman codes and
   the 512-point window of ISO/IEC 11172-3, written out by a script from a
   public-domain decoder's tables, the codes turned from decoding trees into code and
@@ -499,8 +502,10 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   in it: `tools/check-mp3.sh` (ffmpeg's two decoders, on the build machine, by hand:
   fourteen sounds, rates and bit rates; no complaint, the level within 2 %, noise at
   128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 50 to 78 dB
-  above the error, clicks over a tone 42 dB (34 before the reservoir), noise 13 dB at
-  128 kbit/s and 25 dB at 320; a full-scale square wave, silence, a sound of ten
+  above the error, noise 13 dB at 128 kbit/s and 22 dB at 320, clicks over a tone
+  29 dB at 192 kbit/s (measured against the whole sound: what is above 18.5 kHz is
+  left out there; with nothing left out it was 42 dB, and 34 before the reservoir);
+  a full-scale square wave, silence, a sound of ten
   samples and thirty seconds of noise decoded without complaint) and
   `SoundExportTest` on the emulators
   (Android's decoder gives the tone back at its pitch and level). **Nobody has
@@ -1470,7 +1475,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (626 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (627 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
 instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.

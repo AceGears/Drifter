@@ -10,7 +10,8 @@ import kotlin.math.roundToInt
  * What it does: the standard's filter bank and transform (long blocks), one quantiser step a
  * granule, the same for all of a frame and as fine as the frame's bits allow, and the Huffman
  * tables that say each stretch in the fewest bits. What it does not do: weigh the bits by what the ear hears
- * (no scale factors), short blocks for sharp attacks, or joint stereo. Spare bits of easy
+ * (no scale factors), short blocks for sharp attacks, or joint stereo. At the lower bit
+ * rates what is too high for most ears to miss is left out (`Mp3Format.highestHertz`). Spare bits of easy
  * frames are kept for hard ones (the format's bit reservoir): each frame is said as exactly
  * for its loudness as the ones before it, as far as what was saved allows. The higher bit rates are where it is at its best.
  *
@@ -47,7 +48,8 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         require(refused == null) { refused ?: "" }
         bands = Mp3Format.longBands(sampleRate)
         analysis = Array(channels) { Mp3Analysis() }
-        granules = Array(2) { Array(channels) { Mp3Granule(bands) } }
+        val kept = Mp3Format.linesKept(sampleRate, bitrateKbps, channels)
+        granules = Array(2) { Array(channels) { Mp3Granule(bands, kept) } }
         inFrame = Array(2 * channels) { granules[it / channels][it % channels] }
         frameBytes = Mp3Format.frameBytes(bitrateKbps, sampleRate)
         remainder = Mp3Format.frameRemainder(bitrateKbps, sampleRate)

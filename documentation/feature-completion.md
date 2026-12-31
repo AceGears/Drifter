@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (626 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (627 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -925,7 +925,7 @@ is skipped.
 | Smoothing at cuts (5 ms, a switch; on in new projects) | `AudioEdit.smoothCuts`, `CutSmoother` in `AudioRenderer` (pure); a chip beside the cutting tools | 12 unit tests; `SoundExportTest`: a cut from crest to trough has no step and only the 5 ms before it differ; through the screen: on in a new project, switched off, undone | **Verified on an emulator** as "no step"; by ear unverified |
 | Joining other sounds to the end (from the library's list or a file; any rate, mono or stereo; up to 16) | `AudioPart`, `AudioSources`, `AudioEditor.appendSource`, `JoinedSource`, `JoinedPeaks` (pure); `EditSound`, `PcmStore.openEdit`; "From your library" and "A sound file" in the editor | 18 unit tests; `SoundExportTest`: a mono half-rate sound joined to a stereo one, measured; a changed file refused by name; through the screen: a second library sound added, undone, redone, exported | Length, pitch, loudness and channels **verified on an emulator**; the library route verified through the screen; the file picker route unverified (Android's own picker); by ear unverified |
 | A second sound under the edit: where it starts, its level, repeat, faded ends | `UnderTrack`, `AudioEditor.setUnder`, `UnderMixer` in `EditOutput` (pure); `EditSound` opens and checks its file; "Under: from your library", "Under: a sound file", Level, Start at playhead, Repeat, Fade ends, Remove | 14 unit tests; `SoundExportTest`: what is added from its start is that sound at its level in both channels, nothing before it; a changed file refused; through the screen: put under, level, repeat, fades, removed, undone, exported | The mix **verified on an emulator**; the library route and those controls verified through the screen; "Start at playhead" and the file picker route unverified; by ear unverified |
-| MP3 output by Drifter's own encoder: constant bit rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz, one or two channels; another rate refused in the dialog with the reason | Implemented, builds | 17 unit tests; ffmpeg's decoders by hand (`tools/check-mp3.sh`). Emulator: SoundExportTest (Android's decoder reads the tone back; a refused rate) | Verified on an emulator and against ffmpeg as a file that decodes to the sound. How it sounds is unverified: a first encoder, no weighing by ear, long blocks only, nobody has listened |
+| MP3 output by Drifter's own encoder: constant bit rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz, one or two channels; another rate refused in the dialog with the reason | Implemented, builds | 18 unit tests; ffmpeg's decoders by hand (`tools/check-mp3.sh`). Emulator: SoundExportTest (Android's decoder reads the tone back; a refused rate) | Verified on an emulator and against ffmpeg as a file that decodes to the sound. How it sounds is unverified: a first encoder, no weighing by ear, long blocks only, nobody has listened |
 | OGG (Opus) output | Not built; possible on Android 10 and later with the phone's encoder | — | — |
 
 ## Stage C3: player features (begun 2026-12-30)

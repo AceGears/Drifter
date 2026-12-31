@@ -45,6 +45,7 @@ check noise  44100 2 128 8 0.08
 check noise  44100 2 320 15
 check noise  32000 1 160 12
 check clicks 44100 2 192 12
-check chord  44100 1 32 5
+# At 32 kbit/s nothing above 11 kHz is said: the chord comes back without its highest tone, so quieter.
+check chord  44100 1 32 5 0.06
 grep -h "encoded" "$WORK"/noise-44100-2ch-320k.time || true
 exit $failed

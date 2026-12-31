@@ -23,6 +23,28 @@ internal object Mp3Format {
 
     fun longBands(sampleRate: Int): IntArray = LONG_BANDS[rateIndex(sampleRate)]
 
+    /**
+     * The highest pitch that is said at a bit rate: with few bits for each channel, what is
+     * too high for most ears to miss is left out, and the bits go to what is heard.
+     */
+    fun highestHertz(kbps: Int, channels: Int): Int {
+        val each = kbps / channels
+        return when {
+            each >= 112 -> 20_000
+            each >= 96 -> 18_500
+            each >= 80 -> 17_500
+            each >= 64 -> 16_000
+            each >= 56 -> 15_000
+            each >= 48 -> 14_000
+            each >= 40 -> 12_000
+            else -> 11_000
+        }
+    }
+
+    /** How many of a granule's 576 lines, which reach half the sample rate, lie below [highestHertz]. */
+    fun linesKept(sampleRate: Int, kbps: Int, channels: Int): Int =
+        minOf(GRANULE.toLong(), (highestHertz(kbps, channels).toLong() * GRANULE * 2 + sampleRate - 1) / sampleRate).toInt()
+
     /** Bytes of side information after the four of the heading. */
     fun sideBytes(channels: Int): Int = if (channels == 1) 17 else 32
 
