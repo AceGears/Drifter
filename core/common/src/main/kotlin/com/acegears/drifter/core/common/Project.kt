@@ -46,6 +46,9 @@ enum class AudioFormat(val label: String, val extension: String, val mimeType: S
     M4A("M4A (AAC, small)", "m4a", "audio/mp4"),
     WAV("WAV (uncompressed, exact)", "wav", "audio/x-wav"),
     FLAC("FLAC (exact, about half of WAV)", "flac", "audio/flac"),
+
+    /** Made by Drifter's own encoder (`Mp3Encoder`): Android has none. */
+    MP3("MP3 (plays almost anywhere)", "mp3", "audio/mpeg"),
 }
 
 data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A)

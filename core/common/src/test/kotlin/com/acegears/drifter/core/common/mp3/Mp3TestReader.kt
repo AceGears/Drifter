@@ -1,0 +1,130 @@
+package com.acegears.drifter.core.common.mp3
+
+import kotlin.math.abs
+import kotlin.math.pow
+
+/**
+ * The tests' own reading of an MP3 stream, written from the format's layout and not from the
+ * encoder: frame headings, the side information and the Huffman-coded values of each granule.
+ * It reads only what Drifter's encoder writes (MPEG-1 layer III, long blocks, no scale factors).
+ */
+internal class Mp3TestReader(private val bytes: ByteArray) {
+    class Granule(val partLength: Int, val bigValues: Int, val globalGain: Int, val tables: IntArray, val values: IntArray) {
+        /** The values as a decoder would turn them back into the spectrum. */
+        fun spectrum(): FloatArray {
+            val step = 2.0.pow((globalGain - 210) / 4.0)
+            return FloatArray(576) { i -> (if (values[i] < 0) -1 else 1) * (abs(values[i]).toDouble().pow(4.0 / 3.0) * step).toFloat() }
+        }
+    }
+
+    class Frame(val offset: Int, val length: Int, val bitrateKbps: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val granules: List<List<Granule>>)
+
+    private var position = 0
+
+    private fun bits(count: Int): Int {
+        var value = 0
+        repeat(count) {
+            value = (value shl 1) or ((bytes[position shr 3].toInt() shr (7 - (position and 7))) and 1)
+            position++
+        }
+        return value
+    }
+
+    fun frames(): List<Frame> {
+        val found = ArrayList<Frame>()
+        var offset = 0
+        while (offset + 4 <= bytes.size) {
+            position = offset * 8
+            check(bits(11) == 0x7FF) { "No frame heading at byte $offset" }
+            check(bits(2) == 3) { "Not MPEG-1" }
+            check(bits(2) == 1) { "Not layer III" }
+            check(bits(1) == 1) { "A checksum was not expected" }
+            val bitrate = intArrayOf(0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, -1)[bits(4)]
+            val sampleRate = intArrayOf(44_100, 48_000, 32_000, -1)[bits(2)]
+            val padded = bits(1) == 1
+            bits(1)
+            val mode = bits(2)
+            bits(6)
+            val channels = if (mode == 3) 1 else 2
+            val length = 144_000 * bitrate / sampleRate + if (padded) 1 else 0
+            check(offset + length <= bytes.size) { "The last frame is cut short" }
+            val mainDataBegin = bits(9)
+            bits(if (channels == 1) 5 else 3)
+            bits(4 * channels)
+            class Side(val partLength: Int, val bigValues: Int, val globalGain: Int, val tables: IntArray, val region0: Int, val region1: Int, val countTable: Int)
+            val sides = List(2) {
+                List(channels) {
+                    val partLength = bits(12)
+                    val bigValues = bits(9)
+                    val globalGain = bits(8)
+                    check(bits(4) == 0) { "Scale factors were not expected" }
+                    check(bits(1) == 0) { "Short blocks were not expected" }
+                    val tables = intArrayOf(bits(5), bits(5), bits(5))
+                    val region0 = bits(4)
+                    val region1 = bits(3)
+                    bits(2)
+                    Side(partLength, bigValues, globalGain, tables, region0, region1, bits(1))
+                }
+            }
+            check(position == (offset + 4 + if (channels == 1) 17 else 32) * 8)
+            val bands = Mp3Format.longBands(sampleRate)
+            val granules = sides.map { perChannel ->
+                perChannel.map { side ->
+                    val end = position + side.partLength
+                    val values = IntArray(576)
+                    val big = side.bigValues * 2
+                    check(big <= 576)
+                    val first = minOf(bands[side.region0 + 1], big)
+                    val second = minOf(bands[side.region0 + side.region1 + 2], big)
+                    var index = 0
+                    while (index < big) {
+                        val table = side.tables[if (index < first) 0 else if (index < second) 1 else 2]
+                        check(table != 4 && table != 14) { "Table $table does not exist" }
+                        if (table != 0) {
+                            val pair = symbol(Mp3Huffman.codes(table))
+                            val dim = Mp3Huffman.dimension(table)
+                            var x = pair / dim
+                            var y = pair % dim
+                            val linbits = Mp3Huffman.linbits(table)
+                            if (linbits > 0 && x == 15) x += bits(linbits)
+                            if (x != 0 && bits(1) == 1) x = -x
+                            if (linbits > 0 && y == 15) y += bits(linbits)
+                            if (y != 0 && bits(1) == 1) y = -y
+                            values[index] = x
+                            values[index + 1] = y
+                        }
+                        index += 2
+                    }
+                    while (position < end) {
+                        check(index + 4 <= 576) { "More values than a granule holds" }
+                        val four = symbol(if (side.countTable == 0) Mp3Tables.CODES_32 else Mp3Tables.CODES_33)
+                        for (k in 0 until 4) {
+                            val one = (four shr (3 - k)) and 1
+                            values[index + k] = if (one != 0 && bits(1) == 1) -1 else one
+                        }
+                        index += 4
+                    }
+                    check(position == end) { "A granule's values ran ${position - end} bits past its stated length" }
+                    Granule(side.partLength, side.bigValues, side.globalGain, side.tables, values)
+                }
+            }
+            check(position <= (offset + length) * 8) { "A frame's values ran past the frame" }
+            found += Frame(offset, length, bitrate, sampleRate, channels, padded, mainDataBegin, granules)
+            offset += length
+        }
+        check(offset == bytes.size) { "${bytes.size - offset} bytes after the last frame" }
+        return found
+    }
+
+    /** Reads one code word of a table by trying each length in turn: the codes are prefix-free. */
+    private fun symbol(codes: IntArray): Int {
+        var code = 0
+        for (length in 1..24) {
+            code = (code shl 1) or bits(1)
+            val wanted = (code shl 5) or length
+            val at = codes.indexOf(wanted)
+            if (at >= 0) return at
+        }
+        error("No code word matches at bit $position")
+    }
+}

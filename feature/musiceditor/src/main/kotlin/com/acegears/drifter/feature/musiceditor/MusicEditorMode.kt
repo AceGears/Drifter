@@ -213,7 +213,7 @@ fun MusicEditorMode(
                 Note(
                     "The editor works on one track: trim, cut, silence, duplicate, copy and paste, reverse, volume, normalize " +
                         "and fades; tempo, pitch and an equalizer for the whole sound; other sounds joined to the end; undo; " +
-                        "and export to M4A, FLAC or WAV. Mixing several tracks and other effects are not built yet. " +
+                        "and export to M4A, MP3, FLAC or WAV. Mixing several tracks and other effects are not built yet. " +
                         "Each sound can be up to 30 minutes long.",
                 )
             }

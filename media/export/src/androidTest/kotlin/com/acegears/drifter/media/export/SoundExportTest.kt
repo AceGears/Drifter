@@ -17,6 +17,7 @@ import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.Wav
+import com.acegears.drifter.core.common.mp3.Mp3Encoder
 import com.acegears.drifter.core.testing.TestMedia
 import com.acegears.drifter.media.dsp.EffectSettings
 import java.io.File
@@ -155,6 +156,59 @@ class SoundExportTest {
         assertNotNull(sound)
         assertTrue(sound!!.getLong(MediaFormat.KEY_DURATION) in 490_000L..510_000L)
         assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    @Test
+    fun anEditExportedAsMp3IsReadByAndroidsDecoderWithTheSoundInIt() = runBlocking {
+        decoded()
+        val output = TestMedia.scratch(context, "half.mp3")
+        val project = secondHalf(AudioFormat.MP3).copy(audio = AudioExportSettings(bitrateKbps = 192, format = AudioFormat.MP3))
+        val outcome = AudioEditExporter(pcm).run(project, output) {}
+        assertTrue("export: $outcome", outcome is ExportOutcome.Done)
+
+        // Whole frames of 1152 samples at the stated rate: the half second and what a decoder is late by.
+        val mp3Frames = (frames / 2 + Mp3Encoder.DELAY + 1151) / 1152
+        val exact = mp3Frames * 144_000.0 * 192 / rate
+        assertTrue("size ${output.length()} for $exact", kotlin.math.abs(output.length() - exact) < 1.0)
+        val start = output.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
+        assertEquals(0xFF.toByte(), start[0])
+        assertEquals(0xFB.toByte(), start[1])
+
+        // Android's own decoder, which had no part in making it, reads the tone back: the same
+        // pitch, as loud on each side as it went in. A decoder may or may not leave out its own run-in.
+        val back = when (val result = pcm.open(Uri.fromFile(output).toString())) {
+            is DecodeResult.Ok -> result.audio
+            is DecodeResult.Failed -> throw AssertionError("decode failed: ${result.message}")
+        }
+        assertEquals(rate, back.sampleRate)
+        assertEquals(channels, back.channels)
+        assertTrue("decoded ${back.frames} frames", back.frames in frames / 2L..mp3Frames * 1152L)
+        val read = ShortArray((back.frames * channels).toInt())
+        back.openSource().use { it.read(0, back.frames.toInt(), read) }
+        val left = ShortArray(back.frames.toInt()) { read[it * channels] }
+        val right = ShortArray(back.frames.toInt()) { read[it * channels + 1] }
+        assertEquals(440.0, hertz(left), 3.0)
+        assertTrue("loudest on the left ${loudest(left)}", loudest(left) in 15_200..16_800)
+        assertTrue("loudest on the right ${loudest(right)}", loudest(right) in 7_500..8_500)
+
+        // And a player sees a sound of half a second, to the frame.
+        val sound = TestMedia.describe(output).format("audio/")
+        assertNotNull(sound)
+        assertEquals(rate, sound!!.getInteger(MediaFormat.KEY_SAMPLE_RATE))
+        assertTrue("length ${sound.getLong(MediaFormat.KEY_DURATION)}", sound.getLong(MediaFormat.KEY_DURATION) in 480_000L..620_000L)
+        assertNull(ExportCheck.problem(output, expectPicture = false))
+    }
+
+    @Test
+    fun aSoundAnMp3CannotHoldIsRefusedWithTheReasonAndNoFile() = runBlocking {
+        val output = TestMedia.scratch(context, "refused.mp3")
+        val slow = secondHalf(AudioFormat.MP3).copy(audioEdit = AudioEditor.initial(22_050, 2, 22_050L))
+        val outcome = AudioEditExporter(pcm).run(slow, output) {}
+        assertEquals(
+            ExportOutcome.Failed("MP3 files can be made from sound at 32, 44.1 or 48 kHz. This sound is at 22.05 kHz. Choose M4A, FLAC or WAV."),
+            outcome,
+        )
+        assertTrue(!output.exists())
     }
 
     /** The whole tone at another tempo and pitch, as a Music Editor project. */

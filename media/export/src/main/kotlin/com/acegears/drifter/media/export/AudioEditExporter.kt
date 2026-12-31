@@ -7,11 +7,13 @@ import android.media.MediaMuxer
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.AudioSources
 import com.acegears.drifter.core.common.EditOutput
+import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.SoundStream
 import com.acegears.drifter.core.common.Wav
+import com.acegears.drifter.core.common.mp3.Mp3Encoder
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -37,6 +39,8 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
     suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
         val edit = project.audioEdit ?: return ExportOutcome.Failed("This project has no sound edit to export.")
+        // A file type that cannot hold this sound is refused before anything is decoded.
+        ExportPlan.audioRefusal(project)?.let { return ExportOutcome.Failed(it) }
         // A project is tied to the exact samples it was made from, of every file in it.
         val decoded = when (val opened = pcm.openEdit(AudioSources.of(project), edit.sampleRate, edit.channels, edit.under?.part)) {
             is EditSoundResult.Failed -> return ExportOutcome.Failed(opened.message)
@@ -57,6 +61,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                         AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)
                         AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
                         AudioFormat.FLAC -> writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
+                        AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), output, onProgress)
                     }
                     ExportOutcome.Done(output.length(), edit.outputDurationMs)
                 } catch (cancelled: CancellationException) {
@@ -65,9 +70,9 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                     ExportOutcome.Failed("The file could not be written. Check that there is free storage.")
                 } catch (error: IllegalStateException) {
                     // The reason goes with the outcome for tests and diagnosis; it is not shown, stored or logged.
-                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder could not encode this sound. Try WAV instead.", error.message.orEmpty())
+                    ExportOutcome.Failed("${encoderName(project.audio.format)} encoder could not encode this sound. Try WAV instead.", error.message.orEmpty())
                 } catch (error: IllegalArgumentException) {
-                    ExportOutcome.Failed("This phone's ${encoderName(project.audio.format)} encoder does not accept this sample rate. Try WAV instead.", error.message.orEmpty())
+                    ExportOutcome.Failed("${encoderName(project.audio.format)} encoder does not accept this sample rate. Try WAV instead.", error.message.orEmpty())
                 }
             }
         }
@@ -93,6 +98,31 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 position += got
                 onProgress((position * 100 / total).toInt())
             }
+        }
+    }
+
+    /**
+     * Saves rendered sound as an MP3 file with Drifter's own encoder (`Mp3Encoder`, pure code:
+     * no encoder of the phone's is used, Android has none for MP3). The file is a little
+     * longer than the sound: a decoder gives it [Mp3Encoder.DELAY] samples late, and it ends
+     * on a whole frame.
+     */
+    suspend fun writeMp3(renderer: SoundStream, sampleRate: Int, channels: Int, bitrateKbps: Int, output: File, onProgress: (Int) -> Unit) {
+        val total = renderer.frames
+        val encoder = Mp3Encoder(sampleRate, channels, bitrateKbps)
+        val block = ShortArray(BLOCK_FRAMES * channels)
+        BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
+            val write: (ByteArray, Int) -> Unit = { bytes, count -> out.write(bytes, 0, count) }
+            var position = 0L
+            while (position < total) {
+                currentCoroutineContext().ensureActive()
+                val got = renderer.render(position, min(BLOCK_FRAMES.toLong(), total - position).toInt(), block)
+                if (got <= 0) break
+                encoder.encode(block, got, write)
+                position += got
+                onProgress((position * 100 / total).toInt())
+            }
+            encoder.finish(write)
         }
     }
 
@@ -334,7 +364,11 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         }
     }
 
-    private fun encoderName(format: AudioFormat): String = if (format == AudioFormat.FLAC) "FLAC" else "AAC"
+    private fun encoderName(format: AudioFormat): String = when (format) {
+        AudioFormat.FLAC -> "This phone's FLAC"
+        AudioFormat.MP3 -> "Drifter's MP3"
+        else -> "This phone's AAC"
+    }
 
     private companion object {
         const val BLOCK_FRAMES = 4096

@@ -99,6 +99,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     }
     val saveM4a = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.M4A.mimeType)) { finishExport(it) }
     val saveWav = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.WAV.mimeType)) { finishExport(it) }
+    val saveMp3 = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.MP3.mimeType)) { finishExport(it) }
     val saveFlac = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.FLAC.mimeType)) { finishExport(it) }
     // Joining another sound: chosen from the library's list, shown in the editor's place, or as a file.
     val home: MusicEditorHomeViewModel = viewModel()
@@ -212,6 +213,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
         ExportDialog(
             suggestedName = FileNames.sanitize(project.name),
             estimate = { format, bitrate -> ExportPlan.estimateBytes(project.copy(audio = project.audio.copy(format = format, bitrateKbps = bitrate))) },
+            refusal = { format -> ExportPlan.audioRefusal(project.copy(audio = project.audio.copy(format = format))) },
             toMusicFolder = viewModel.canExportToMusicFolder,
             onDismiss = { exporting = false },
             onExport = { name, format, bitrate ->
@@ -221,6 +223,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
                     viewModel.canExportToMusicFolder -> finishExport(null)
                     format == AudioFormat.WAV -> saveWav.launch("$name.${format.extension}")
                     format == AudioFormat.FLAC -> saveFlac.launch("$name.${format.extension}")
+                    format == AudioFormat.MP3 -> saveMp3.launch("$name.${format.extension}")
                     else -> saveM4a.launch("$name.${format.extension}")
                 }
             },

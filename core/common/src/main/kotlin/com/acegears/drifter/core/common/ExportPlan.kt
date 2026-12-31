@@ -1,5 +1,7 @@
 package com.acegears.drifter.core.common
 
+import com.acegears.drifter.core.common.mp3.Mp3Encoder
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -118,6 +120,30 @@ object ExportPlan {
         val shown = ClipLook.shownSize(first) ?: FrameSize(1920, 1080)
         val (width, height) = outputSize(shown.width, shown.height, project.video.shortSide)
         return videoBitrate(width, height, project.video.codec, project.video.quality)
+    }
+
+    /** The bit rates a sound file type can be made at; none for the exact types. */
+    fun audioBitrates(format: AudioFormat): List<Int> = when (format) {
+        AudioFormat.M4A -> AUDIO_BITRATES_KBPS
+        AudioFormat.MP3 -> Mp3Encoder.OFFERED_KBPS.toList()
+        AudioFormat.WAV, AudioFormat.FLAC -> emptyList()
+    }
+
+    /** [kbps] brought to the nearest rate [format] can be made at (the higher of two equally near). */
+    fun fitBitrate(format: AudioFormat, kbps: Int): Int {
+        val offered = audioBitrates(format)
+        if (offered.isEmpty()) return kbps
+        var best = offered[0]
+        for (option in offered) if (abs(option - kbps) <= abs(best - kbps)) best = option
+        return best
+    }
+
+    /** Why [project]'s edited sound cannot be saved as the file type chosen, in words; null when it can. */
+    fun audioRefusal(project: Project): String? {
+        val edit = project.audioEdit ?: return null
+        if (project.audio.format != AudioFormat.MP3) return null
+        val reason = Mp3Encoder.refusal(edit.sampleRate, edit.channels, fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps)) ?: return null
+        return "$reason Choose M4A, FLAC or WAV."
     }
 
     /** A rough size for the whole export of [project], with its current settings. */

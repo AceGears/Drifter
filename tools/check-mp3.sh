@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Asks an independent decoder (ffmpeg's) what it makes of MP3 files written by Drifter's own encoder:
+# for several sounds, rates, channel counts and bit rates the file is decoded and set against the sound
+# it was made from. Needs ffmpeg and numpy; run tools/verify-pure.sh first (it compiles the encoder).
+# Not run in CI: it is the check that the files are MP3 files to somebody else's decoder.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GRADLE_LIB="${GRADLE_LIB:-/opt/gradle/lib}"
+OUT="$ROOT/tools/out"
+WORK="$OUT/mp3check"
+[ -d "$OUT/main" ] || { echo "run tools/verify-pure.sh first"; exit 1; }
+rm -rf "$WORK" && mkdir -p "$WORK/classes"
+jar() { ls "$GRADLE_LIB"/$1 2>/dev/null | head -1; }
+STDLIB="$(jar 'kotlin-stdlib-[0-9]*.jar')"
+COMPILER_CP="$(jar 'kotlin-compiler-embeddable-*.jar'):$STDLIB:$(jar 'kotlin-script-runtime-*.jar'):$(jar 'kotlin-reflect-*.jar'):$(jar 'kotlin-daemon-embeddable-*.jar'):$(jar 'kotlinx-coroutines-core-jvm-*.jar'):$(jar 'trove4j-*.jar'):$(jar 'annotations-[0-9]*.jar')"
+java -Xmx1g -cp "$COMPILER_CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
+  -cp "$STDLIB:$OUT/main" -d "$WORK/classes" "$ROOT/tools/mp3check/Mp3Check.kt" 2>&1 | grep -v -e '^Picked up' -e 'warning: unable to find kotlin-' || true
+
+failed=0
+check() { # sound rate channels kbps wanted-dB [level-slack [lag]]
+  local name="$1-$2-$3ch-$4k"
+  python3 "$ROOT/tools/mp3check/compare.py" make "$1" "$2" "$3" "$WORK/$name.raw"
+  java -cp "$STDLIB:$OUT/main:$WORK/classes" Mp3CheckKt "$WORK/$name.raw" "$WORK/$name.mp3" "$2" "$3" "$4" > "$WORK/$name.time" 2>&1 | grep -v '^Picked up' || true
+  if ! ffmpeg -v error -nostdin -y -i "$WORK/$name.mp3" -f s16le -acodec pcm_s16le "$WORK/$name.dec" 2> "$WORK/$name.err" || [ -s "$WORK/$name.err" ]; then
+    echo "FAILED $name: the decoder complained: $(head -c 300 "$WORK/$name.err")"; failed=1; return
+  fi
+  if result=$(python3 "$ROOT/tools/mp3check/compare.py" compare "$WORK/$name.raw" "$WORK/$name.dec" "$3" "$5" ${6:-} ${7:-}); then
+    echo "ok     $name: $result"
+  else
+    echo "FAILED $name: $result (wanted $5 dB)"; failed=1
+  fi
+}
+# The encoder is 528 samples late and a decoder 529: a steady tone is compared at that place.
+check tone   44100 2 128 30 0.02 1057
+check tone   48000 1 320 45 0.02 1057
+check chord  44100 2 128 20
+check chord  44100 2 192 25
+check chord  44100 2 320 35
+check chord  32000 2 128 20
+check chord  48000 1 128 25
+check sweep  44100 2 192 20
+check sweep  48000 2 320 30
+# Noise at a low rate loses its quietest lines altogether, so it comes back a little quieter.
+check noise  44100 2 128 8 0.08
+check noise  44100 2 320 15
+check noise  32000 1 160 12
+check clicks 44100 2 192 12
+check chord  44100 1 32 5
+grep -h "encoded" "$WORK"/noise-44100-2ch-320k.time || true
+exit $failed

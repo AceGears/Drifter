@@ -26,7 +26,8 @@ TEST_SRC=$(find "$ROOT/core/common/src/test" "$ROOT/media/dsp/src/test" -name '*
 echo "== compile main"
 kotlinc -cp "$STDLIB" -d "$OUT/main" $MAIN_SRC
 echo "== compile tests"
-kotlinc -cp "$STDLIB:$OUT/main:$JUNIT_CP" -d "$OUT/test" $TEST_SRC
+# Tests see what the modules keep internal, as they do under Gradle.
+kotlinc -cp "$STDLIB:$OUT/main:$JUNIT_CP" -Xfriend-paths="$OUT/main" -d "$OUT/test" $TEST_SRC
 
 CLASSES=$(cd "$OUT/test" && find . -name '*Test.class' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort)
 [ -n "$CLASSES" ] || { echo "no test classes compiled"; exit 1; }

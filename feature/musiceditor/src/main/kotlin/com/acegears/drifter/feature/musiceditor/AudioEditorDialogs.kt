@@ -134,6 +134,7 @@ internal fun AmountDialog(
 internal fun ExportDialog(
     suggestedName: String,
     estimate: (AudioFormat, Int) -> Long,
+    refusal: (AudioFormat) -> String?,
     toMusicFolder: Boolean,
     onDismiss: () -> Unit,
     onExport: (String, AudioFormat, Int) -> Unit,
@@ -155,7 +156,11 @@ internal fun ExportDialog(
                 )
                 AudioFormat.entries.forEach { option ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().selectable(selected = option == format, role = Role.RadioButton) { format = option },
+                        modifier = Modifier.fillMaxWidth().selectable(selected = option == format, role = Role.RadioButton) {
+                            format = option
+                            // A rate chosen for one type is brought to the nearest the other can be made at.
+                            bitrate = ExportPlan.fitBitrate(option, bitrate)
+                        },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
@@ -163,23 +168,29 @@ internal fun ExportDialog(
                         Text(option.label)
                     }
                 }
-                if (format == AudioFormat.M4A) {
+                val rates = ExportPlan.audioBitrates(format)
+                if (rates.isNotEmpty()) {
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        ExportPlan.AUDIO_BITRATES_KBPS.forEach { option ->
+                        rates.forEach { option ->
                             FilterChip(selected = option == bitrate, onClick = { bitrate = option }, label = { Text("$option kbit/s") })
                         }
                     }
                 }
-                val size = estimate(format, bitrate)
-                Text(
-                    text = "About ${VideoLabels.size(size)}. " +
-                        if (toMusicFolder) "Saved as a new file in Music/Drifter." else "You will be asked where to save the new file.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                val refused = refusal(format)
+                if (refused != null) {
+                    Text(text = refused, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                } else {
+                    val size = estimate(format, bitrate)
+                    Text(
+                        text = "About ${VideoLabels.size(size)}. " +
+                            if (toMusicFolder) "Saved as a new file in Music/Drifter." else "You will be asked where to save the new file.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(name, format, bitrate) }, enabled = name.isNotBlank()) { Text("Export") }
+            TextButton(onClick = { onExport(name, format, bitrate) }, enabled = name.isNotBlank() && refusal(format) == null) { Text("Export") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
