@@ -121,6 +121,8 @@ class EditorFrameStepTest {
 
         assertTrue("the preview reported a failure: ${compose.screenText()}", compose.onAllNodes(hasText("cannot be", substring = true)).fetchSemanticsNodes().isEmpty())
         compose.onNode(hasContentDescription("Close the editor")).performClick()
-        compose.waitFor("the Video Editor's home again") { shows("New project from your videos") }
+        // The home's list stands where it was scrolled to (on a small screen its first rows are
+        // out of sight), so the editor is seen to be gone and the project's own row to be there.
+        compose.waitFor("the editor to have closed and the Video Editor's home to be back") { !says("Preview") && shows(name) }
     }
 }

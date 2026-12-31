@@ -4,9 +4,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -17,6 +14,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -63,6 +63,16 @@ class SettingsTest {
     /** The settings list: the last list on screen that scrolls up and down (the mode beneath has one too). */
     private fun settingsList() = compose.onAllNodes(hasScrollToNodeAction() and scrollsVertically).onLast()
 
+    /**
+     * Waits until the node is in [state]. A press saves the setting and the screen shows what
+     * was saved, so the change is on screen a moment after the press, not with it: looked at
+     * at once, a chosen mode was once still unchosen (Android 8.0). When it never comes the
+     * wait says what was on screen.
+     */
+    private fun settles(node: SemanticsMatcher, state: SemanticsMatcher) {
+        compose.waitFor("a setting to show what was chosen") { compose.onAllNodes(node and state).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     private fun row(text: String) {
         settingsList().performScrollToNode(hasText(text))
         compose.onNode(hasText(text)).performClick()
@@ -91,14 +101,14 @@ class SettingsTest {
     fun aPerformanceModeCanBeChosenAndIsRemembered() {
         openSettings()
         row("High performance")
-        compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
+        settles(hasText("High performance") and isSelectable(), isSelected())
         Espresso.pressBack()
 
         openSettings()
         settingsList().performScrollToNode(hasText("High performance"))
-        compose.onNode(hasText("High performance") and isSelectable()).assertIsSelected()
+        settles(hasText("High performance") and isSelectable(), isSelected())
         row("Automatic")
-        compose.onNode(hasText("Automatic") and isSelectable()).assertIsSelected()
+        settles(hasText("Automatic") and isSelectable(), isSelected())
         Espresso.pressBack()
     }
 
@@ -107,9 +117,9 @@ class SettingsTest {
         val switch = hasText("High contrast") and isToggleable()
         openSettings()
         settingsList().performScrollToNode(hasText("High contrast"))
-        compose.onNode(switch).assertIsOff()
+        settles(switch, isOff())
         row("High contrast")
-        compose.onNode(switch).assertIsOn()
+        settles(switch, isOn())
         Espresso.pressBack()
 
         // Still on after the screen is rebuilt, and the app still draws its tabs in the new colours.
@@ -117,9 +127,9 @@ class SettingsTest {
         compose.waitFor("the four tabs in high contrast") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
         openSettings()
         settingsList().performScrollToNode(hasText("High contrast"))
-        compose.onNode(switch).assertIsOn()
+        settles(switch, isOn())
         row("High contrast")
-        compose.onNode(switch).assertIsOff()
+        settles(switch, isOff())
         Espresso.pressBack()
     }
 
@@ -128,9 +138,9 @@ class SettingsTest {
         val switch = hasText("Theme ambience") and isToggleable()
         openSettings()
         settingsList().performScrollToNode(hasText("Theme ambience"))
-        compose.onNode(switch).assertIsOn()
+        settles(switch, isOn())
         row("Theme ambience")
-        compose.onNode(switch).assertIsOff()
+        settles(switch, isOff())
         Espresso.pressBack()
 
         // Still off after the screen is rebuilt: it was saved, not just shown.
@@ -138,9 +148,9 @@ class SettingsTest {
         compose.waitFor("the four tabs without ambience") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
         openSettings()
         settingsList().performScrollToNode(hasText("Theme ambience"))
-        compose.onNode(switch).assertIsOff()
+        settles(switch, isOff())
         row("Theme ambience")
-        compose.onNode(switch).assertIsOn()
+        settles(switch, isOn())
         Espresso.pressBack()
     }
 
@@ -225,7 +235,7 @@ class SettingsTest {
         val asThePhone = hasText("As the phone has it (100 %)") and isSelectable()
         openSettings()
         settingsList().performScrollToNode(asThePhone)
-        compose.onNode(asThePhone).assertIsSelected()
+        settles(asThePhone, isSelected())
         val before = heightOf("As the phone has it (100 %)")
         settingsList().performScrollToNode(largest)
         compose.onNode(largest).performClick()
@@ -240,13 +250,13 @@ class SettingsTest {
         compose.waitFor("the four tabs in larger words") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
         openSettings()
         settingsList().performScrollToNode(largest)
-        compose.onNode(largest).assertIsSelected()
+        settles(largest, isSelected())
         settingsList().performScrollToNode(asThePhone)
         assertTrue("after a rebuild the words are ${heightOf("As the phone has it (100 %)")} high", heightOf("As the phone has it (100 %)") >= before * 1.15f)
         compose.onNode(asThePhone).performClick()
         compose.waitForIdle()
         settingsList().performScrollToNode(asThePhone)
-        compose.onNode(asThePhone).assertIsSelected()
+        settles(asThePhone, isSelected())
         assertTrue("back at the phone's size the words are ${heightOf("As the phone has it (100 %)")} high, as before ($before)", heightOf("As the phone has it (100 %)") == before)
         Espresso.pressBack()
     }
@@ -276,7 +286,7 @@ class SettingsTest {
             compose.onNode(hasText("Save") and hasClickAction()).performClick()
             compose.waitFor("the saved look in the list, marked as the one in use") { isThere(look) }
             settingsList().performScrollToNode(look)
-            compose.onNode(look).assertIsSelected()
+            settles(look, isSelected())
             Espresso.pressBack()
 
             // Another theme and another text size: the saved look is no longer the one in use.
@@ -294,10 +304,10 @@ class SettingsTest {
                 compose.onAllNodes(look).fetchSemanticsNodes().any { it.config[SemanticsProperties.Selected] == true }
             }
             settingsList().performScrollToNode(asThePhone)
-            compose.onNode(asThePhone).assertIsSelected()
+            settles(asThePhone, isSelected())
             val first = ThemeCatalog.all.first().id.displayName
             settingsList().performScrollToNode(hasText(first))
-            compose.onAllNodes(hasText(first) and isSelectable()).onFirst().assertIsSelected()
+            settles(hasText(first) and isSelectable(), isSelected())
 
             // Renamed: a name that is taken is refused in the dialog, another is taken.
             press(hasContentDescription("Rename the look $name"))
@@ -315,7 +325,7 @@ class SettingsTest {
             compose.waitFor("the look to be gone") { !isThere(hasText(newName)) }
             // The look in use was not changed by deleting the saved one.
             settingsList().performScrollToNode(asThePhone)
-            compose.onNode(asThePhone).assertIsSelected()
+            settles(asThePhone, isSelected())
             Espresso.pressBack()
         } finally {
             // Whatever happened above, the next test finds the first theme.
@@ -331,16 +341,16 @@ class SettingsTest {
         val everyTrack = hasText("Every track equally loud") and isSelectable()
         openSettings()
         row("Every track equally loud")
-        compose.onNode(everyTrack).assertIsSelected()
+        settles(everyTrack, isSelected())
         Espresso.pressBack()
 
         // Still chosen after the screen is rebuilt: it was saved, not just shown.
         compose.activityRule.scenario.recreate()
         openSettings()
         settingsList().performScrollToNode(everyTrack)
-        compose.onNode(everyTrack).assertIsSelected()
+        settles(everyTrack, isSelected())
         row("As the files are")
-        compose.onNode(hasText("As the files are") and isSelectable()).assertIsSelected()
+        settles(hasText("As the files are") and isSelectable(), isSelected())
         Espresso.pressBack()
     }
 
@@ -398,7 +408,7 @@ class SettingsTest {
             exists("High contrast") && exists("Appearance") && !exists(firstTheme) && !exists("Theme ambience")
         }
         assertTrue("a heading with nothing found under it is still shown: ${compose.screenText()}", !exists("Performance") && !exists("General"))
-        compose.onNode(hasText("High contrast") and isToggleable()).assertIsOff()
+        settles(hasText("High contrast") and isToggleable(), isOff())
 
         // The name of one choice finds the whole setting: every choice and the note on it.
         compose.onNode(field).performTextReplacement("battery saver")
