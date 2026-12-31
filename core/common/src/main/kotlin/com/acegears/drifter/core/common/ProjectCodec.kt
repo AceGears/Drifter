@@ -63,6 +63,7 @@ object ProjectCodec {
                     "parts" to edit.parts.map { part ->
                         linkedMapOf("uri" to part.uri, "name" to part.name, "rate" to part.sampleRate.toLong(), "channels" to part.channels.toLong(), "frames" to part.frames)
                     },
+                    "markers" to edit.markers.map { marker -> linkedMapOf("at" to marker.frame, "name" to marker.label) },
                     // One row per piece: source start, source end, silence, level at start, level at end, reversed.
                     "segments" to edit.segments.map {
                         listOf(it.sourceStart, it.sourceEnd, it.silence, it.ampStart.toDouble(), it.ampEnd.toDouble(), it.reversed)
@@ -233,7 +234,16 @@ object ProjectCodec {
             )
             UnderTracks.sanitize(track) ?: return null
         }
-        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone, parts, under)
+        // Markers, later again. One that cannot be read is left out, one out of place is brought inside the sound.
+        val length = segments.sumOf { it.frames }
+        val markers = Markers.tidy(
+            (map["markers"] as? List<*>).orEmpty().mapNotNull { row ->
+                val marker = row as? Map<*, *> ?: return@mapNotNull null
+                AudioMarker(marker.long("at") ?: return@mapNotNull null, Markers.tidyLabel(marker["name"] as? String ?: ""))
+            },
+            length,
+        )
+        return AudioEdit(rate, channels, frames, segments, speed, smooth, tone, parts, under, markers)
     }
 
     /** A clip's texts; one without an id or without words is left out, and the rest is repaired with the clip. */

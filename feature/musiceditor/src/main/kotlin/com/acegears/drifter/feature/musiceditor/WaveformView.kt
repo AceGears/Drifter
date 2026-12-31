@@ -69,6 +69,7 @@ internal fun WaveformView(
     val selectionColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
     val edgeColor = MaterialTheme.colorScheme.tertiary
     val playheadColor = MaterialTheme.colorScheme.onSurface
+    val markerColor = MaterialTheme.colorScheme.secondary
     val centreColor = MaterialTheme.colorScheme.outlineVariant
 
     val current by rememberUpdatedState(handlers)
@@ -137,6 +138,14 @@ internal fun WaveformView(
             val top = middle - maxs[column] * middle
             val bottom = (middle - mins[column] * middle).coerceAtLeast(top + 1f)
             drawLine(waveColor, Offset(at, top), Offset(at, bottom), strokeWidth = columnPx * 0.7f)
+        }
+        // Markers: a line each, with a small flag at its top so that it is not taken for the playhead.
+        val flag = 7.dp.toPx()
+        for (marker in edit.markers) {
+            val at = x(marker.frame)
+            if (at < 0f || at > this.size.width) continue
+            drawLine(markerColor, Offset(at, 0f), Offset(at, this.size.height), strokeWidth = 1.5.dp.toPx())
+            drawRect(markerColor, topLeft = Offset(at, 0f), size = Size(flag, flag))
         }
         val head = x(playhead)
         if (head in 0f..this.size.width) drawLine(playheadColor, Offset(head, 0f), Offset(head, this.size.height), strokeWidth = 2.dp.toPx())

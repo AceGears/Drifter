@@ -44,6 +44,8 @@ data class AudioEdit(
     val parts: List<AudioPart> = emptyList(),
     /** A second sound mixed under the whole; null means none. */
     val under: UnderTrack? = null,
+    /** Named places in the edited sound, in its order; see [Markers]. */
+    val markers: List<AudioMarker> = emptyList(),
 ) {
     val frames: Long get() = segments.sumOf { it.frames }
     val durationMs: Long get() = if (sampleRate <= 0) 0 else frames * 1000 / sampleRate
@@ -111,13 +113,17 @@ object AudioEditor {
     }
 
     /** Removes the range; what follows moves up. */
-    fun delete(edit: AudioEdit, from: Long, to: Long): AudioEdit = change(edit, from, to) { emptyList() }
+    fun delete(edit: AudioEdit, from: Long, to: Long): AudioEdit {
+        val (a, b) = range(edit, from, to) ?: return edit
+        return moved(edit, change(edit, a, b) { emptyList() }) { Markers.afterDelete(it, a, b) }
+    }
 
     /** Removes everything except the range. */
     fun keep(edit: AudioEdit, from: Long, to: Long): AudioEdit {
         val (a, b) = range(edit, from, to) ?: return edit
         if (a == 0L && b == edit.frames) return edit
-        return edit.copy(segments = tidy(copy(edit, a, b)))
+        // What follows the range goes first, then what precedes it: a marker at the very end stays at the end.
+        return moved(edit, edit.copy(segments = tidy(copy(edit, a, b)))) { Markers.afterDelete(Markers.afterDelete(it, b, edit.frames), 0, a) }
     }
 
     /** Replaces the range with silence of the same length. */
@@ -127,8 +133,11 @@ object AudioEditor {
     fun insertSilence(edit: AudioEdit, at: Long, frames: Long): AudioEdit =
         if (frames <= 0) edit else paste(edit, listOf(silent(frames)), at)
 
-    /** Repeats the range immediately after itself. */
-    fun duplicate(edit: AudioEdit, from: Long, to: Long): AudioEdit = change(edit, from, to) { it + it }
+    /** Repeats the range immediately after itself. Its markers stay in the first of the two. */
+    fun duplicate(edit: AudioEdit, from: Long, to: Long): AudioEdit {
+        val (a, b) = range(edit, from, to) ?: return edit
+        return moved(edit, change(edit, a, b) { it + it }) { Markers.afterInsert(it, b, b - a) }
+    }
 
     /** The pieces that make up the range, for pasting somewhere else. */
     fun copy(edit: AudioEdit, from: Long, to: Long): List<AudioSegment> {
@@ -139,14 +148,40 @@ object AudioEditor {
 
     fun paste(edit: AudioEdit, clip: List<AudioSegment>, at: Long): AudioEdit {
         if (clip.isEmpty()) return edit
-        val (before, after) = cut(edit.segments, at.coerceIn(0, edit.frames))
-        return edit.copy(segments = tidy(before + clip + after))
+        val place = at.coerceIn(0, edit.frames)
+        val (before, after) = cut(edit.segments, place)
+        return moved(edit, edit.copy(segments = tidy(before + clip + after))) { Markers.afterInsert(it, place, clip.sumOf { piece -> piece.frames }) }
     }
 
     /** Plays the range backwards. */
-    fun reverse(edit: AudioEdit, from: Long, to: Long): AudioEdit = change(edit, from, to) { inner ->
-        inner.asReversed().map { if (it.silence) it else it.copy(reversed = !it.reversed, ampStart = it.ampEnd, ampEnd = it.ampStart) }
+    fun reverse(edit: AudioEdit, from: Long, to: Long): AudioEdit {
+        val (a, b) = range(edit, from, to) ?: return edit
+        val turned = change(edit, a, b) { inner ->
+            inner.asReversed().map { if (it.silence) it else it.copy(reversed = !it.reversed, ampStart = it.ampEnd, ampEnd = it.ampStart) }
+        }
+        return moved(edit, turned) { Markers.afterReverse(it, a, b) }
     }
+
+    /** Puts a marker at [frame], under [label] if one is given. The edit as it was when there is one there already or the sound has its fill. */
+    fun addMarker(edit: AudioEdit, frame: Long, label: String): AudioEdit {
+        val place = frame.coerceIn(0, edit.frames)
+        if (Markers.refusal(edit, place) != null) return edit
+        return edit.copy(markers = Markers.tidy(edit.markers + AudioMarker(place, Markers.tidyLabel(label)), edit.frames))
+    }
+
+    /** Gives the marker at [frame] another name; an empty one leaves it called by its place. */
+    fun renameMarker(edit: AudioEdit, frame: Long, label: String): AudioEdit {
+        val name = Markers.tidyLabel(label)
+        if (edit.markers.none { it.frame == frame && it.label != name }) return edit
+        return edit.copy(markers = edit.markers.map { if (it.frame == frame) it.copy(label = name) else it })
+    }
+
+    fun removeMarker(edit: AudioEdit, frame: Long): AudioEdit =
+        if (edit.markers.none { it.frame == frame }) edit else edit.copy(markers = edit.markers.filterNot { it.frame == frame })
+
+    /** [after] with [before]'s markers moved as the change demands; an edit the change left alone is left alone. */
+    private fun moved(before: AudioEdit, after: AudioEdit, move: (List<AudioMarker>) -> List<AudioMarker>): AudioEdit =
+        if (after === before || before.markers.isEmpty()) after else after.copy(markers = Markers.tidy(move(before.markers), after.frames))
 
     /** Makes the range louder or quieter by [factor] (1 is no change). */
     fun amplify(edit: AudioEdit, from: Long, to: Long, factor: Float): AudioEdit {

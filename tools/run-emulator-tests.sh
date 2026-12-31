@@ -111,8 +111,35 @@ done
 # with the setting in place: "heap 576m" here and "growth limit 16777216" in the tests).
 # Starting Android's processes again makes them read it. Needs root, which these images give.
 api="$("$ADB" shell getprop ro.build.version.sdk | tr -d '\r')"
+# Becoming root starts the phone's own adb service again. Until that is back the phone is
+# "offline", and `adb root` may say it failed though it took effect, or have failed and left
+# the phone offline for a moment all the same. (Seen once, on Android 9: the script went
+# on at once, every command after it met "device offline", and no test ran.) So the answer
+# of `adb root` is not gone by: the phone is waited for, and then asked who we are.
+answers() { timeout 20 "$ADB" shell true > /dev/null 2>&1; }
+wait_until_it_answers() {
+    local until=$((SECONDS + $1))
+    until answers; do
+        [ "$SECONDS" -ge "$until" ] && return 1
+        sleep 2
+    done
+}
+# Who the phone says we are ("0" is root); empty while it does not answer.
+who() { timeout 20 "$ADB" shell id -u 2> /dev/null | tr -d '\r' || true; }
+# Waits, for at most $2 seconds, until we are root ($1 = yes) or no longer root ($1 = no).
+wait_for_root() {
+    local until=$((SECONDS + $2)) id
+    while true; do
+        id="$(who)"
+        if [ "$1" = "yes" ] && [ "$id" = "0" ]; then return 0; fi
+        if [ "$1" = "no" ] && [ -n "$id" ] && [ "$id" != "0" ]; then return 0; fi
+        [ "$SECONDS" -ge "$until" ] && return 1
+        sleep 2
+    done
+}
 if [ "${api:-99}" -le 29 ]; then
-    if timeout 60 "$ADB" root > /dev/null 2>&1 && sleep 3 && timeout 60 "$ADB" wait-for-device; then
+    timeout 60 "$ADB" root > /dev/null 2>&1 || true
+    if wait_for_root yes 60; then
         "$ADB" shell setprop sys.boot_completed 0 || true
         "$ADB" shell stop || true
         sleep 3
@@ -128,11 +155,15 @@ if [ "${api:-99}" -le 29 ]; then
             sleep 5
         done
         timeout 60 "$ADB" unroot > /dev/null 2>&1 || true
-        sleep 3
-        timeout 60 "$ADB" wait-for-device || true
+        wait_for_root no 60 || echo "Still root after asking not to be: the tests run as root on this emulator"
         echo "Android's processes were started again, so that they read the memory setting"
     else
         echo "Could not become root on this image: an app's memory is as the first start left it"
+    fi
+    if ! wait_until_it_answers 180; then
+        echo "The emulator does not answer after the attempt to become root:"
+        tail -n 40 emulator.log
+        exit 1
     fi
 fi
 echo "Screen: $("$ADB" shell wm size | tr -d '\r'), $("$ADB" shell wm density | tr -d '\r')"

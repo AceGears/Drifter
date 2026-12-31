@@ -453,6 +453,7 @@ private fun Workspace(
                 label = { Text(if (edit.smoothCuts) "Smooth cuts on" else "Smooth cuts off") },
             )
         }
+        MarkerTools(viewModel = viewModel, edit = edit, position = position, refusal = ui.markerRefusal)
         ToolTitle(if (ui.hasSelection) "Loudness and direction of the selection" else "Loudness and direction of everything")
         ToolRow {
             Tool("Louder", true) { viewModel.changeVolume(3f) }
@@ -541,7 +542,7 @@ private fun speedInWords(edit: AudioEdit): String {
 }
 
 @Composable
-private fun ToolTitle(text: String) {
+internal fun ToolTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleSmall,
@@ -552,7 +553,7 @@ private fun ToolTitle(text: String) {
 
 /** A row of tools that scrolls sideways when it does not fit. */
 @Composable
-private fun ToolRow(content: @Composable () -> Unit) {
+internal fun ToolRow(content: @Composable () -> Unit) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.lg, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -561,6 +562,6 @@ private fun ToolRow(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Tool(label: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun Tool(label: String, enabled: Boolean, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, enabled = enabled) { Text(label, maxLines = 1) }
 }

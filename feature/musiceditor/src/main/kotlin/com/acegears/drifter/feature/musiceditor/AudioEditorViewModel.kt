@@ -11,6 +11,7 @@ import com.acegears.drifter.core.common.AudioPart
 import com.acegears.drifter.core.common.AudioRenderer
 import com.acegears.drifter.core.common.AudioSegment
 import com.acegears.drifter.core.common.AudioSources
+import com.acegears.drifter.core.common.Markers
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.EditHistory
 import com.acegears.drifter.core.common.FileNames
@@ -65,6 +66,8 @@ data class AudioEditorUi(
     val clipboardFrames: Long = 0,
     /** A longer job in progress ("Measuring loudness"), or null. */
     val busy: String? = null,
+    /** Why the last marker asked for was not put in, in words; null when it was. */
+    val markerRefusal: String? = null,
 ) {
     val edit: AudioEdit? get() = project?.audioEdit
     val hasSelection: Boolean get() = selectionEnd > selectionStart
@@ -354,6 +357,34 @@ class AudioEditorViewModel @Inject constructor(
     fun setTone(tone: EffectSettings) = commit({ AudioEditor.setTone(it, tone) }, selection = null, keepSelection = true)
 
     /** Whether joins between pieces are crossed over a few thousandths of a second instead of cut straight. */
+    // Markers: named places that stay with the sound they mark. Each change is an edit like any other, so Undo takes it back.
+
+    /** Puts a marker where the playhead is; it is called by its place until it is given a name. */
+    fun addMarker() {
+        val edit = _ui.value.edit ?: return
+        val at = position.value
+        val reason = Markers.refusal(edit, at)
+        _ui.update { it.copy(markerRefusal = reason) }
+        if (reason == null) commit({ AudioEditor.addMarker(it, at, "") }, selection = null, keepSelection = true)
+    }
+
+    fun renameMarker(frame: Long, label: String) = commit({ AudioEditor.renameMarker(it, frame, label) }, selection = null, keepSelection = true)
+
+    fun removeMarker(frame: Long) = commit({ AudioEditor.removeMarker(it, frame) }, selection = null, keepSelection = true)
+
+    fun goToMarker(frame: Long) {
+        _ui.update { it.copy(markerRefusal = null) }
+        seek(frame)
+    }
+
+    fun previousMarker() {
+        Markers.before(_ui.value.edit?.markers.orEmpty(), position.value)?.let { goToMarker(it.frame) }
+    }
+
+    fun nextMarker() {
+        Markers.after(_ui.value.edit?.markers.orEmpty(), position.value)?.let { goToMarker(it.frame) }
+    }
+
     fun setSmoothCuts(smooth: Boolean) = commit({ AudioEditor.setSmoothCuts(it, smooth) }, selection = null, keepSelection = true)
 
     /** Raises or lowers the selection (or everything) so that its loudest moment is just under full scale. */
