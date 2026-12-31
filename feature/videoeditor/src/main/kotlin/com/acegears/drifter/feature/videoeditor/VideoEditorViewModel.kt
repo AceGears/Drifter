@@ -14,6 +14,7 @@ import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectEditor
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.Timeline
+import com.acegears.drifter.core.common.TimelineFrames
 import com.acegears.drifter.core.common.TransitionKind
 import com.acegears.drifter.core.model.Video
 import com.acegears.drifter.media.export.ProjectStore
@@ -62,6 +63,9 @@ class VideoEditorViewModel @Inject constructor(
 ) : ViewModel() {
 
     private var history: EditHistory<Project>? = null
+
+    /** The frame rate each source file states, read once a file. */
+    private val frameRates = mutableMapOf<String, Float>()
     private var loadJob: Job? = null
 
     private val _ui = MutableStateFlow(VideoEditorUi())
@@ -111,6 +115,18 @@ class VideoEditorViewModel @Inject constructor(
     fun seek(timelineMs: Long) = preview.seekTo(timelineMs)
 
     fun togglePlay() = preview.toggle()
+
+    /**
+     * Moves the playhead to the picture before or after the one showing, paused. Which
+     * place that is, is [TimelineFrames]' rule; a file whose frame rate has not been read
+     * yet, or that does not state one, is counted at thirty a second.
+     */
+    fun stepFrame(forward: Boolean) {
+        val project = _ui.value.project ?: return
+        val at = preview.pauseHere()
+        val rate: (Clip) -> Float = { frameRates[it.sourceUri] ?: 0f }
+        preview.seekTo(if (forward) TimelineFrames.forward(project, at, rate) else TimelineFrames.back(project, at, rate))
+    }
 
     fun pause() = preview.pause()
 
@@ -391,6 +407,14 @@ class VideoEditorViewModel @Inject constructor(
         _ui.value = VideoEditorUi(project = project, recovered = recovered, selectedClipId = project.clips.firstOrNull()?.id)
         preview.show(project, 0)
         checkSources(project)
+        learnFrameRates(project)
+    }
+
+    /** Reads the frame rate of every file of [project] that has not been read yet, for [stepFrame]. */
+    private fun learnFrameRates(project: Project) {
+        val unread = project.clips.map { it.sourceUri }.distinct().filterNot { it in frameRates }
+        if (unread.isEmpty()) return
+        viewModelScope.launch { unread.forEach { frameRates[it] = sources.frameRate(it) } }
     }
 
     private fun checkSources(project: Project) {
@@ -458,6 +482,7 @@ class VideoEditorViewModel @Inject constructor(
             )
         }
         preview.show(project, positionMs.coerceIn(0, project.durationMs))
+        learnFrameRates(project)
     }
 
     private companion object {

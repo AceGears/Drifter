@@ -73,6 +73,13 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
     /**
+     * Where the playhead was last put while the preview stood still. Until it plays again
+     * that is where it is: the player's own report can be of a seek before this one, which
+     * would move the playhead back under a second press of a frame step.
+     */
+    private var put: Long? = null
+
+    /**
      * Shows [project] at [timelineMs]. When anything that is seen or heard differs from what
      * is loaded, playback stops and the project is loaded again; a change that leaves the
      * clips and the frame alone (renaming, the export's file settings) carries on undisturbed.
@@ -103,6 +110,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
                 _state.value = _state.value.copy(error = "This project cannot be previewed (${error.message ?: "unknown reason"}).")
             }
             _positionMs.value = at
+            put = null
         }
         player?.let(::publish)
     }
@@ -199,6 +207,19 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         if (player?.isPlaying == true) pause() else play()
     }
 
+    /**
+     * Pauses and says where the playhead is. While it plays, [positionMs] is behind the
+     * player by up to a tick: the player itself is asked, so that a step from here starts
+     * at the picture that was showing.
+     */
+    fun pauseHere(): Long {
+        val exo = player
+        val wasPlaying = exo?.isPlaying == true
+        pause()
+        if (exo != null && wasPlaying) notePosition(exo)
+        return _positionMs.value
+    }
+
     fun seekTo(timelineMs: Long) {
         val exo = player ?: return
         if (loaded.isEmpty()) return
@@ -206,7 +227,9 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         val at = timelineMs.coerceIn(0, (totalMs - END_MARGIN_MS).coerceAtLeast(0))
         exo.seekTo(at)
         // Shown at once, so a dragged slider does not wait for the player to catch up.
-        _positionMs.value = timelineMs.coerceIn(0, totalMs)
+        val shownAt = timelineMs.coerceIn(0, totalMs)
+        put = if (exo.isPlaying) null else shownAt
+        _positionMs.value = shownAt
     }
 
     /** Stops and frees the player. [show] starts a new one. */
@@ -226,6 +249,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
         loaded = emptyList()
         starts = emptyList()
         totalMs = 0
+        put = null
         _positionMs.value = 0
         _state.value = PreviewState()
     }
@@ -256,6 +280,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
             ticker?.cancel()
             ticker = null
             if (isPlaying) {
+                put = null
                 replacements = 0
                 ticker = scope.launch {
                     while (true) {
@@ -314,7 +339,7 @@ class ProjectPreview @Inject constructor(@param:ApplicationContext private val c
 
     private fun notePosition(exo: Player) {
         if (loaded.isEmpty()) return
-        _positionMs.value = exo.currentPosition.coerceIn(0, totalMs)
+        _positionMs.value = put?.takeUnless { exo.isPlaying } ?: exo.currentPosition.coerceIn(0, totalMs)
     }
 
     private fun publish(exo: Player) {

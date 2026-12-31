@@ -73,6 +73,7 @@ internal fun EditorControls(
 
     Column(modifier = modifier.padding(bottom = Spacing.sm)) {
         Transport(project = project, positionMs = positionMs, isPlaying = preview.isPlaying, onToggle = viewModel::togglePlay, onSeek = viewModel::seek)
+        FrameStepRow(positionMs = positionMs, enabled = project.clips.isNotEmpty(), onStep = viewModel::stepFrame)
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),

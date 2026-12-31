@@ -3,6 +3,8 @@ package com.acegears.drifter.feature.videoeditor
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -49,6 +51,39 @@ class VideoSources @Inject constructor(@param:ApplicationContext private val con
             null
         } finally {
             release(retriever)
+        }
+    }
+
+    /**
+     * How many pictures a second the file says it holds; 0 when it does not say or cannot be
+     * read. It is the file's own figure for the whole of it: a video whose frames are not
+     * evenly spaced (many phones record so) has no truer one. The file is only read.
+     */
+    suspend fun frameRate(uri: String): Float = withContext(Dispatchers.IO) {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, Uri.parse(uri), null)
+            (0 until extractor.trackCount)
+                .map(extractor::getTrackFormat)
+                .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                ?.let(::statedRate) ?: 0f
+        } catch (_: IOException) {
+            0f
+        } catch (_: RuntimeException) {
+            // An address that cannot be opened, access that was taken away, a file the extractor cannot read.
+            0f
+        } finally {
+            extractor.release()
+        }
+    }
+
+    private fun statedRate(format: MediaFormat): Float {
+        if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) return 0f
+        // A whole number in most containers' formats, a fraction in some.
+        return try {
+            format.getInteger(MediaFormat.KEY_FRAME_RATE).toFloat()
+        } catch (_: ClassCastException) {
+            format.getFloat(MediaFormat.KEY_FRAME_RATE)
         }
     }
 

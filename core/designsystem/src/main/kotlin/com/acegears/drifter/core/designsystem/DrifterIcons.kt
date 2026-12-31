@@ -64,6 +64,8 @@ object DrifterIcons {
 
     val Equalizer: ImageVector by lazy { icon("Equalizer", s("M6 4v6.5"), s("M6 15v5"), s("M12 4v2.5"), s("M12 11v9"), s("M18 4v8.5"), s("M18 17v3"), s("M6 10.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z"), s("M12 6.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z"), s("M18 12.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 0 0 0-4.5z")) }
     val Lyrics: ImageVector by lazy { icon("Lyrics", s("M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"), s("M7.5 8.5h9"), s("M7.5 12h6")) }
+    val FrameBack: ImageVector by lazy { icon("FrameBack", s("M8 6v12"), s("M17 6l-6 6 6 6")) }
+    val FrameForward: ImageVector by lazy { icon("FrameForward", s("M16 6v12"), s("M7 6l6 6-6 6")) }
     val Bookmark: ImageVector by lazy { icon("Bookmark", s("M7.5 4.5h9a1 1 0 0 1 1 1V20L12 16l-5.5 4V5.5a1 1 0 0 1 1-1z")) }
     val Timer: ImageVector by lazy { icon("Timer", s("M12 6.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"), s("M12 10v3.5l2.2 1.6"), s("M9.5 3.5h5")) }
     val Pitch: ImageVector by lazy { icon("Pitch", s("M3.5 15c2-6 3.5-6 5 0s3 6 5 0 3.5-6 5 0"), s("M18 4.5v5"), s("M15.5 7h5")) }
