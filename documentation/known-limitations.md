@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 130 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 131 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,12 +40,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   A further press closes it. Whether a person can meet this, or only the test harness,
   is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 130
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 131
   tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 130 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 131 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -495,6 +495,16 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   engine itself also on 8.0 and 9), with Android's software encoders. Which sizes, codecs
   and bitrates a phone's encoder accepts is decided by the phone; where it refuses,
   Drifter asks for the nearest it supports, and otherwise reports the failure.
+- The time left that a running export states is an estimate from its average pace so
+  far, in minutes. Nothing is said in the first seconds or while the finished file is
+  saved; after a slow start it is too high for a while; a project whose later clips
+  are much heavier than its first is underestimated until they are reached. It was
+  measured on an emulator's export (see the testing report), not on a phone, and no
+  test looks at the row or the notification that show it. Exports still waiting in
+  the queue are given no time. On the Android 11 emulator an export goes on for
+  about twenty seconds after its figures reach the end (cause not known; not seen
+  on the others): no estimate from figures can foresee that, and the row says
+  "Exporting, 100%" meanwhile.
 - If Android refuses to let an export start in the background, the export is marked
   interrupted with that reason and can be run again; it is not retried by itself.
 - On Android 10 a saved file's length appears in the library a moment after the file

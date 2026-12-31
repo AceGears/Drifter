@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -867,6 +867,21 @@ renderer is the music visualizer:
   `FAILED`, `CANCELLED` or `INTERRUPTED`. Between the engine and the copy, `ExportCheck`
   opens the working file with `MediaExtractor`: an empty file, one that will not open, or
   one without the picture or sound asked for fails the export instead of being saved.
+- **Time left.** A running export says how long it still has: on its row of the
+  Exports screen ("Exporting, 42%, about 3 minutes left") and in its notification.
+  `ExportEta` (pure, tested) works it out from the figures the engines report and a
+  clock that only runs forward: the rest at the pace kept since the first figure,
+  an average over the whole export so far. **Nothing is said before there is enough
+  to go by** (five seconds of figures and two points gained), nothing while the
+  finished file is being saved, and an export that stands still is given more time,
+  never less. It is said in minutes ("less than a minute left", "about 3 minutes
+  left", from an hour on to the nearest five minutes), so the words change far less
+  often than the figure. `ExportCoordinator` keeps the pace of the running export
+  (`ExportProgress.leftMs`); nothing is stored, and an export run again starts its
+  count again. Measured by `ExportEstimateTest` on a real export: on the eight emulators that write a report (Android 10 and 12 to 17, and the small screen) the export took 7 to 15 s, and what was said three quarters of the way through (on one nothing was said yet) was within a second of what was really left, at nine tenths within a fifth of a second; on all eight it was just too quick for the fifteen-second rule to be asserted (Android 8.0 and 9 write no report). On the Android 11 emulator the figures reached the end after 18 s and the export ended 20 s later (§22), so there was no late estimate to judge.
+  That the row and the notification show it is not reached by a test (exports on
+  the emulators through the screen are over in seconds); their words are
+  `ExportEta.line` and `ExportEta.brief`, which are.
 - A project of several clips, or one with a chosen picture shape, is exported in one
   picture size, `ExportPlan.canvas` (pure, tested): the first clip's shape or the chosen
   one, as large as the largest clip or the smaller size chosen, even sides, long side at
@@ -1107,7 +1122,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 130 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 131 tests; on Android 8.0
   and 9 thirty-seven are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1318,6 +1333,16 @@ Rules learnt in the phase 13 audit:
     rows may be out of sight and so not exist. Back on that screen, wait for the row
     scrolled to, not for the screen's first row (`EditorFrameStepTest` failed once on
     the small screen on exactly that, after every step had been right).
+  - **On the Android 11 emulator every video export ends about twenty seconds after its
+    figures reach the end.** `ExportEstimateTest` showed it (figures at the end after
+    18 s, the export over after 39 s, the engine reporting 100 % all the while), and
+    the job's log bears it out: every export test there takes 21 or 42 s whatever the
+    clip's length (one export or two), where the other emulators take one to nine.
+    It is why that job is always the last to finish. The cause is not known (inside
+    the library or that image's codecs); whether a phone with Android 11 does the
+    same is not known either. **To be looked into**; until then the row says
+    "Exporting, 100%" for that time, and the test's rule for late estimates finds
+    none to judge there.
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
@@ -1355,9 +1380,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (589 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 130
-instrumentation tests pass (93 on Android 9 and 89 on 8.0, the rest skipped) and the minified build
+is verified (598 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 131
+instrumentation tests pass (94 on Android 9 and 90 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1475,6 +1500,7 @@ See `documentation/known-limitations.md`.
 | Markers live in the edit, identified by their frame | They are undone, redone and saved with the edit without a second history, and no ids have to be kept unique across undo. The price: two markers cannot share a place, and they are not written into exported files |
 | A frame step in the editor goes by the clip's own file, not by one rate for the project | A project has no frame rate until it is exported, and a step should show the next picture there is: the file's. One tested rule carries speed, a trimmed start and joins. The price: the figure is the file's stated rate, so a file with unevenly spaced frames can show a picture twice or skip one, and a file not read yet is counted at thirty |
 | The paused preview's playhead is where it was put, not where the player says | A step, a slider and a tap all put it somewhere exact; the player's report lags a seek and would undo a quick second step. The price: at the very end the playhead reads the end while the player rests a moment before it |
+| The time left for an export is the rest at its average pace since it began, said in minutes | An average over the whole export does not jump with every report, needs nothing remembered but two figures and two times, and is honest about what it is. The price: after a slow start it stays too high for a while, a project whose later clips are much heavier than its first is underestimated until they are reached, and nothing is said in the first seconds |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1519,7 +1545,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1539,7 +1565,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    partial media access on Android 14+.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
-   estimated time; resuming an interrupted export.
+   resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
    one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, level meters; OGG output (MP3 needs an encoder Android does not

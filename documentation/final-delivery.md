@@ -56,7 +56,7 @@ and tests on Android emulators (versions 8.0 to 16 since the gap fixes that foll
 | 28 | Performance optimizations | **Designed, not measured** | Design choices and performance modes are in `performance-report.md`. No measurement of any kind exists |
 | 29 | Comprehensive CLAUDE.md | **Delivered** | 28 sections, current to this phase |
 | 30 | Project documentation | **Delivered** | `README.md` and the `documentation` folder (this file, the completion, testing and performance reports, known limitations, formats, licences, installing, building) |
-| 31 | Automated tests | **Delivered** | 589 unit tests and 130 emulator tests on ten Android versions, all passing, run on every push |
+| 31 | Automated tests | **Delivered** | 598 unit tests and 131 emulator tests on ten Android versions, all passing, run on every push |
 | 32 | Debug APK | **Delivered** | Built by CI on every push to `main` and published at the link in `installation.md` |
 | 33 | Release build configuration | **Delivered, unsigned** | Minified and resource-shrunk; compiles in CI, and on the emulator it installs, starts without crashing and shows its four tabs (nothing more of it is tested). No signing key exists: the owner deferred it, and how to add one is in `build-and-release.md` |
 | 34 | Installation instructions | **Delivered** | `installation.md` |

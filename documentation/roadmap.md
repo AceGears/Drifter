@@ -188,7 +188,7 @@ still be done from here was D1.10 and the rest of D1.13 above, both done; what i
 is the leftovers in `CLAUDE.md` §28, in the specification's own priority order (done from them so far, 2026-12-31: a
 sound project's moved file can be chosen again; a fade at pause and play;
 bookmarks in the music player; markers in the Music Editor; steps of one frame
-in the Video Editor). Everything in D2 waits
+in the Video Editor; the time left for a running export). Everything in D2 waits
 for a phone or a person, everything in D3 for the owner.
 
 Each step ends the way the phases did: pure logic written test-first, every CI job read
