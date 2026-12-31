@@ -173,6 +173,19 @@ class SoundExportTest {
         val start = output.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
         assertEquals(0xFF.toByte(), start[0])
         assertEquals(0xFB.toByte(), start[1])
+        // The two sides are the same tone, one half as loud as the other: most frames carry the
+        // sides' sum and difference, which the decoder below has to take apart again.
+        val bytes = output.readBytes()
+        var at = 0
+        var all = 0
+        var joined = 0
+        while (at + 4 <= bytes.size) {
+            all++
+            if ((bytes[at + 3].toInt() shr 4) and 3 == 2) joined++
+            at += 144_000 * 192 / rate + ((bytes[at + 2].toInt() shr 1) and 1)
+        }
+        assertEquals(mp3Frames, all)
+        assertTrue("$joined of $all frames carry sum and difference", joined > all / 2)
 
         // Android's own decoder, which had no part in making it, reads the tone back: the same
         // pitch, as loud on each side as it went in. A decoder may or may not leave out its own run-in.

@@ -60,7 +60,33 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
         }
     }
 
-    class Frame(val offset: Int, val length: Int, val bitrateKbps: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val granules: List<List<Granule>>)
+    class Frame(
+        val offset: Int,
+        val length: Int,
+        val bitrateKbps: Int,
+        val sampleRate: Int,
+        val channels: Int,
+        val padded: Boolean,
+        val mainDataBegin: Int,
+        val granules: List<List<Granule>>,
+        /** What the heading says of the channels: 0 two sides, 1 two sides that may be said as sum and difference, 3 one channel. */
+        val mode: Int = 0,
+        /** Whether this frame's two channels are the sides' sum and their difference. */
+        val midSide: Boolean = false,
+    ) {
+        /**
+         * The spectrum of one side (0 left, 1 right) in one of the frame's granules, as a decoder
+         * gets it: where the frame carries sum and difference, each side is half their sum or
+         * difference times the root of two.
+         */
+        fun side(granule: Int, side: Int): FloatArray {
+            if (!midSide) return granules[granule][side].spectrum()
+            val sum = granules[granule][0].spectrum()
+            val difference = granules[granule][1].spectrum()
+            val root = 0.70710678f
+            return FloatArray(576) { if (side == 0) (sum[it] + difference[it]) * root else (sum[it] - difference[it]) * root }
+        }
+    }
 
     private var position = 0
 
@@ -91,7 +117,7 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
 
     private class Side(val partLength: Int, val bigValues: Int, val globalGain: Int, val compress: Int, val tables: IntArray, val region0: Int, val region1: Int, val emphasis: Boolean, val countTable: Int, val blockType: Int, val windowGain: IntArray)
 
-    private class Heading(val offset: Int, val length: Int, val bitrate: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val sides: List<List<Side>>)
+    private class Heading(val offset: Int, val length: Int, val bitrate: Int, val sampleRate: Int, val channels: Int, val padded: Boolean, val mainDataBegin: Int, val sides: List<List<Side>>, val mode: Int, val midSide: Boolean)
 
     fun frames(): List<Frame> {
         // First every frame's heading and side information; what lies after them in each frame is
@@ -110,7 +136,11 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
             val padded = bits(1) == 1
             bits(1)
             val mode = bits(2)
-            bits(6)
+            check(mode != 2) { "Two separate channels were not expected" }
+            // Two bits that mean something only where the sides may be joined: sum and difference, and a kind not used here.
+            val joined = bits(2)
+            check(joined == 0 || (mode == 1 && joined == 2)) { "Channels joined in a way that was not expected: mode $mode, $joined" }
+            bits(4)
             val channels = if (mode == 3) 1 else 2
             val length = 144_000 * bitrate / sampleRate + if (padded) 1 else 0
             check(offset + length <= bytes.size) { "The last frame is cut short" }
@@ -149,7 +179,7 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
             val codesFrom = offset + 4 + if (channels == 1) 17 else 32
             check(position == codesFrom * 8)
             stream.write(bytes, codesFrom, offset + length - codesFrom)
-            headings += Heading(offset, length, bitrate, sampleRate, channels, padded, mainDataBegin, sides)
+            headings += Heading(offset, length, bitrate, sampleRate, channels, padded, mainDataBegin, sides, mode, joined == 2)
             offset += length
         }
         check(offset == bytes.size) { "${bytes.size - offset} bytes after the last frame" }
@@ -172,7 +202,7 @@ internal class Mp3TestReader(private var bytes: ByteArray) {
                 val granules = heading.sides.map { perChannel -> perChannel.map { side -> granule(side, bands, shortBands) } }
                 lastEnd = (position + 7) / 8
                 check(lastEnd <= slotStart + slot) { "A frame's codes run ${lastEnd - slotStart - slot} bytes past the frame" }
-                found += Frame(heading.offset, heading.length, heading.bitrate, heading.sampleRate, heading.channels, heading.padded, heading.mainDataBegin, granules)
+                found += Frame(heading.offset, heading.length, heading.bitrate, heading.sampleRate, heading.channels, heading.padded, heading.mainDataBegin, granules, heading.mode, heading.midSide)
                 slotStart += slot
             }
         } finally {

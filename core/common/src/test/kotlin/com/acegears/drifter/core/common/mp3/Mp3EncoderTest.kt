@@ -113,13 +113,14 @@ class Mp3EncoderTest {
             var noise = 0.0
             var granule = 0
             for (frame in frames.take(30)) {
-                for (side in frame.granules) {
+                for ((index, side) in frame.granules.withIndex()) {
                     for (i in 0 until 576) {
                         val at = (granule * 576 + i) * 2
                         input[i] = if (at < pcm.size) pcm[at] / 32_768f else 0f
                     }
                     analysis.granule(input, spectrum)
-                    val read = side[0].spectrum()
+                    // The left side, whether the frame carries the sides or their sum and difference.
+                    val read = frame.side(index, 0)
                     assertTrue(side[0].partLength <= 4095)
                     // The sound begins out of nothing, which is a sharp start: the first blocks have other
                     // windows than the long one this test transforms with (Mp3ShortBlocksTest reads those).

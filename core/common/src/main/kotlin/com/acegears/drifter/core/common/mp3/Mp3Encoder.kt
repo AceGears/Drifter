@@ -12,11 +12,13 @@ import kotlin.math.roundToInt
  * say each stretch in the fewest bits. A sharp start is given the format's short windows, so
  * that its error stays within a few thousandths of a second of it instead of lying over the
  * quiet before it ([Mp3Attack] finds the starts, [Mp3Blocks] says which window each block gets;
- * for that the encoder looks one granule ahead). At the lower bit rates what is too high
+ * for that the encoder looks one granule ahead). Two channels are said as their sum and
+ * their difference in the frames where that takes fewer bits, as it does wherever the two
+ * sides are much alike; a decoder's sides then carry the same error as they would have
+ * carried said side by side with that step, and the step can be finer. At the lower bit rates what is too high
  * for most ears to miss is left out (`Mp3Format.highestHertz`). Spare bits of easy frames are
  * kept for hard ones (the format's bit reservoir): each frame is said as exactly for its
- * loudness as the ones before it, as far as what was saved allows. What it does not do:
- * joint stereo; and it weighs the bits by what the ear
+ * loudness as the ones before it, as far as what was saved allows. And it weighs the bits by what the ear
  * hears (scale factors) only when asked to. The higher bit rates are where it is at its best.
  *
  * Sound is handed over in any pieces with [encode]; [finish] must be called once at the end.
@@ -39,7 +41,11 @@ class Mp3Encoder(
     private val pending = ShortArray(Mp3Format.GRANULE * channels)
     private var pendingFrames = 0
     private val input = FloatArray(Mp3Format.GRANULE)
-    private val lines = FloatArray(Mp3Format.GRANULE)
+    private val lines = Array(2) { Array(channels) { FloatArray(Mp3Format.GRANULE) } }
+
+    /** The two sides' sum and difference, line by line, for the frames that are tried that way. */
+    private val joined = Array(2) { Array(2) { FloatArray(Mp3Format.GRANULE) } }
+    private val windows = Array(2) { IntArray(channels) }
 
     /** Each channel's band samples of the last four granules taken in, oldest first: the one before the frame, its two, and one ahead. */
     private val bandSamples = Array(channels) { Array(4) { FloatArray(Mp3Format.GRANULE) } }
@@ -157,26 +163,11 @@ class Mp3Encoder(
             for (channel in 0 until channels) {
                 val window = Mp3Blocks.next(lastWindow[channel], startsSharply(channel, granule + 1), startsSharply(channel, granule + 2))
                 lastWindow[channel] = window
-                analysis[channel].transform(bandSamples[channel][granule], bandSamples[channel][granule + 1], window, lines)
-                granules[granule][channel].take(lines, window)
+                windows[granule][channel] = window
+                analysis[channel].transform(bandSamples[channel][granule], bandSamples[channel][granule + 1], window, lines[granule][channel])
             }
         }
-        for (channel in 0 until channels) {
-            // Where a frame holds a sharp start, a first half quieter than the second is said for its own loudness, not the start's.
-            val first = granules[0][channel]
-            val second = granules[1][channel]
-            val before = first.level()
-            val after = second.level()
-            first.lead = if ((first.window == Mp3Blocks.SHORT || second.window == Mp3Blocks.SHORT) && before != null && after != null) {
-                // (Lines of short windows are larger for the same sound, by what their coarser step makes up for.)
-                val firstShort = if (first.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
-                val secondShort = if (second.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
-                (after - secondShort - (before - firstShort) - LEAD_SHORT_OF).roundToInt().coerceIn(0, MOST_LEAD)
-            } else {
-                0
-            }
-            second.lead = 0
-        }
+        take(lines)
         framesOut++
 
         // How many bits this frame gets. It may use its own room and what earlier frames left;
@@ -185,13 +176,39 @@ class Mp3Encoder(
         val most = (saved + room) * 8
         val least = maxOf(0, saved + room - Mp3Stream.MAX_RESERVOIR) * 8
         val level = Mp3Frame.level(inFrame)
+        var sumAndDifference = false
         val bits = if (level == null || !settled) {
             minOf(room * 8, most)
         } else {
             // What the frame needs to be said as exactly, for its loudness, as the frames before
             // it. A frame that needs more than its own room draws on what was saved; one that
             // needs less still uses its room, and is said the better for it.
-            val need = maxOf(Mp3Frame.bitsAt(inFrame, (steady + level).roundToInt().coerceIn(0, 255)), room * 8)
+            val step = (steady + level).roundToInt().coerceIn(0, 255)
+            var atStep = Mp3Frame.bitsAt(inFrame, step)
+            // Two sides whose windows agree can be said as their sum and their difference instead,
+            // which a decoder adds and subtracts again: the sides' error is the same for the same
+            // step, so whichever takes fewer bits at it is the better way to say this frame.
+            if (channels == 2 && windows[0][0] == windows[0][1] && windows[1][0] == windows[1][1]) {
+                for (granule in 0 until 2) {
+                    val left = lines[granule][0]
+                    val right = lines[granule][1]
+                    val sum = joined[granule][0]
+                    val difference = joined[granule][1]
+                    for (i in 0 until Mp3Format.GRANULE) {
+                        sum[i] = (left[i] + right[i]) * HALF_ROOT
+                        difference[i] = (left[i] - right[i]) * HALF_ROOT
+                    }
+                }
+                take(joined)
+                val joinedAtStep = Mp3Frame.bitsAt(inFrame, step)
+                if (joinedAtStep < atStep) {
+                    sumAndDifference = true
+                    atStep = joinedAtStep
+                } else {
+                    take(lines)
+                }
+            }
+            val need = maxOf(atStep, room * 8)
             // Something is kept in hand for the frames that need it: each frame saves a quarter of
             // what is missing from the reserve, never more than a fifth of what it would use.
             val toReserve = (saved - RESERVE) * 8 / 4
@@ -215,8 +232,10 @@ class Mp3Encoder(
         heading.put(Mp3Format.rateIndex(sampleRate), 2)
         heading.put(if (padded) 1 else 0, 1)
         heading.put(0, 1)
-        heading.put(if (channels == 1) 3 else 0, 2)
-        heading.put(0, 2)
+        // One channel, or two that may be said as sum and difference; then whether this frame's are.
+        // Every frame of a file says the same of its channels, whichever way it is said itself.
+        heading.put(if (channels == 1) 3 else 1, 2)
+        heading.put(if (sumAndDifference) 2 else 0, 2)
         heading.put(0, 1)
         heading.put(1, 1)
         heading.put(0, 2)
@@ -228,6 +247,27 @@ class Mp3Encoder(
         codes.reset()
         for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].writeCodes(codes)
         stream.add(heading.bytes, 4 + sideBytes, room, codes.bytes, (codes.bitCount + 7) / 8, sink)
+    }
+
+    /** Hands the frame's four (or two) sets of lines to its granules, each with its window. */
+    private fun take(from: Array<Array<FloatArray>>) {
+        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].take(from[granule][channel], windows[granule][channel])
+        for (channel in 0 until channels) {
+            // Where a frame holds a sharp start, a first half quieter than the second is said for its own loudness, not the start's.
+            val first = granules[0][channel]
+            val second = granules[1][channel]
+            val before = first.level()
+            val after = second.level()
+            first.lead = if ((first.window == Mp3Blocks.SHORT || second.window == Mp3Blocks.SHORT) && before != null && after != null) {
+                // (Lines of short windows are larger for the same sound, by what their coarser step makes up for.)
+                val firstShort = if (first.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
+                val secondShort = if (second.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
+                (after - secondShort - (before - firstShort) - LEAD_SHORT_OF).roundToInt().coerceIn(0, MOST_LEAD)
+            } else {
+                0
+            }
+            second.lead = 0
+        }
     }
 
     companion object {
@@ -251,6 +291,9 @@ class Mp3Encoder(
 
         /** The most steps finer the granule before a sharp start is said than the start: 45 dB. */
         private const val MOST_LEAD = 30
+
+        /** Half the root of two: what a sum and a difference of two sides are scaled by, so that they are as loud as the sides. */
+        private const val HALF_ROOT = 0.70710678f
 
         /** How fast the steady step follows the step used: a tenth of the way each frame. */
         private const val FOLLOW = 0.1f

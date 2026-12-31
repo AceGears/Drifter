@@ -56,6 +56,11 @@ check attacks 48000 1 320 15 0.05
 check music  44100 2 128 15 0.03
 check music  44100 2 192 20 0.03
 check music  48000 2 320 25 0.03
+# The same sound nearly alike on both sides, as most music is mixed: where that says it in fewer bits,
+# a frame carries the two sides' sum and difference instead of the sides.
+check middle 44100 2 128 15 0.03
+check middle 44100 2 192 20 0.03
+check middle 48000 2 320 25 0.03
 # The same with the error weighed by the model of hearing (off unless asked for): the stream then
 # carries scale factors, which a decoder must undo. These come back LESS exact by every figure here;
 # they are checked for being read right, not for being better.

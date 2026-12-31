@@ -35,7 +35,7 @@ def sound(kind, rate, channels, seconds=4):
             # a sixth of itself to what a bit rate leaves out at the top, and that would be all one read.
             burst = np.convolve(rng.normal(0, 16000, rate // 20), np.ones(4) / 4, mode="same") * np.exp(-np.arange(rate // 20) / (rate / 400))
             left[at:at + len(burst)] += burst[:n - at]
-    elif kind == "music":
+    elif kind in ("music", "middle"):
         # Something shaped like music: chords of notes with many overtones that fall away upwards and
         # die away in time, a beat of short noise bursts, and a hiss that falls away upwards too.
         rng = np.random.default_rng(11)
@@ -59,7 +59,11 @@ def sound(kind, rate, channels, seconds=4):
         raise SystemExit("unknown sound " + kind)
     if channels == 1:
         return np.clip(left, -32768, 32767).astype("<i2")
-    right = np.roll(left, rate // 100) * 0.6
+    if kind == "middle":
+        # As most music is mixed: nearly the same on both sides, with a little of its own on the right.
+        right = 0.9 * left + np.random.default_rng(5).normal(0, 60, n)
+    else:
+        right = np.roll(left, rate // 100) * 0.6
     return np.clip(np.stack([left, right], axis=1), -32768, 32767).astype("<i2").reshape(-1)
 
 
