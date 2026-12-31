@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -41,44 +40,45 @@ private val CORNERS = listOf(-1 to "Theme's own", 2 to "Square", 10 to "Soft", 1
 private val BAR_COUNTS = listOf(8, 16, 24, 32, 48)
 
 /** The accent colour and corner roundness chosen instead of the theme's own. */
-internal fun LazyListScope.personalise(prefs: UserPreferences, viewModel: SettingsViewModel) {
-    item(key = "accent") {
-        val spec = LocalThemeSpec.current
-        val adaptive = ThemeId.fromKey(prefs.themeKey) == ThemeId.ADAPTIVE_ARTWORK
-        val behind = spec.surfaceRaised.toArgb() and 0xFFFFFF
-        Column(modifier = Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Accent colour", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.lg))
-            Text(
-                text = if (adaptive) {
-                    "The Adaptive Artwork theme takes its accent from the artwork; a colour chosen here is used by the other themes."
-                } else {
-                    "Any colour is nudged lighter or darker only as far as needed to stay readable on this theme."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.lg),
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = Spacing.lg),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                item(key = "theme") {
-                    AccentSwatch(name = "The theme's own colour", color = null, selected = prefs.accentColor < 0) { viewModel.setAccentColor(-1) }
-                }
-                items(AccentColors.PRESETS.size, key = { AccentColors.PRESETS[it] }) { index ->
-                    val rgb = AccentColors.PRESETS[index]
-                    AccentSwatch(
-                        name = ACCENT_NAMES[index],
-                        // Shown as it will look on this theme, after any nudge for readability.
-                        color = Color(0xFF000000.toInt() or AccentColors.derive(rgb, behind).accent),
-                        selected = prefs.accentColor == rgb,
-                    ) { viewModel.setAccentColor(rgb) }
+internal fun SettingsList.personalise(prefs: UserPreferences, viewModel: SettingsViewModel) {
+    together {
+        row(key = "accent", find = "Accent colour " + ACCENT_NAMES.joinToString(" ")) {
+            val spec = LocalThemeSpec.current
+            val adaptive = ThemeId.fromKey(prefs.themeKey) == ThemeId.ADAPTIVE_ARTWORK
+            val behind = spec.surfaceRaised.toArgb() and 0xFFFFFF
+            Column(modifier = Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text("Accent colour", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = Spacing.lg))
+                Text(
+                    text = if (adaptive) {
+                        "The Adaptive Artwork theme takes its accent from the artwork; a colour chosen here is used by the other themes."
+                    } else {
+                        "Any colour is nudged lighter or darker only as far as needed to stay readable on this theme."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.lg),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = Spacing.lg),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    item(key = "theme") {
+                        AccentSwatch(name = "The theme's own colour", color = null, selected = prefs.accentColor < 0) { viewModel.setAccentColor(-1) }
+                    }
+                    items(AccentColors.PRESETS.size, key = { AccentColors.PRESETS[it] }) { index ->
+                        val rgb = AccentColors.PRESETS[index]
+                        AccentSwatch(
+                            name = ACCENT_NAMES[index],
+                            // Shown as it will look on this theme, after any nudge for readability.
+                            color = Color(0xFF000000.toInt() or AccentColors.derive(rgb, behind).accent),
+                            selected = prefs.accentColor == rgb,
+                        ) { viewModel.setAccentColor(rgb) }
+                    }
                 }
             }
         }
-    }
-    item(key = "accent-hue") {
-        StepSliderRow(
+        stepSliderRow(
+            key = "accent-hue",
             title = "Or any colour round the wheel",
             value = hueOf(prefs.accentColor),
             range = 0..350,
@@ -87,7 +87,7 @@ internal fun LazyListScope.personalise(prefs: UserPreferences, viewModel: Settin
             onChange = { viewModel.setAccentColor(AccentColors.fromHue(it.toFloat())) },
         )
     }
-    item(key = "corners") {
+    row(key = "corners", find = "Corners " + CORNERS.joinToString(" ") { it.second }) {
         ChipsRow(
             title = "Corners",
             options = CORNERS,
@@ -99,21 +99,22 @@ internal fun LazyListScope.personalise(prefs: UserPreferences, viewModel: Settin
 }
 
 /** The music visualizer shown on Now Playing. */
-internal fun LazyListScope.visualizer(prefs: UserPreferences, viewModel: SettingsViewModel) {
+internal fun SettingsList.visualizer(prefs: UserPreferences, viewModel: SettingsViewModel) {
     val style = VisualizerStyle.fromKey(prefs.visualizerStyle)
     val on = style != VisualizerStyle.OFF
-    item(key = "visualizer-header") { SectionHeader("Visualizer") }
-    item(key = "visualizer-style") {
-        ChipsRow(
-            title = "Shown on Now Playing",
-            options = VisualizerStyle.entries,
-            selected = style,
-            label = { it.label },
-            onSelect = { viewModel.setVisualizerStyle(it.key) },
-        )
-    }
-    item(key = "visualizer-note") {
-        InfoRow(
+    section("visualizer-header", "Visualizer")
+    together {
+        row(key = "visualizer-style", find = "Shown on Now Playing style " + VisualizerStyle.entries.joinToString(" ") { it.label }) {
+            ChipsRow(
+                title = "Shown on Now Playing",
+                options = VisualizerStyle.entries,
+                selected = style,
+                label = { it.label },
+                onSelect = { viewModel.setVisualizerStyle(it.key) },
+            )
+        }
+        infoRow(
+            key = "visualizer-note",
             title = "Drawn from the music itself",
             subtitle = "The picture is worked out from the sound Drifter is playing, with no microphone. It rests while " +
                 "animations are off, reduced motion is on or the phone is saving battery, and for surround or " +
@@ -121,27 +122,25 @@ internal fun LazyListScope.visualizer(prefs: UserPreferences, viewModel: Setting
         )
     }
     if (on) {
-        item(key = "visualizer-sensitivity") {
-            StepSliderRow(
-                title = "Sensitivity",
-                value = (prefs.visualizerSensitivity * 100).roundToInt(),
-                range = 50..250,
-                step = 10,
-                valueText = { "$it %" },
-                onChange = { viewModel.setVisualizerSensitivity(it / 100f) },
-            )
-        }
-        item(key = "visualizer-smoothing") {
-            StepSliderRow(
-                title = "Smoothing",
-                value = (prefs.visualizerSmoothing * 100).roundToInt(),
-                range = 0..100,
-                step = 10,
-                valueText = { if (it <= 20) "$it % (lively)" else if (it >= 80) "$it % (calm)" else "$it %" },
-                onChange = { viewModel.setVisualizerSmoothing(it / 100f) },
-            )
-        }
-        item(key = "visualizer-bars") {
+        stepSliderRow(
+            key = "visualizer-sensitivity",
+            title = "Sensitivity",
+            value = (prefs.visualizerSensitivity * 100).roundToInt(),
+            range = 50..250,
+            step = 10,
+            valueText = { "$it %" },
+            onChange = { viewModel.setVisualizerSensitivity(it / 100f) },
+        )
+        stepSliderRow(
+            key = "visualizer-smoothing",
+            title = "Smoothing",
+            value = (prefs.visualizerSmoothing * 100).roundToInt(),
+            range = 0..100,
+            step = 10,
+            valueText = { if (it <= 20) "$it % (lively)" else if (it >= 80) "$it % (calm)" else "$it %" },
+            onChange = { viewModel.setVisualizerSmoothing(it / 100f) },
+        )
+        row(key = "visualizer-bars", find = "Bars number count") {
             ChipsRow(
                 title = "Bars",
                 options = BAR_COUNTS,
@@ -150,24 +149,22 @@ internal fun LazyListScope.visualizer(prefs: UserPreferences, viewModel: Setting
                 onSelect = viewModel::setVisualizerBars,
             )
         }
-        item(key = "visualizer-rainbow") {
-            SwitchRow(
-                title = "Colour across the spectrum",
-                subtitle = "Low notes to high in different colours, instead of the accent colour",
-                checked = prefs.visualizerRainbow,
-                onChange = viewModel::setVisualizerRainbow,
-            )
-        }
-        item(key = "visualizer-delay") {
-            StepSliderRow(
-                title = "Timing",
-                value = prefs.visualizerDelayMs,
-                range = 0..600,
-                step = 20,
-                valueText = { "$it ms later. Raise it if the picture runs ahead of the sound, as with Bluetooth." },
-                onChange = viewModel::setVisualizerDelayMs,
-            )
-        }
+        switchRow(
+            key = "visualizer-rainbow",
+            title = "Colour across the spectrum",
+            subtitle = "Low notes to high in different colours, instead of the accent colour",
+            checked = prefs.visualizerRainbow,
+            onChange = viewModel::setVisualizerRainbow,
+        )
+        stepSliderRow(
+            key = "visualizer-delay",
+            title = "Timing",
+            value = prefs.visualizerDelayMs,
+            range = 0..600,
+            step = 20,
+            valueText = { "$it ms later. Raise it if the picture runs ahead of the sound, as with Bluetooth." },
+            onChange = viewModel::setVisualizerDelayMs,
+        )
     }
 }
 

@@ -363,4 +363,52 @@ class SettingsTest {
         compose.waitFor("the fade to be off again") { !exists("4 seconds") }
         Espresso.pressBack()
     }
+
+    @Test
+    fun aSettingIsFoundByWordsOfItsNameAndDescriptionAndTheSearchIsClearedAgain() {
+        val field = hasSetTextAction() and hasContentDescription("Search settings")
+        val firstTheme = ThemeCatalog.all.first().id.displayName
+        openSettings()
+        compose.waitFor("the search field over the whole list") { isThere(field) && exists("Appearance") && exists(firstTheme) }
+
+        // A word of the description in capitals and a part of the name, in the other order:
+        // that one setting, under its heading, and no other heading.
+        compose.onNode(field).performTextReplacement("OUTLINES contr")
+        compose.waitFor("High contrast alone under Appearance") {
+            exists("High contrast") && exists("Appearance") && !exists(firstTheme) && !exists("Theme ambience")
+        }
+        assertTrue("a heading with nothing found under it is still shown: ${compose.screenText()}", !exists("Performance") && !exists("General"))
+        compose.onNode(hasText("High contrast") and isToggleable()).assertIsOff()
+
+        // The name of one choice finds the whole setting: every choice and the note on it.
+        compose.onNode(field).performTextReplacement("battery saver")
+        compose.waitFor("the performance modes") { exists("Performance") && exists("Automatic") && exists("Battery saver") && !exists("High contrast") }
+        settingsList().performScrollToNode(hasText("Always"))
+        assertTrue("another section is shown beside the one found: ${compose.screenText()}", !exists("Appearance") && !exists("General"))
+
+        // Words no setting has: the screen says so, with the words, and offers the whole list back.
+        compose.onNode(field).performTextReplacement("zzqx  fade")
+        compose.waitFor("the words that nothing was found") { exists("Nothing found") }
+        assertTrue("what was looked for is not said: ${compose.screenText()}", exists("No setting has “zzqx fade” in its name or description."))
+        compose.onNode(hasText("Show all settings") and hasClickAction()).performClick()
+        compose.waitFor("the whole list again") { exists("Appearance") && exists(firstTheme) && !exists("Nothing found") }
+
+        // The button in the field clears it too.
+        compose.onNode(field).performTextReplacement("fade tracks")
+        compose.waitFor("the fade between tracks and the note on it") {
+            exists("Music player") && exists("Fade between tracks") && exists("How the fade works") && !exists("Appearance")
+        }
+        compose.onNode(hasContentDescription("Clear the search")).performClick()
+        compose.waitFor("the whole list after clearing") { exists("Appearance") && exists(firstTheme) && !says("Clear the search") }
+
+        // What was typed is not kept: Settings opened again shows everything.
+        compose.onNode(field).performTextReplacement("fade tracks")
+        compose.waitFor("the search once more") { !exists("Appearance") }
+        // By the screen's own button: the phone's Back key would first close a keyboard, if one is up.
+        compose.onAllNodes(hasContentDescription("Back")).onLast().performClick()
+        compose.waitFor("Settings to close") { !isThere(field) }
+        openSettings()
+        compose.waitFor("the whole list in Settings opened again") { exists("Appearance") && exists(firstTheme) && !says("Clear the search") }
+        Espresso.pressBack()
+    }
 }

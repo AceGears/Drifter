@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -29,8 +28,11 @@ import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.ThemeId
 
-internal fun LazyListScope.savedLooks(prefs: UserPreferences, viewModel: SettingsViewModel) {
-    item(key = "saved-looks") { SavedLooksSection(prefs, viewModel) }
+internal fun SettingsList.savedLooks(prefs: UserPreferences, viewModel: SettingsViewModel) {
+    val names = prefs.savedLooks.joinToString(" ") { it.name }
+    row(key = "saved-looks", find = "Saved looks theme accent colour corners ambience text size background picture name $names") {
+        SavedLooksSection(prefs, viewModel)
+    }
 }
 
 /**
