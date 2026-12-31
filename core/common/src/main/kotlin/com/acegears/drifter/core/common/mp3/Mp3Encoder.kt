@@ -1,5 +1,7 @@
 package com.acegears.drifter.core.common.mp3
 
+import kotlin.math.roundToInt
+
 /**
  * Drifter's own MP3 encoder: 16-bit sound at 32, 44.1 or 48 kHz, one or two channels, into
  * MPEG-1 audio layer III at a constant bit rate. Written for Drifter from the published
@@ -8,8 +10,9 @@ package com.acegears.drifter.core.common.mp3
  * What it does: the standard's filter bank and transform (long blocks), one quantiser step a
  * granule, the same for all of a frame and as fine as the frame's bits allow, and the Huffman
  * tables that say each stretch in the fewest bits. What it does not do: weigh the bits by what the ear hears
- * (no scale factors), short blocks for sharp attacks, joint stereo, or carry spare bits from
- * an easy frame to a hard one. The higher bit rates are where it is at its best.
+ * (no scale factors), short blocks for sharp attacks, or joint stereo. Spare bits of easy
+ * frames are kept for hard ones (the format's bit reservoir): each frame is said as exactly
+ * for its loudness as the ones before it, as far as what was saved allows. The higher bit rates are where it is at its best.
  *
  * Sound is handed over in any pieces with [encode]; [finish] must be called once at the end.
  */
@@ -25,8 +28,15 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
     private val frameBytes: Int
     private val remainder: Int
     private var carried = 0
-    private val out: Mp3BitWriter
+    private val heading: Mp3BitWriter
+    private val codes: Mp3BitWriter
+    private val stream: Mp3Stream
     private var finished = false
+    private var framesOut = 0
+
+    /** The step the frames have been said with lately, counted from each frame's own loudness; of no meaning until [settled]. */
+    private var steady = 0f
+    private var settled = false
 
     /** How many samples of sound have been handed over. */
     var framesIn = 0L
@@ -41,7 +51,9 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         inFrame = Array(2 * channels) { granules[it / channels][it % channels] }
         frameBytes = Mp3Format.frameBytes(bitrateKbps, sampleRate)
         remainder = Mp3Format.frameRemainder(bitrateKbps, sampleRate)
-        out = Mp3BitWriter(frameBytes + 1)
+        heading = Mp3BitWriter(4 + Mp3Format.sideBytes(channels))
+        codes = Mp3BitWriter(frameBytes + 1 + Mp3Stream.MAX_RESERVOIR)
+        stream = Mp3Stream(frameBytes + 1)
     }
 
     /** Takes [frames] frames of interleaved 16-bit sound from [pcm] and gives [sink] every whole frame of the file they complete. */
@@ -66,13 +78,15 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         if (finished) return
         finished = true
         var owed = DELAY
-        while (pendingFrames > 0 || owed > 0) {
+        // Silence is also added until the file has the frames a player wants to see before it takes it for an MP3.
+        while (pendingFrames > 0 || owed > 0 || framesOut < MIN_FRAMES) {
             val silence = FRAME_SAMPLES - pendingFrames
             pending.fill(0, pendingFrames * channels, FRAME_SAMPLES * channels)
             pendingFrames = FRAME_SAMPLES
             owed -= silence
             frame(sink)
         }
+        stream.finish(sink)
     }
 
     private fun frame(sink: (ByteArray, Int) -> Unit) {
@@ -82,8 +96,8 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         if (padded) carried -= sampleRate
         val length = frameBytes + if (padded) 1 else 0
         val sideBytes = Mp3Format.sideBytes(channels)
-        // Without scale factors every bit after the side information is for the lines.
-        val room = (length - 4 - sideBytes) * 8
+        // Without scale factors every byte after the side information is room for the lines' codes.
+        val room = length - 4 - sideBytes
 
         for (granule in 0 until 2) {
             for (channel in 0 until channels) {
@@ -95,32 +109,57 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
             }
         }
         pendingFrames = 0
-        Mp3Frame.fit(inFrame, room)
+        framesOut++
+
+        // How many bits this frame gets. It may use its own room and what earlier frames left;
+        // fewer than would leave more than the next frame can reach back for would be wasted.
+        val saved = stream.reservoir
+        val most = (saved + room) * 8
+        val least = maxOf(0, saved + room - Mp3Stream.MAX_RESERVOIR) * 8
+        val level = Mp3Frame.level(inFrame)
+        val bits = if (level == null || !settled) {
+            minOf(room * 8, most)
+        } else {
+            // What the frame needs to be said as exactly, for its loudness, as the frames before
+            // it. A frame that needs more than its own room draws on what was saved; one that
+            // needs less still uses its room, and is said the better for it.
+            val need = maxOf(Mp3Frame.bitsAt(inFrame, (steady + level).roundToInt().coerceIn(0, 255)), room * 8)
+            // Something is kept in hand for the frames that need it: each frame saves a quarter of
+            // what is missing from the reserve, never more than a fifth of what it would use.
+            val toReserve = (saved - RESERVE) * 8 / 4
+            maxOf(need + toReserve, need * 8 / 10).coerceIn(least, most)
+        }
+        Mp3Frame.fit(inFrame, bits)
+        val used = Mp3Frame.step(inFrame)
+        if (used >= 0 && level != null) {
+            steady = if (settled) steady + FOLLOW * (used - level - steady) else used - level
+            settled = true
+        }
         for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].sign(lines[granule][channel])
 
-        out.reset()
+        heading.reset()
         // The heading: sync, MPEG-1, layer III, no checksum; rate, sample rate, padding; mode; "original".
-        out.put(0x7FF, 11)
-        out.put(3, 2)
-        out.put(1, 2)
-        out.put(1, 1)
-        out.put(Mp3Format.bitrateIndex(bitrateKbps), 4)
-        out.put(Mp3Format.rateIndex(sampleRate), 2)
-        out.put(if (padded) 1 else 0, 1)
-        out.put(0, 1)
-        out.put(if (channels == 1) 3 else 0, 2)
-        out.put(0, 2)
-        out.put(0, 1)
-        out.put(1, 1)
-        out.put(0, 2)
-        // The side information: this frame's codes begin in this frame; nothing is shared between granules.
-        out.put(0, 9)
-        out.put(0, if (channels == 1) 5 else 3)
-        out.put(0, 4 * channels)
-        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].writeSide(out)
-        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].writeCodes(out)
-        // What is left of the frame stays nothing.
-        sink(out.bytes, length)
+        heading.put(0x7FF, 11)
+        heading.put(3, 2)
+        heading.put(1, 2)
+        heading.put(1, 1)
+        heading.put(Mp3Format.bitrateIndex(bitrateKbps), 4)
+        heading.put(Mp3Format.rateIndex(sampleRate), 2)
+        heading.put(if (padded) 1 else 0, 1)
+        heading.put(0, 1)
+        heading.put(if (channels == 1) 3 else 0, 2)
+        heading.put(0, 2)
+        heading.put(0, 1)
+        heading.put(1, 1)
+        heading.put(0, 2)
+        // The side information: how many bytes before this frame its codes begin; nothing is shared between granules.
+        heading.put(saved, 9)
+        heading.put(0, if (channels == 1) 5 else 3)
+        heading.put(0, 4 * channels)
+        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].writeSide(heading)
+        codes.reset()
+        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].writeCodes(codes)
+        stream.add(heading.bytes, 4 + sideBytes, room, codes.bytes, (codes.bitCount + 7) / 8, sink)
     }
 
     companion object {
@@ -132,6 +171,15 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
          * run-in, 528 samples here and 529 in a decoder (measured against ffmpeg's).
          */
         const val DELAY = 1057
+
+        /** The fewest frames a file is given: players look for several in a row (ffmpeg two, Android four) before they take a file for an MP3. */
+        const val MIN_FRAMES = 4
+
+        /** The saved bytes the rate aims to keep in hand: all that can be kept, since what is over could only be spent at once. */
+        private const val RESERVE = Mp3Stream.MAX_RESERVOIR
+
+        /** How fast the steady step follows the step used: a tenth of the way each frame. */
+        private const val FOLLOW = 0.1f
 
         /** The bit rates offered for a file, in kilobits a second. Lower ones exist in the format and are where this encoder is weakest. */
         val OFFERED_KBPS = intArrayOf(128, 160, 192, 224, 256, 320)

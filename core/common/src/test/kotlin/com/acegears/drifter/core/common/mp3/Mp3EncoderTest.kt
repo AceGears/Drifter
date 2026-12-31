@@ -83,9 +83,11 @@ class Mp3EncoderTest {
             assertEquals(128, frame.bitrateKbps)
             assertEquals(rate, frame.sampleRate)
             assertEquals(2, frame.channels)
-            assertEquals(0, frame.mainDataBegin)
+            assertTrue(frame.mainDataBegin in 0..511)
             assertEquals(if (frame.padded) 418 else 417, frame.length)
         }
+        // Nothing is before the first frame for its codes to begin in.
+        assertEquals(0, frames[0].mainDataBegin)
         // At 44.1 kHz a frame is 417.96 bytes: padding makes the whole file come out at the rate.
         val exact = frames.size * 144_000.0 * 128 / rate
         assertTrue("${bytes.size} bytes for $exact", abs(bytes.size - exact) < 1.0)
@@ -172,19 +174,69 @@ class Mp3EncoderTest {
             pcm[frame * 2 + 1] = (300 * sin(2 * PI * 500 * t)).toInt().toShort()
         }
         val frames = Mp3TestReader(encode(pcm, rate, 2, 128)).frames()
+        var room = 0
+        var used = 0
         for (frame in frames.drop(2).take(30)) {
             val all = frame.granules.flatten()
             val gains = all.map { it.globalGain }
             assertTrue("steps $gains", gains.maxOrNull()!! - gains.minOrNull()!! <= 1)
-            val room = (frame.length - 4 - 32) * 8
-            val used = all.sumOf { it.partLength }
-            assertTrue("$used of $room bits", used <= room)
-            // Nearly all of the frame is used: no more is left over than the next finer step would cost.
-            assertTrue("$used of $room bits", used > room * 8 / 10)
+            room += (frame.length - 4 - 32) * 8
+            used += all.sumOf { it.partLength }
             val left = frame.granules.sumOf { it[0].partLength }
             val right = frame.granules.sumOf { it[1].partLength }
             assertTrue("left $left, right $right", left > right * 3)
         }
+        // A steady sound uses nearly all of its frames, give or take what is carried between them.
+        assertTrue("$used of $room bits", used <= room + 511 * 8)
+        assertTrue("$used of $room bits", used > room * 8 / 10)
+    }
+
+    @Test fun spareBitsAreCarriedToTheFramesThatNeedThem() {
+        // A quiet tone with a burst of loud noise every quarter of a second: the quiet frames need
+        // few bits and the bursts many more than a frame holds.
+        val rate = 44_100
+        val pcm = ShortArray(rate * 3)
+        for (frame in pcm.indices) {
+            val burst = frame % (rate / 4) < 600
+            pcm[frame] = (1_500 * sin(2 * PI * 440.0 * frame / rate) + if (burst) (frame * 7_919 % 24_001 - 12_000) else 0).toInt().toShort()
+        }
+        val bytes = encode(pcm, rate, 1, 128)
+        val frames = Mp3TestReader(bytes).frames()
+        // The file is still whole frames at the stated rate.
+        assertTrue(abs(bytes.size - frames.size * 144_000.0 * 128 / rate) < 1.0)
+        val slots = frames.map { (it.length - 4 - 17) * 8 }
+        val used = frames.map { frame -> frame.granules.sumOf { it[0].partLength } }
+        // Codes begin in the frames before, and some frame says more than it could hold by itself.
+        assertTrue(frames.any { it.mainDataBegin > 100 })
+        assertTrue("the most a frame used: ${used.maxOrNull()} of ${slots[0]}", frames.indices.any { used[it] > slots[it] * 5 / 4 })
+        // Nothing is said that is not paid for: up to any frame, no more bits than the frames so far hold.
+        var held = 0
+        var said = 0
+        for (i in frames.indices) {
+            held += slots[i]
+            said += used[i]
+            assertTrue("frame $i", said <= held)
+        }
+        // A burst that can draw on what was saved is said with a much finer step than the first
+        // one, which had nothing saved before it.
+        val steps = frames.map { frame -> frame.granules.maxOf { it[0].globalGain } }
+        val bursts = frames.indices.filter { it > 8 && used[it] > slots[it] * 5 / 4 }
+        assertTrue("${bursts.size} bursts drew on what was saved", bursts.size >= 8)
+        assertTrue("first burst ${steps[0]}, later ones ${bursts.map { steps[it] }}", bursts.all { steps[it] <= steps[0] - 8 })
+        // Between bursts, once most of what can be saved is saved again, the tone is said with a steady step.
+        val settled = frames.indices.filter { it > 8 && frames[it].mainDataBegin >= 400 && used[it] <= slots[it] * 11 / 10 }.map { steps[it] }
+        assertTrue("${settled.size} settled frames", settled.size > 10)
+        assertTrue("steps of the settled frames $settled", settled.maxOrNull()!! - settled.minOrNull()!! <= 8)
+    }
+
+    @Test fun theShortestSoundIsStillAFileAPlayerKnowsForAnMp3() {
+        // Players look for several frames in a row before they take a file for an MP3
+        // (ffmpeg for two, Android for four): ten samples would be one frame.
+        val frames = Mp3TestReader(encode(ShortArray(10) { 1_000 }, 44_100, 1, 128)).frames()
+        assertEquals(Mp3Encoder.MIN_FRAMES, frames.size)
+        assertEquals(4, Mp3Encoder.MIN_FRAMES)
+        // And nothing at all is still a file, of silence.
+        assertEquals(4, Mp3TestReader(encode(ShortArray(0), 44_100, 2, 128)).frames().size)
     }
 
     @Test fun theLoudestSoundThereIsStillFits() {
@@ -194,7 +246,7 @@ class Mp3EncoderTest {
         val pcm = ShortArray(rate * 2) { i -> if ((i / 2 / 40) % 2 == 0) Short.MAX_VALUE else Short.MIN_VALUE }
         val frames = Mp3TestReader(encode(pcm, rate, 2, 128)).frames()
         for (frame in frames) {
-            assertTrue(frame.granules.flatten().sumOf { it.partLength } <= (frame.length - 4 - 32) * 8)
+            assertTrue(frame.granules.flatten().sumOf { it.partLength } <= (frame.length - 4 - 32 + frame.mainDataBegin) * 8)
             for (granule in frame.granules) for (side in granule) {
                 assertTrue(side.partLength <= 4095)
                 assertTrue(side.values.all { abs(it) <= 8191 + 15 })

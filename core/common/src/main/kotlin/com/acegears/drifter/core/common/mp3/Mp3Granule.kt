@@ -43,16 +43,23 @@ internal class Mp3Granule(private val bands: IntArray) {
         private set
     private var silent = true
 
+    /** The sum of the squares of the granule's lines: how loud it is. */
+    var energy = 0.0
+        private set
+
     /** Takes the granule's lines in; [code] then quantises them. */
     fun take(lines: FloatArray) {
         var largest = 0f
+        var squares = 0.0
         for (i in 0 until Mp3Format.GRANULE) {
             val size = abs(lines[i])
+            squares += size.toDouble() * size
             // The value a line is given goes with its size to the power 3/4.
             val root = sqrt(size)
             powered[i] = sqrt(root) * root
             if (powered[i] > largest) largest = powered[i]
         }
+        energy = squares
         silent = largest <= 0f
         finest = if (silent) 0 else ceil(210 + 16.0 / 3.0 * ln(largest / (Mp3Huffman.MAX_VALUE - 1.0)) / ln(2.0)).toInt().coerceIn(0, 255)
         silence()
