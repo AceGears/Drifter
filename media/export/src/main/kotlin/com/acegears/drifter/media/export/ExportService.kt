@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.acegears.drifter.core.common.ExportEta
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ class ExportService : Service() {
     private var runAgain = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastPercent = Int.MIN_VALUE
+    private var lastWords: String? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -126,11 +128,14 @@ class ExportService : Service() {
 
     private fun showProgress(title: String, percent: Int) {
         // Progress arrives twice a second; the notification only needs whole-percent steps.
-        if (percent == lastPercent) return
+        // What is left is said in minutes, so it changes the words far less often than it is worked out.
+        val running = coordinator.progress.value
+        val words = ExportEta.brief(percent, running?.leftMs.takeIf { running?.percent == percent })
+        if (percent == lastPercent && words == lastWords) return
         lastPercent = percent
+        lastWords = words
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val id = coordinator.progress.value?.jobId ?: -1
-        manager.notify(NOTIFICATION_ID, notification("Exporting $title", percent, id))
+        manager.notify(NOTIFICATION_ID, notification("Exporting $title", percent, running?.jobId ?: -1, words))
     }
 
     /** A second, dismissable notification saying how the last export ended. Unseen without the notification permission. */
@@ -147,7 +152,7 @@ class ExportService : Service() {
         manager.notify(RESULT_NOTIFICATION_ID, builder.build())
     }
 
-    private fun notification(title: String, percent: Int, jobId: Long): Notification {
+    private fun notification(title: String, percent: Int, jobId: Long, words: String? = ExportEta.brief(percent, null)): Notification {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(CHANNEL_ID, "Exports", NotificationManager.IMPORTANCE_LOW)
@@ -160,7 +165,7 @@ class ExportService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, percent.coerceIn(0, 100), percent < 0)
-        if (percent >= 0) builder.setContentText("$percent%")
+        if (words != null) builder.setContentText(words)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setContentIntent(PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }

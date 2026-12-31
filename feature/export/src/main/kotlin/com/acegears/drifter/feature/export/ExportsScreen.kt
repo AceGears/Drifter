@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.ExportEta
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.ProjectPicture
 import com.acegears.drifter.core.common.ProjectPictures
@@ -223,11 +224,7 @@ private fun JobRow(
         )
         val status = when (job.status) {
             ExportStatus.QUEUED -> "Waiting for the export before it"
-            ExportStatus.RUNNING -> when {
-                progress == null || progress.percent < 0 -> "Starting"
-                progress.saving -> "Saving the file"
-                else -> "Exporting, ${progress.percent}%"
-            }
+            ExportStatus.RUNNING -> if (progress == null) "Starting" else ExportEta.line(progress.percent, progress.saving, progress.leftMs)
             ExportStatus.DONE -> listOfNotNull(
                 "Saved",
                 VideoLabels.size(job.sizeBytes),

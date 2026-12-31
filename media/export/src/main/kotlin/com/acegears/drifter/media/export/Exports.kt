@@ -62,7 +62,8 @@ data class ExportJob(
 }
 
 /** How far the running export is. [percent] is -1 while that is not known. */
-data class ExportProgress(val jobId: Long, val percent: Int, val saving: Boolean = false)
+/** [leftMs] is how long the export still has by its pace so far ([ExportEta]); null while that cannot be said. */
+data class ExportProgress(val jobId: Long, val percent: Int, val saving: Boolean = false, val leftMs: Long? = null)
 
 /** The export queue and its history, as the rest of the app sees them. */
 @Singleton

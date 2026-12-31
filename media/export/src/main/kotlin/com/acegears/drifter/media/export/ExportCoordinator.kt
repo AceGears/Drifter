@@ -2,7 +2,10 @@ package com.acegears.drifter.media.export
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.ExportEta
+import com.acegears.drifter.core.common.ExportPace
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.ProjectCodec
 import com.acegears.drifter.core.common.ProjectDecodeResult
@@ -120,8 +123,13 @@ class ExportCoordinator @Inject constructor(
             // the whole queue is being shut down and the exception continues upward.
             val outcome = try {
                 coroutineScope {
+                    // The engines report about twice a second, also when the figure has not moved,
+                    // so what is left is worked out anew each time and a stalled export shows as one.
+                    var pace = ExportPace()
                     val report: (Int) -> Unit = { percent ->
-                        _progress.value = ExportProgress(row.id, percent)
+                        val now = SystemClock.elapsedRealtime()
+                        pace = ExportEta.note(pace, percent, now)
+                        _progress.value = ExportProgress(row.id, percent, leftMs = ExportEta.leftMs(pace, now))
                         onProgress(row.title, percent)
                     }
                     // A Music Editor project is rendered by Drifter's own sample engine; everything else by Transformer.
