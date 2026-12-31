@@ -27,12 +27,16 @@ import kotlinx.coroutines.withContext
 fun rememberArtworkAccent(uri: String, background: Color): Color? {
     val context = LocalContext.current.applicationContext
     val accent by produceState<Color?>(initialValue = null, uri, background) {
-        value = if (uri.isEmpty()) null else loadAccent(context, uri, background)
+        value = if (uri.isEmpty()) null else artworkAccent(context, uri, background)
     }
     return accent
 }
 
-private suspend fun loadAccent(context: Context, uri: String, background: Color): Color? = withContext(Dispatchers.Default) {
+/**
+ * The accent the picture at [uri] gives, readable on [background]; null when there is no
+ * picture or it has no colour to take.
+ */
+suspend fun artworkAccent(context: Context, uri: String, background: Color): Color? = withContext(Dispatchers.Default) {
     // A thumbnail is plenty for choosing a colour, and it must be a software bitmap to read pixels.
     val request = ImageRequest.Builder(context)
         .data(uri)

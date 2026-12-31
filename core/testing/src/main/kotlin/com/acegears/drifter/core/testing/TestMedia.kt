@@ -206,6 +206,49 @@ object TestMedia {
     }
 
     /**
+     * An MP3 file of silence: [frames] frames of 26 ms each (44.1 kHz, 128 kbit/s), every one a
+     * frame heading with nothing after it, which a decoder plays as silence. Nothing on a phone
+     * makes an MP3, and this is the kind of file most music is. In front of it, when either is
+     * given, an ID3 tag (version 2.3) with [title] and with [picture] (an encoded picture of
+     * the kind [pictureType] names) as the file's cover.
+     */
+    fun writeSilentMp3(file: File, frames: Int, title: String? = null, picture: ByteArray? = null, pictureType: String = "image/png") {
+        val out = ByteArrayOutputStream(frames * MP3_FRAME_BYTES + (picture?.size ?: 0) + 256)
+        val entries = ByteArrayOutputStream()
+        fun entry(name: String, body: ByteArray) {
+            entries.write(name.toByteArray(Charsets.ISO_8859_1))
+            repeat(4) { entries.write(body.size shr (8 * (3 - it))) }
+            entries.write(0)
+            entries.write(0)
+            entries.write(body)
+        }
+        // Text kind 0 (Latin-1), then the words.
+        if (title != null) entry("TIT2", byteArrayOf(0) + title.toByteArray(Charsets.ISO_8859_1))
+        // Text kind 0, the picture's kind, a zero, 3 for "front cover", an empty description, the picture.
+        if (picture != null) entry("APIC", byteArrayOf(0) + pictureType.toByteArray(Charsets.ISO_8859_1) + byteArrayOf(0, 3, 0) + picture)
+        if (entries.size() > 0) {
+            out.write("ID3".toByteArray(Charsets.ISO_8859_1))
+            out.write(3)
+            out.write(0)
+            out.write(0)
+            // The tag's length in four groups of seven bits.
+            repeat(4) { out.write((entries.size() shr (7 * (3 - it))) and 0x7F) }
+            out.write(entries.toByteArray())
+        }
+        // MPEG 1 layer III, 128 kbit/s, 44.1 kHz, two channels; all else zero: no sound in the frame.
+        val frame = ByteArray(MP3_FRAME_BYTES)
+        frame[0] = 0xFF.toByte()
+        frame[1] = 0xFB.toByte()
+        frame[2] = 0x90.toByte()
+        frame[3] = 0x64
+        repeat(frames) { out.write(frame) }
+        file.writeBytes(out.toByteArray())
+    }
+
+    /** The length of an MP3 frame at 128 kbit/s and 44.1 kHz without padding. */
+    private const val MP3_FRAME_BYTES = 417
+
+    /**
      * Encodes a plain moving-brightness picture with the device's own H.264 encoder into an
      * MP4 without sound. Returns false when this device (or emulator) has no encoder that
      * takes frames from memory, so a test can say so instead of failing for the wrong reason.
