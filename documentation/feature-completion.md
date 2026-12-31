@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (530 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (537 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -143,8 +143,8 @@ and looked at (`tools/render-icons.py`).
 | Playback speed (0.5×–2×) | Implemented, builds | None | Unverified |
 | Independent pitch (±4 semitones) | Implemented, builds; not saved between sessions | None | Unverified |
 | Gapless playback | ExoPlayer default behaviour, nothing added | None | Device-dependent |
-| Queue: play next, add, reorder (buttons), remove, clear | Implemented, builds | None | Unverified |
-| Queue drag-and-drop reorder | Pending | — | — |
+| Queue: play next, add, remove, clear | Implemented, builds | None | Unverified |
+| Queue: a row moved by its arrows, or by holding and dragging it | A copy of the held row under the finger, a line where it will land, the list moving under a row held at its edge; one move in the player when let go | 7 unit tests; `QueueOrderTest` on the emulators (Android 10 and later) | Verified on an emulator |
 | Queue and position restored after process death | Implemented, builds | Snapshot logic: 4 tests | Logic verified; end to end unverified |
 | Background playback, media notification, lock screen | Implemented, builds (Media3 defaults) | Emulator: the service starts and accepts the app | Device-dependent |
 | Audio focus, pause on headphone unplug | Implemented, builds | None | Device-dependent |
@@ -890,7 +890,7 @@ is all that is known.
 | Widget buttons at 48 dp | Not done | | Needs a launcher: reason in `known-limitations.md` |
 | Settings search | A field above the list; every word typed must be in a setting's name, description or heading; rows of one setting are found together; a heading stays only over something found; "nothing found" says what was looked for and offers the whole list | 13 unit tests; `SettingsTest` on the emulators | Verified on an emulator |
 | Each track's own cover | The cover in the track's file is what its row, Now Playing, the queue, the mini player, the carousel, the widget and the Adaptive Artwork theme show; the album's picture only for a file that has none and names an album | 6 unit tests; `TrackArtworkTest` on the emulators (Android 10 and later). Reported from the owner's phone, not yet seen fixed there | Verified on an emulator |
-| Queue drag and drop | Not done | | Pending |
+| Queue drag and drop | A row of the queue is held and dragged to its place; the arrows stay | 7 unit tests; `QueueOrderTest` | Verified on an emulator |
 
 Found and left open: on the Android 10 emulator, Back does not close the subtitle options
 over a video. Found and noted: a queued track whose file is deleted stays queued until it

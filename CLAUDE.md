@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder` + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -228,6 +228,18 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   service itself keeps using the ExoPlayer directly.
 - Speed and pitch are saved together when either changes and restored at start.
 - A track that fails to play is skipped; after five failures in a row playback stops.
+- **The queue's order** is changed in its sheet two ways: a row's arrows, and holding a
+  row and dragging it. Held, the row is drawn as a copy under the finger over the
+  list, a line shows where it will land, the list moves under a row held near its
+  top or bottom, and letting go is one `moveMediaItem` in the player (nothing is
+  reordered on screen before that). `DragOrder` (pure, tested) says where it lands
+  (the place of the row its middle is over, among the rows on screen as the list
+  lays them out), where the line lies and how fast the list moves. **The gesture is
+  taken on the list, not on a row** (`detectDragGesturesAfterLongPress` on the
+  `LazyColumn`): a row scrolled out of sight is let go of by the list, and a drag
+  that began on it would end with it. The list's own scrolling gives the gesture
+  up when the first small move after the hold is taken; a first move longer than
+  the touch slop in one step would be a scroll.
 - `PlayerConnection` publishes `PlaybackUiState` and, separately, the position (polled at
   2 Hz only while playing; 20 Hz while an A–B loop is active). It also owns the sleep timer
   and the A–B loop.
@@ -968,8 +980,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 118 tests; on Android 8.0
-  and 9 thirty-four are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 119 tests; on Android 8.0
+  and 9 thirty-five are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -1005,6 +1017,9 @@ Rules learnt in the phase 13 audit:
     is tested in `:feature:visualizer` itself. A module with such tests is named in three
     places: its build file, `tools/run-emulator-tests.sh` and both test-building steps
     of the workflow.
+  - A hold and a drag in a test: `down`, `advanceEventTime` past the long-press time,
+    one small `moveBy` (what a finger does first, and what makes a list give up
+    scrolling), then the rest in steps, `up` (`QueueOrderTest`).
   - A music file with a cover is made by `TestMedia.writeSilentMp3`: an ID3 tag with a
     title and a picture, then MP3 frames that are a heading and nothing else, which
     Android lists and plays as silence. Two such files in one folder are one album
@@ -1169,8 +1184,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (530 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 118
+is verified (537 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 119
 instrumentation tests pass (84 on Android 9 and 80 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
@@ -1276,6 +1291,7 @@ See `documentation/known-limitations.md`.
 | A track's picture address is its album's with the track named in it, not an address of Drifter's own | One string goes everywhere a track's picture went before (the database's mapper, the queue, the saved snapshots, the widget, the session) and nothing outside Drifter has to understand it: Android goes by the path and gives the album's picture as it always did. The price: it leans on Android ignoring what follows the path (tested on the emulators where files can be added), and outside Drifter a track without a cover of its own still gets the album's |
 | A track without a cover borrows its album's picture only if its file names an album | Without an album tag the "album" is the folder, and its picture is another song's: that was the fault. The price: such a song shows no picture even where a cover image lies in its folder |
 | Every Settings row is handed over with the words it is found by | A setting cannot be drawn without being findable, and the rows with a name and a description are found by exactly what they show. The price: the screen is put together through Drifter's own small builder instead of the list's, and a row drawn its own way has its words written beside it |
+| A dragged queue row is a copy over the list, and the player's order changes once, when it is let go | The copy stays under the finger whatever the list does, also while the list scrolls the row's own place out of sight, and the player is asked for one move instead of one for every row passed. The price: the other rows do not make room while the row is carried; a line shows the place instead |
 | Performance modes govern decoration only | That is all that can be offered honestly today: nothing else in the app has a cheaper and a dearer way of being done. A mode that claimed more would be a setting that does nothing |
 | The phone's battery saver and a hot phone overrule every mode | The user's choice here is about looks; the phone's state is about the phone |
 | WorkManager's two permissions removed | They arrive with Glance and nothing Drifter schedules needs them; kept at first because removal could not be tested, removed once the widget tests ran on emulators of every supported Android version and passed without them |
@@ -1317,8 +1333,8 @@ visualizer styles, theme ambience, a background picture of the user's, a text si
 Drifter's own, the visualizer with the screen to itself and saved looks. **With it the
 four building stages the owner named are each done as a first version.** What the roadmap
 still holds that can be done from here: rounded widget corners on Android 8 to 11
-(D1.10), and of D1.13 dragging in the queue and project thumbnails (a search in
-Settings and each track's own cover are done); after those, the
+(D1.10), and of D1.13 project thumbnails (a search in Settings, each track's own
+cover and dragging in the queue are done); after those, the
 inventory below.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
