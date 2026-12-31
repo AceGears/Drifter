@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
-import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.preferences.core.MutablePreferences
@@ -22,6 +21,7 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.updateAll
 import com.acegears.drifter.core.common.DominantColor
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.core.designsystem.ArtworkSource
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.contentColorOn
@@ -207,15 +207,15 @@ internal class WidgetArt(val bitmap: Bitmap, val accentRgb: Int?)
 internal suspend fun loadWidgetArt(context: Context, uri: String, shape: ArtworkShape): WidgetArt? = withContext(Dispatchers.IO) {
     if (uri.isEmpty()) return@withContext null
     try {
-        val source = Uri.parse(uri)
+        // The track's own cover, as on the screens; its album's picture only where that stands behind it.
+        val picture = ArtworkSource.read(context, uri) ?: return@withContext null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_ART_PX) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        val decoded = context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: return@withContext null
+        val decoded = BitmapFactory.decodeByteArray(picture, 0, picture.size, options) ?: return@withContext null
         val pixels = IntArray(decoded.width * decoded.height)
         decoded.getPixels(pixels, 0, decoded.width, 0, 0, decoded.width, decoded.height)
         WidgetArt(shaped(decoded, shape), DominantColor.pick(pixels))

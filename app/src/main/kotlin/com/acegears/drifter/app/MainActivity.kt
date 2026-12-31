@@ -36,6 +36,7 @@ import com.acegears.drifter.core.designsystem.LocalMotion
 import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.highContrast
+import com.acegears.drifter.core.designsystem.installArtworkLoader
 import com.acegears.drifter.core.designsystem.rememberBackdrop
 import com.acegears.drifter.core.designsystem.rememberArtworkAccent
 import com.acegears.drifter.core.designsystem.withAccent
@@ -73,6 +74,8 @@ class DrifterApplication : Application() {
         // Drifter writes nothing to the system log, and the media library must not either:
         // its messages about a file that will not play name the file.
         MediaLog.setLogLevel(MediaLog.LOG_LEVEL_OFF)
+        // A track's picture is the cover in its own file: set before anything asks for a picture.
+        installArtworkLoader()
         // Home-screen widgets must follow playback even when no screen of the app is open.
         widgetUpdater.start()
         // Exports cut short when the app was last killed are marked as such, not left "running".

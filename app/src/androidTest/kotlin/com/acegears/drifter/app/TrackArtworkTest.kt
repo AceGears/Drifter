@@ -1,9 +1,11 @@
 package com.acegears.drifter.app
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.common.TrackArtwork
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.database.TrackEntity
 import com.acegears.drifter.core.database.toModel
@@ -13,6 +15,7 @@ import com.acegears.drifter.core.testing.TestMedia
 import com.acegears.drifter.media.library.LibrarySyncer
 import com.acegears.drifter.media.library.MediaStoreAudioSource
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -78,6 +81,13 @@ class TrackArtworkTest {
         throw AssertionError("the library listed ${listed.map { it.fileName }} of the three test songs")
     }
 
+    /** How many bytes Android gives for [address], or -1 when it has nothing there. */
+    private fun opened(address: String): Int = try {
+        appContext.contentResolver.openInputStream(Uri.parse(address))?.use { it.readBytes().size } ?: -1
+    } catch (_: IOException) {
+        -1
+    }
+
     @Test
     fun songsOfOneAlbumEachShowTheCoverInTheirOwnFile() = runBlocking {
         val name = "drifter-test-covers.db"
@@ -106,6 +116,17 @@ class TrackArtworkTest {
 
             // A song without a cover, in a file that names no album, borrows no other song's.
             assertNull("the song without a cover shows a picture", artworkAccent(appContext, addresses[2], black))
+
+            // Outside Drifter the address is opened as it stands. Android goes by the path, so it
+            // gives for a track's address what it gives for the album's (a picture or none).
+            val asAlbum = opened(TrackArtwork.albumOf(addresses[0]))
+            val asTrack = opened(addresses[0])
+            assertEquals("Android opens a track's address otherwise than its album's", asAlbum, asTrack)
+            TestMedia.writeReport(
+                appContext,
+                "track-artwork.txt",
+                "Android ${android.os.Build.VERSION.RELEASE}: the album's picture as Android gives it is $asAlbum bytes (-1: none), and the same under a track's address.",
+            )
         } finally {
             database.close()
             appContext.deleteDatabase(name)

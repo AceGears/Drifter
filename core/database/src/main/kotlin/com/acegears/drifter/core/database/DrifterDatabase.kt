@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.acegears.drifter.core.common.SortKeys
+import com.acegears.drifter.core.common.TrackArtwork
 import com.acegears.drifter.core.common.TrackEdit
 import com.acegears.drifter.core.model.Track
 import dagger.Module
@@ -159,8 +160,6 @@ object DatabaseModule {
     fun provideVideoPlaylistDao(database: DrifterDatabase): VideoPlaylistDao = database.videoPlaylistDao()
 }
 
-private const val ALBUM_ART_BASE = "content://media/external/audio/albumart/"
-
 fun TrackEntity.toModel(): Track = Track(
     id = id,
     uri = uri,
@@ -182,7 +181,8 @@ fun TrackEntity.toModel(): Track = Track(
     dateAddedSec = dateAddedSec,
     dateModifiedSec = dateModifiedSec,
     bitrate = bitrate,
-    artworkUri = albumArtUri(albumId),
+    // The cover in the track's own file; its album's picture stands behind it (TrackArtwork).
+    artworkUri = TrackArtwork.ofTrack(albumId, id),
 )
 
 fun Track.toEntity(): TrackEntity = TrackEntity(
@@ -213,4 +213,4 @@ fun TrackEditEntity.toModel(): TrackEdit = TrackEdit(title, artist, albumArtist,
 
 fun TrackEdit.toEntity(trackId: Long): TrackEditEntity = TrackEditEntity(trackId, title, artist, albumArtist, genre, year, trackNumber)
 
-fun albumArtUri(albumId: Long): String = if (albumId > 0) ALBUM_ART_BASE + albumId else ""
+fun albumArtUri(albumId: Long): String = TrackArtwork.ofAlbum(albumId)
