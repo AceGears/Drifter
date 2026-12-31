@@ -7,9 +7,9 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * One channel's granule made ready for the stream: its 576 lines quantised with the finest
- * step whose Huffman codes fit a number of bits, and how those codes are laid out. Reused
- * from granule to granule; nothing is allocated while encoding.
+ * One channel's granule made ready for the stream: its 576 lines quantised with a step, and
+ * how the Huffman codes of the result are laid out. Which step is the frame's business
+ * ([Mp3Frame]). Reused from granule to granule; nothing is allocated while encoding.
  */
 internal class Mp3Granule(private val bands: IntArray) {
     val values = IntArray(Mp3Format.GRANULE)
@@ -38,8 +38,13 @@ internal class Mp3Granule(private val bands: IntArray) {
     var bits = 0
         private set
 
-    /** Quantises [lines] as finely as [budget] bits allow. */
-    fun fit(lines: FloatArray, budget: Int) {
+    /** The finest step this granule can be given: finer, its largest line would be past what the tables can say. */
+    var finest = 0
+        private set
+    private var silent = true
+
+    /** Takes the granule's lines in; [code] then quantises them. */
+    fun take(lines: FloatArray) {
         var largest = 0f
         for (i in 0 until Mp3Format.GRANULE) {
             val size = abs(lines[i])
@@ -48,25 +53,19 @@ internal class Mp3Granule(private val bands: IntArray) {
             powered[i] = sqrt(root) * root
             if (powered[i] > largest) largest = powered[i]
         }
-        if (largest <= 0f) {
-            silence()
-            return
-        }
-        // No finer than the largest value the tables can say.
-        val finest = ceil(210 + 16.0 / 3.0 * ln(largest / (Mp3Huffman.MAX_VALUE - 1.0)) / ln(2.0)).toInt()
-        var low = finest.coerceIn(0, 255)
-        var high = 255
-        // The finest step that fits: fewer bits are needed the coarser the step, nearly always.
-        while (low < high) {
-            val middle = (low + high) / 2
-            if (quantise(middle) <= budget) high = middle else low = middle + 1
-        }
-        // "Nearly always": the step found is tried, and a coarser one taken until one does fit.
-        while (quantise(low) > budget && low < 255) low++
-        if (bits > budget) silence()
+        silent = largest <= 0f
+        finest = if (silent) 0 else ceil(210 + 16.0 / 3.0 * ln(largest / (Mp3Huffman.MAX_VALUE - 1.0)) / ln(2.0)).toInt().coerceIn(0, 255)
+        silence()
     }
 
-    private fun silence() {
+    /** Quantises with the step [gain], or the finest this granule can have if that is coarser, and says how many bits the codes take. */
+    fun code(gain: Int): Int {
+        if (silent) return 0
+        return quantise(maxOf(gain, finest))
+    }
+
+    /** Leaves the granule out: nothing in it. */
+    fun silence() {
         values.fill(0)
         globalGain = 210
         bigEnd = 0

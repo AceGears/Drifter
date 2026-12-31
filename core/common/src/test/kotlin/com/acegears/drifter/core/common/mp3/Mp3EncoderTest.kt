@@ -161,16 +161,44 @@ class Mp3EncoderTest {
         assertEquals(listOf(0xBF.toByte(), 0xFD.toByte()), writer.bytes.take(2))
     }
 
+    @Test fun theBitsOfAFrameGoWhereTheSoundIs() {
+        // A busy, loud left side and a faint tone on the right: one step for the whole frame says
+        // both equally exactly, which gives the left most of the bits.
+        val rate = 44_100
+        val pcm = ShortArray(rate * 2)
+        for (frame in 0 until rate) {
+            val t = frame.toDouble() / rate
+            pcm[frame * 2] = (7_000 * sin(2 * PI * 330 * t) + 5_000 * sin(2 * PI * 2_210 * t) + 3_000 * sin(2 * PI * 9_100 * t) + (frame * 7_919 % 4_001 - 2_000)).toInt().toShort()
+            pcm[frame * 2 + 1] = (300 * sin(2 * PI * 500 * t)).toInt().toShort()
+        }
+        val frames = Mp3TestReader(encode(pcm, rate, 2, 128)).frames()
+        for (frame in frames.drop(2).take(30)) {
+            val all = frame.granules.flatten()
+            val gains = all.map { it.globalGain }
+            assertTrue("steps $gains", gains.maxOrNull()!! - gains.minOrNull()!! <= 1)
+            val room = (frame.length - 4 - 32) * 8
+            val used = all.sumOf { it.partLength }
+            assertTrue("$used of $room bits", used <= room)
+            // Nearly all of the frame is used: no more is left over than the next finer step would cost.
+            assertTrue("$used of $room bits", used > room * 8 / 10)
+            val left = frame.granules.sumOf { it[0].partLength }
+            val right = frame.granules.sumOf { it[1].partLength }
+            assertTrue("left $left, right $right", left > right * 3)
+        }
+    }
+
     @Test fun theLoudestSoundThereIsStillFits() {
         // A square wave at full scale on both sides, at the smallest rate offered: the quantiser must
         // find a step that fits, and every value must be one the tables can say.
         val rate = 32_000
         val pcm = ShortArray(rate * 2) { i -> if ((i / 2 / 40) % 2 == 0) Short.MAX_VALUE else Short.MIN_VALUE }
         val frames = Mp3TestReader(encode(pcm, rate, 2, 128)).frames()
-        val budget = (144_000 * 128 / rate * 8 - 32 - 256) / 4
-        for (frame in frames) for (granule in frame.granules) for (side in granule) {
-            assertTrue(side.partLength <= budget)
-            assertTrue(side.values.all { abs(it) <= 8191 + 15 })
+        for (frame in frames) {
+            assertTrue(frame.granules.flatten().sumOf { it.partLength } <= (frame.length - 4 - 32) * 8)
+            for (granule in frame.granules) for (side in granule) {
+                assertTrue(side.partLength <= 4095)
+                assertTrue(side.values.all { abs(it) <= 8191 + 15 })
+            }
         }
     }
 }

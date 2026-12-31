@@ -6,8 +6,8 @@ package com.acegears.drifter.core.common.mp3
  * format; no other encoder's code is in it.
  *
  * What it does: the standard's filter bank and transform (long blocks), one quantiser step a
- * granule chosen as the finest that fits the frame, and the Huffman tables that say each
- * stretch in the fewest bits. What it does not do: weigh the bits by what the ear hears
+ * granule, the same for all of a frame and as fine as the frame's bits allow, and the Huffman
+ * tables that say each stretch in the fewest bits. What it does not do: weigh the bits by what the ear hears
  * (no scale factors), short blocks for sharp attacks, joint stereo, or carry spare bits from
  * an easy frame to a hard one. The higher bit rates are where it is at its best.
  *
@@ -17,6 +17,7 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
     private val bands: IntArray
     private val analysis: Array<Mp3Analysis>
     private val granules: Array<Array<Mp3Granule>>
+    private val inFrame: Array<Mp3Granule>
     private val pending = ShortArray(FRAME_SAMPLES * channels)
     private var pendingFrames = 0
     private val input = FloatArray(Mp3Format.GRANULE)
@@ -37,6 +38,7 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         bands = Mp3Format.longBands(sampleRate)
         analysis = Array(channels) { Mp3Analysis() }
         granules = Array(2) { Array(channels) { Mp3Granule(bands) } }
+        inFrame = Array(2 * channels) { granules[it / channels][it % channels] }
         frameBytes = Mp3Format.frameBytes(bitrateKbps, sampleRate)
         remainder = Mp3Format.frameRemainder(bitrateKbps, sampleRate)
         out = Mp3BitWriter(frameBytes + 1)
@@ -80,8 +82,8 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
         if (padded) carried -= sampleRate
         val length = frameBytes + if (padded) 1 else 0
         val sideBytes = Mp3Format.sideBytes(channels)
-        // Without scale factors every bit after the side information is for the lines, shared evenly.
-        val budget = minOf((length - 4 - sideBytes) * 8 / (2 * channels), MAX_PART_BITS)
+        // Without scale factors every bit after the side information is for the lines.
+        val room = (length - 4 - sideBytes) * 8
 
         for (granule in 0 until 2) {
             for (channel in 0 until channels) {
@@ -89,12 +91,12 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
                 for (i in 0 until Mp3Format.GRANULE) input[i] = pending[(from + i) * channels + channel] / 32_768f
                 val spectrum = lines[granule][channel]
                 analysis[channel].granule(input, spectrum)
-                val coded = granules[granule][channel]
-                coded.fit(spectrum, budget)
-                coded.sign(spectrum)
+                granules[granule][channel].take(spectrum)
             }
         }
         pendingFrames = 0
+        Mp3Frame.fit(inFrame, room)
+        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].sign(lines[granule][channel])
 
         out.reset()
         // The heading: sync, MPEG-1, layer III, no checksum; rate, sample rate, padding; mode; "original".
@@ -130,8 +132,6 @@ class Mp3Encoder(private val sampleRate: Int, private val channels: Int, private
          * run-in, 528 samples here and 529 in a decoder (measured against ffmpeg's).
          */
         const val DELAY = 1057
-
-        private const val MAX_PART_BITS = 4095
 
         /** The bit rates offered for a file, in kilobits a second. Lower ones exist in the format and are where this encoder is weakest. */
         val OFFERED_KBPS = intArrayOf(128, 160, 192, 224, 256, 320)
