@@ -470,14 +470,26 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   frame's granules that is the finest whose codes fit the frame, so the error is the
   same everywhere in it and a quiet channel beside a loud one gets few bits, not half
   (`Mp3Granule` quantises and lays the codes out); `Mp3Huffman` picks for each of three
-  stretches the table that says it in the fewest bits. **Every line of it was written for
+  stretches the table that says it in the fewest bits. **Spare bits of easy frames are
+  kept for hard ones** (the format's bit reservoir): `Mp3Stream` pours all frames'
+  codes as one run into the frames' rooms, so a frame's codes may begin up to 511
+  bytes before it, and a frame is written out once its room is filled, a frame or
+  two later. The rule is Drifter's own: a frame is said as exactly, for its loudness
+  (`Mp3Frame.level`), as the frames before it; one that needs more than its own room
+  draws on what was saved; one that needs less still uses its room; what is missing
+  from a full reserve is saved a quarter at a time, never more than a fifth of a
+  frame. **A first try that let easy frames save freely starved the two frames after
+  every loud start (26 steps coarser; found with ffmpeg, 7 dB lost on steady sound):
+  do not let a frame use less than its room except towards the reserve.** A file has
+  at least four frames (`MIN_FRAMES`: ffmpeg wants two in a row and Android four
+  before taking a file for an MP3). **Every line of it was written for
   Drifter; the fixed tables are the format's own** (`Mp3Tables`: the Huffman codes and
   the 512-point window of ISO/IEC 11172-3, written out by a script from a
   public-domain decoder's tables, the codes turned from decoding trees into code and
   length; the tests check that each is a whole prefix code). **Do not copy another
   encoder's code into it.** What it does not do: weigh the bits by what the ear hears
-  (no scale factors), short blocks for sharp attacks, joint stereo, carrying spare
-  bits from an easy frame to a hard one, an Info frame (a player works the length out
+  (no scale factors), short blocks for sharp attacks, joint stereo, an Info frame (a
+  player works the length out
   from the size, and the sound begins 1057 samples in: 528 of the encoder's and 529
   of any decoder's). Sound at another rate is refused in the export dialog with the
   reason (`ExportPlan.audioRefusal`); a rate chosen for M4A is brought to the nearest
@@ -485,8 +497,10 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   in it: `tools/check-mp3.sh` (ffmpeg's two decoders, on the build machine, by hand:
   fourteen sounds, rates and bit rates; no complaint, the level within 2 %, noise at
   128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 50 to 78 dB
-  above the error, clicks over a tone 34 dB, noise 13 dB at 128 kbit/s and 25 dB at
-  320) and `SoundExportTest` on the emulators
+  above the error, clicks over a tone 42 dB (34 before the reservoir), noise 13 dB at
+  128 kbit/s and 25 dB at 320; a full-scale square wave, silence, a sound of ten
+  samples and thirty seconds of noise decoded without complaint) and
+  `SoundExportTest` on the emulators
   (Android's decoder gives the tone back at its pitch and level). **Nobody has
   listened to one.** Its speed on a phone is not measured (four seconds of stereo in
   0.3 s on the build machine).
@@ -1454,7 +1468,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (624 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (626 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
 instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
@@ -1535,6 +1549,7 @@ See `documentation/known-limitations.md`.
 | FLAC by the phone's encoder, with the opening checked or written by Drifter | No library to add; the encoder exists on every supported Android. What differs between versions (how the opening arrives, the missing length) is handled in tested pure code |
 | MP3 files by an encoder written for Drifter, in pure Kotlin | The owner wants every part original so that the app can be sold, and Android has no MP3 encoder. Pure code is tested off the phone and is the same on every phone. The price: it is a first encoder (constant rate, no weighing by ear, long blocks only), slower than a native one, and Drifter's to maintain |
 | The MP3 format's fixed tables taken as figures from a public-domain decoder, by a script | A file is only an MP3 if exactly these figures were used; a public-domain source brings no licence into the app, and they were not typed from memory. Tests and another decoder check them. The price: one source to name (`documentation/third-party-licenses.md`) |
+| An MP3 frame is said as exactly, for its loudness, as the frames before it, and saves only towards a full reserve | Without a model of hearing, "as exact for its loudness" is the fairest measure there is of what a frame needs, and it lets a burst draw twice its own room. Saving only towards the reserve, a fifth of a frame at most, keeps any frame from being starved for the sake of a later one. The price: after a burst the next frames are said a little more coarsely until the reserve is back, and a frame is written out a frame or two late |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1646,7 +1661,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files weighing by ear, short blocks, a bit reservoir, joint stereo, the lower sample rates and an Info frame; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files weighing by ear, short blocks, joint stereo, the lower sample rates and an Info frame; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

@@ -286,14 +286,15 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears, has no short
-  blocks for sharp attacks, no joint stereo and carries no spare bits from an easy
-  frame to a hard one: at the same bit rate its files will sound worse than a mature
+  blocks for sharp attacks and no joint stereo (it does keep the spare bits of easy
+  frames for hard ones): at the same bit rate its files will sound worse than a mature
   encoder's, most on noisy or percussive sound at 128 kbit/s; the higher rates are
   where it is at its best. ffmpeg's decoders and Android's read its files without
   complaint and give the sound back (figures in the testing report). **Nobody has
   listened to one.** The file has no Info frame: a player works its length out from
   its size, the sound begins about a fortieth of a second in and up to as much
-  silence follows it. No tags or artwork are written. Its speed on a phone is not
+  silence follows it; a sound shorter than a tenth of a second is given silence up to
+  four frames, so that players know the file for an MP3. No tags or artwork are written. Its speed on a phone is not
   measured. Whether MP3 may be sold everywhere without a licence is a lawyer's
   question (the best-known licensing programme ended in 2017).
   No OGG output yet.
