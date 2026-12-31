@@ -85,6 +85,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val position by viewModel.position.collectAsStateWithLifecycle()
     val currentOnMessage by rememberUpdatedState(onMessage)
     val currentOnClose by rememberUpdatedState(onClose)
+    val currentOnExportStarted by rememberUpdatedState(onExportStarted)
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     // Before Android 10 an app cannot add to the Music folder by itself, so the user picks the place.
@@ -93,7 +94,7 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
         val request = pending
         pending = null
         if (request != null && (destination != null || viewModel.canExportToMusicFolder)) {
-            scope.launch { if (viewModel.export(request.first, request.second, request.third, destination)) onExportStarted() }
+            viewModel.export(request.first, request.second, request.third, destination) { currentOnExportStarted() }
         }
     }
     val saveM4a = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.M4A.mimeType)) { finishExport(it) }

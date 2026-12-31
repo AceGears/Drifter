@@ -100,7 +100,10 @@ class ExportRepository @Inject constructor(
                 createdAtMs = System.currentTimeMillis(),
             ),
         )
-        startService()
+        if (!startService()) {
+            // Nothing will run it; left waiting it would look as if it were on its way.
+            coordinator.abandonQueue("Android did not let this export start. Open Drifter and run it again.")
+        }
         return id
     }
 
@@ -141,8 +144,16 @@ class ExportRepository @Inject constructor(
     /** Removes working files. Nothing of the user's is touched; a sound is decoded again when next opened. */
     suspend fun clearTemporaryFiles(): Long = coordinator.clearTemporaryFiles() + pcm.clear()
 
-    private fun startService() {
+    /**
+     * False when Android refuses: from Android 12 a foreground service cannot be started by an
+     * app that has been out of sight for more than a few seconds, and an export can be asked
+     * for just before the app is left.
+     */
+    private fun startService(): Boolean = try {
         ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).setAction(ExportService.ACTION_RUN))
+        true
+    } catch (_: IllegalStateException) {
+        false
     }
 
     private fun ExportEntity.toJob() = ExportJob(

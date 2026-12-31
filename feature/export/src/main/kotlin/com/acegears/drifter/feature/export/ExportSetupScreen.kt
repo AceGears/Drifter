@@ -38,7 +38,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,7 +67,6 @@ import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
 import com.acegears.drifter.core.designsystem.RangeSlider
 import com.acegears.drifter.core.designsystem.Spacing
-import kotlinx.coroutines.launch
 
 /**
  * Sets up and starts one export from a video: the part to use, video or sound only, size,
@@ -80,12 +78,12 @@ fun ExportSetupScreen(onClose: () -> Unit, onExportStarted: () -> Unit, modifier
     val viewModel: ExportSetupViewModel = viewModel()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var saveElsewhere by rememberSaveable { mutableStateOf(false) }
     var askedForNotifications by rememberSaveable { mutableStateOf(false) }
 
     // Nothing to set up, for example after Android restarted the app: there is nothing to show.
     val currentOnClose by rememberUpdatedState(onClose)
+    val currentOnExportStarted by rememberUpdatedState(onExportStarted)
     LaunchedEffect(ui.project, ui.problem, ui.loading) {
         if (ui.project == null && ui.problem == null && !ui.loading) currentOnClose()
     }
@@ -98,7 +96,7 @@ fun ExportSetupScreen(onClose: () -> Unit, onExportStarted: () -> Unit, modifier
     val extension = if (audioOnly) "m4a" else "mp4"
 
     val start: (android.net.Uri?) -> Unit = { destination ->
-        scope.launch { if (viewModel.export(destination)) onExportStarted() }
+        viewModel.export(destination) { currentOnExportStarted() }
     }
     val createDocument = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(if (audioOnly) "audio/mp4" else "video/mp4"),

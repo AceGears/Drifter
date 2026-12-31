@@ -202,8 +202,17 @@ class ExportSetupViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Queues the export and calls [onStarted] once it is queued. It runs in this view model's
+     * scope, not the screen's: an export that was asked for is queued also when the screen
+     * is left at that moment (the save before it can take most of a second).
+     */
+    fun export(destination: Uri?, onStarted: () -> Unit) {
+        viewModelScope.launch { if (queue(destination)) onStarted() }
+    }
+
     /** Queues the export. False when there is nothing that can be exported. */
-    suspend fun export(destination: Uri?): Boolean {
+    private suspend fun queue(destination: Uri?): Boolean {
         val project = history?.current ?: return false
         if (!project.isExportable || _ui.value.sourceMissing) return false
         store.flush()

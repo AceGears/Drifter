@@ -386,8 +386,17 @@ class AudioEditorViewModel @Inject constructor(
         store.autosave(saved)
     }
 
+    /**
+     * Queues the edited sound for export and calls [onStarted] once it is queued. It runs in
+     * this view model's scope, not the screen's, so that an export asked for is queued also
+     * when the screen is left at that moment.
+     */
+    fun export(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?, onStarted: () -> Unit) {
+        viewModelScope.launch { if (queue(fileName, format, bitrateKbps, destination)) onStarted() }
+    }
+
     /** Queues the edited sound for export. False when there is nothing to export. */
-    suspend fun export(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?): Boolean {
+    private suspend fun queue(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?): Boolean {
         val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format)) ?: return false
         if (!project.isExportable) return false
         player.pause()
