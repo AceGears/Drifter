@@ -172,6 +172,7 @@ class SettingsViewModel @Inject constructor(
     fun setCarouselStyle(style: CarouselStyle) = save { preferences.setCarouselStyle(style.key) }
     fun setCarouselSizePercent(percent: Int) = save { preferences.setCarouselSizePercent(percent) }
 
+    fun setPauseFadeMs(ms: Int) = save { preferences.setPauseFadeMs(ms) }
     fun setTrackFadeSeconds(seconds: Int) = save { preferences.setTrackFadeSeconds(seconds) }
     fun setReplayGainMode(mode: GainMode) = save { preferences.setReplayGainMode(mode.key) }
     fun setCarouselSpacingDp(dp: Int) = save { preferences.setCarouselSpacingDp(dp) }

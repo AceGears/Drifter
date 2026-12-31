@@ -90,8 +90,12 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player.addListener(playerListener)
 
-        // Controllers reach the player through a wrapper that keeps "play next" true under shuffle.
-        val builder = MediaLibrarySession.Builder(this, ShuffleAwarePlayer(player), sessionCallback)
+        // Controllers reach the player through two wrappers: one keeps "play next" true under
+        // shuffle, the other fades the sound at a pause and at Play when that is set. What the
+        // player does by itself (another app takes the sound, headphones are pulled out) and
+        // what this service does goes to the player directly, at once.
+        val forSession = PauseFadePlayer(ShuffleAwarePlayer(player), player) { audioEffects.pauseFadeMs }
+        val builder = MediaLibrarySession.Builder(this, forSession, sessionCallback)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setSessionActivity(
                 PendingIntent.getActivity(

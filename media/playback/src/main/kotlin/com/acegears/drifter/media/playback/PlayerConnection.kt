@@ -2,6 +2,7 @@ package com.acegears.drifter.media.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
@@ -11,6 +12,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.core.model.Track
+import com.acegears.drifter.media.dsp.PlayFade
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -78,6 +80,10 @@ class PlayerConnection @Inject constructor(
     private val pending = ArrayList<(MediaController) -> Unit>()
     private var ticker: Job? = null
 
+    // Until when a pause asked for here is taken as done, whatever the player still says (uptime).
+    private var pausingUntilMs = 0L
+    private var pauseSettled: Job? = null
+
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
@@ -134,7 +140,7 @@ class PlayerConnection @Inject constructor(
         withController { player ->
             player.setMediaItems(tracks.map { it.toMediaItem() }, index, C.TIME_UNSET)
             player.prepare()
-            player.play()
+            start(player)
         }
     }
 
@@ -144,7 +150,7 @@ class PlayerConnection @Inject constructor(
             player.shuffleModeEnabled = true
             player.setMediaItems(tracks.map { it.toMediaItem() }, tracks.indices.random(), C.TIME_UNSET)
             player.prepare()
-            player.play()
+            start(player)
         }
     }
 
@@ -182,16 +188,33 @@ class PlayerConnection @Inject constructor(
     }
 
     fun togglePlayPause() = withController { player ->
-        if (player.isPlaying) {
+        if (shownPlaying(player)) {
+            // With a fade at pause set the player goes on for the fade's length. The screens say
+            // "paused" from the press: a second press then means Play, and turns the fade round.
+            pausingUntilMs = SystemClock.uptimeMillis() + PAUSE_SETTLES_MS
             player.pause()
+            publish(player, rebuildQueue = false)
+            pauseSettled?.cancel()
+            pauseSettled = scope.launch {
+                delay(PAUSE_SETTLES_MS)
+                controller?.let { publish(it, rebuildQueue = false) }
+            }
         } else {
             when (player.playbackState) {
                 Player.STATE_IDLE -> player.prepare()
                 Player.STATE_ENDED -> player.seekToDefaultPosition(0)
                 else -> Unit
             }
-            player.play()
+            start(player)
         }
+    }
+
+    /** Whether the screens should say that music plays: it does, and no pause asked for here is on its way. */
+    private fun shownPlaying(player: Player): Boolean = player.isPlaying && SystemClock.uptimeMillis() >= pausingUntilMs
+
+    private fun start(player: Player) {
+        pausingUntilMs = 0L
+        player.play()
     }
 
     fun next() = withController { it.seekToNextMediaItem() }
@@ -208,7 +231,7 @@ class PlayerConnection @Inject constructor(
         if (queueIndex in 0 until player.mediaItemCount) {
             player.seekToDefaultPosition(queueIndex)
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
-            player.play()
+            start(player)
         }
     }
 
@@ -334,7 +357,7 @@ class PlayerConnection @Inject constructor(
             artist = metadata?.artist?.toString().orEmpty(),
             album = metadata?.albumTitle?.toString().orEmpty(),
             artworkUri = metadata?.artworkUri?.toString().orEmpty(),
-            isPlaying = player.isPlaying,
+            isPlaying = shownPlaying(player),
             isBuffering = player.playbackState == Player.STATE_BUFFERING,
             durationMs = if (reported != C.TIME_UNSET && reported > 0) reported else current?.knownDurationMs ?: 0L,
             shuffle = player.shuffleModeEnabled,
@@ -386,6 +409,9 @@ class PlayerConnection @Inject constructor(
     }
 
     private companion object {
+        /** Longer than the longest fade at pause and the way to the player and back. */
+        const val PAUSE_SETTLES_MS = PlayFade.MAX_MS + 500L
+
         const val POSITION_INTERVAL_MS = 500L
         const val LOOP_INTERVAL_MS = 50L
         const val MIN_LOOP_MS = 500L

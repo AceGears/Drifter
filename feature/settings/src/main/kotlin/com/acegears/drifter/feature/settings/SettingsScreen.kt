@@ -42,6 +42,7 @@ import com.acegears.drifter.core.designsystem.ThemeCatalog
 import com.acegears.drifter.core.designsystem.ThemeId
 import com.acegears.drifter.core.designsystem.label
 import com.acegears.drifter.core.model.AppMode
+import com.acegears.drifter.media.dsp.PlayFade
 import com.acegears.drifter.media.dsp.TrackFades
 
 /** The settings screen. Every control here changes real behaviour and is saved at once. */
@@ -161,6 +162,24 @@ private fun SettingsList.player(prefs: UserPreferences, viewModel: SettingsViewM
             title = "How the fade works",
             subtitle = "A track played to its end goes down over these seconds and the next comes up. " +
                 "A track you choose or skip to starts at full loudness. The two are not heard at once.",
+        )
+    }
+    together {
+        stepSliderRow(
+            key = "pause-fade",
+            title = "Fade at pause and play",
+            value = prefs.pauseFadeMs,
+            range = 0..PlayFade.MAX_MS,
+            step = PlayFade.STEP_MS,
+            valueText = { PlayFade.inWords(it) },
+            onChange = viewModel::setPauseFadeMs,
+        )
+        infoRow(
+            key = "pause-fade-note",
+            title = "How the fade at pause works",
+            subtitle = "When you pause, the sound goes down over this time before the music stops, and when you play " +
+                "again it comes up. A track you choose starts at full loudness, and when another app takes the " +
+                "sound or headphones are unplugged the music stops at once.",
         )
     }
     actionRow(

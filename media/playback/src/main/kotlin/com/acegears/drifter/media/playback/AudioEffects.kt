@@ -58,6 +58,11 @@ class AudioEffectsController @Inject constructor(
     internal var trackFadeSeconds: Int = 0
         private set
 
+    /** Read where the player is paused and started: the fade at pause and play, in thousandths of a second; 0 is none. */
+    @Volatile
+    internal var pauseFadeMs: Int = 0
+        private set
+
     /** Read by the audio thread: whether tracks are brought to one loudness from their tags. */
     @Volatile
     internal var gainMode: GainMode = GainMode.OFF
@@ -70,6 +75,7 @@ class AudioEffectsController @Inject constructor(
 
     init {
         scope.launch { preferences.preferences.map { it.trackFadeSeconds }.distinctUntilChanged().collect { trackFadeSeconds = it } }
+        scope.launch { preferences.preferences.map { it.pauseFadeMs }.distinctUntilChanged().collect { pauseFadeMs = it } }
         scope.launch { preferences.preferences.map { GainMode.fromKey(it.replayGainMode) }.distinctUntilChanged().collect { gainMode = it } }
         scope.launch {
             publish(EffectSettings.decode(preferences.current().effectsEncoded))

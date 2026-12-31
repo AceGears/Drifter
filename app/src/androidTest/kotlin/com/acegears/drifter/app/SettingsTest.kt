@@ -365,6 +365,26 @@ class SettingsTest {
     }
 
     @Test
+    fun theFadeAtPauseAndPlayIsSetByItsSliderAndRemembered() {
+        val slider = hasContentDescription("Fade at pause and play")
+        openSettings()
+        settingsList().performScrollToNode(slider)
+        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(250f) }
+        compose.waitFor("the row to say a quarter of a second") { exists("0.25 seconds") }
+        Espresso.pressBack()
+
+        // Still so after the screen is rebuilt: it was saved, not just shown.
+        compose.activityRule.scenario.recreate()
+        compose.waitFor("the four tabs") { compose.onAllNodes(isSelectable()).fetchSemanticsNodes().size >= 4 }
+        openSettings()
+        settingsList().performScrollToNode(slider)
+        compose.waitFor("a quarter of a second after a rebuild") { exists("0.25 seconds") }
+        compose.onNode(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.waitFor("the fade to be off again") { !exists("0.25 seconds") }
+        Espresso.pressBack()
+    }
+
+    @Test
     fun aSettingIsFoundByWordsOfItsNameAndDescriptionAndTheSearchIsClearedAgain() {
         val field = hasSetTextAction() and hasContentDescription("Search settings")
         val firstTheme = ThemeCatalog.all.first().id.displayName

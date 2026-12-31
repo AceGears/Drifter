@@ -19,6 +19,7 @@ import com.acegears.drifter.core.model.AppMode
 import com.acegears.drifter.core.model.RepeatMode
 import com.acegears.drifter.core.model.TrackSort
 import com.acegears.drifter.core.model.VideoSort
+import com.acegears.drifter.media.dsp.PlayFade
 import com.acegears.drifter.media.dsp.TrackFades
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
@@ -83,6 +84,8 @@ data class UserPreferences(
     val playbackPitch: Float = 1f,
     /** How many seconds a track played to its end goes down over, and the next comes up over; 0 is off. */
     val trackFadeSeconds: Int = 0,
+    /** How long the sound goes down before a pause takes effect and comes up after Play, in thousandths of a second; 0 is off. */
+    val pauseFadeMs: Int = 0,
 
     /** A `GainMode` key: whether tracks are brought to one loudness from the figures in their tags. */
     val replayGainMode: String = "off",
@@ -179,6 +182,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
     suspend fun setShuffle(on: Boolean) = store.edit { it[Keys.SHUFFLE] = on }.unit()
     suspend fun setRepeatMode(mode: RepeatMode) = store.edit { it[Keys.REPEAT] = mode.name }.unit()
     suspend fun setReplayGainMode(key: String) = store.edit { it[Keys.REPLAY_GAIN] = key }.unit()
+    suspend fun setPauseFadeMs(ms: Int) = store.edit { it[Keys.PAUSE_FADE] = PlayFade.tidy(ms) }.unit()
     suspend fun setTrackFadeSeconds(seconds: Int) = store.edit { it[Keys.TRACK_FADE] = seconds.coerceIn(0, TrackFades.MAX_SECONDS) }.unit()
 
     suspend fun setPlaybackSpeedAndPitch(speed: Float, pitch: Float) = store.edit {
@@ -287,6 +291,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
             playbackPitch = prefs[Keys.PITCH] ?: defaults.playbackPitch,
             replayGainMode = prefs[Keys.REPLAY_GAIN] ?: defaults.replayGainMode,
             trackFadeSeconds = (prefs[Keys.TRACK_FADE] ?: defaults.trackFadeSeconds).coerceIn(0, TrackFades.MAX_SECONDS),
+            pauseFadeMs = PlayFade.tidy(prefs[Keys.PAUSE_FADE] ?: defaults.pauseFadeMs),
             effectsEncoded = prefs[Keys.EFFECTS] ?: defaults.effectsEncoded,
             customEqPresets = prefs[Keys.EQ_PRESETS] ?: defaults.customEqPresets,
             carouselStyle = prefs[Keys.CAROUSEL_STYLE] ?: defaults.carouselStyle,
@@ -357,6 +362,7 @@ class UserPreferencesRepository @Inject constructor(@ApplicationContext context:
         val SPEED = floatPreferencesKey("playback_speed")
         val PITCH = floatPreferencesKey("playback_pitch")
         val TRACK_FADE = intPreferencesKey("track_fade_seconds")
+        val PAUSE_FADE = intPreferencesKey("pause_fade_ms")
         val REPLAY_GAIN = stringPreferencesKey("replay_gain_mode")
         val EFFECTS = stringPreferencesKey("audio_effects")
         val EQ_PRESETS = stringSetPreferencesKey("custom_eq_presets")
