@@ -38,7 +38,8 @@ These are compiled into the test programs that run on the emulator, never into D
 Drifter's MP3 encoder (`core/common/.../mp3`) is Drifter's own code; no other encoder's or
 decoder's code is in it. The fixed tables every MP3 file must be made with (the Huffman
 codes, the 512-point window, the band edges) are those of the standard, ISO/IEC 11172-3.
-They were written into `Mp3Tables.kt` by a script from the tables of PDMP3, a decoder its
+The codes and the window were written into `Mp3Tables.kt` by a script from the tables of PDMP3
+(the band edges of long and short windows stand in `Mp3Format.kt` and agree with its), a decoder its
 author, Krister Lagerström, placed in the public domain (github.com/technosaurus/PDMP3).
 On patents: Technicolor's and Fraunhofer's MP3 licensing programme ended on 23 April 2017.
 Whether anything else applies where the app is sold is a lawyer's question and is not

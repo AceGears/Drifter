@@ -2,20 +2,15 @@ package com.acegears.drifter.media.export
 
 import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.ExportEta
 import com.acegears.drifter.core.common.ExportPace
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.testing.TestMedia
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
@@ -46,20 +41,6 @@ class ExportEstimateTest {
 
     private fun seconds(ms: Long) = "${ms / 100 / 10.0} s"
 
-    /** The system log's lines stamped between two moments of the phone's clock, as the shell sees them. */
-    private fun systemLogBetween(fromWallMs: Long, toWallMs: Long): List<String> {
-        val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
-        val from = stamp.format(Date(fromWallMs))
-        val to = stamp.format(Date(toWallMs))
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val text = ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("logcat -d -v threadtime -t 8000"))
-            .bufferedReader().use { it.readText() }
-        return text.lineSequence()
-            .filter { it.length > 18 && it[2] == '-' && it.substring(0, 18) >= from && it.substring(0, 18) <= to }
-            .map { it.take(230) }
-            .toList()
-    }
-
     @Test
     fun theTimeLeftSaidDuringAnExportIsNearWhatWasReallyLeft() {
         val source = TestMedia.scratch(context, "estimate-source.mp4")
@@ -82,6 +63,7 @@ class ExportEstimateTest {
         }
         val ended = SystemClock.elapsedRealtime()
         val endedWall = System.currentTimeMillis()
+        ExportEvidence.note(context, output.name, outcome, endedWall - (ended - began))
         assertTrue("export: $outcome", outcome is ExportOutcome.Done)
 
         val tookMs = ended - began
@@ -105,7 +87,7 @@ class ExportEstimateTest {
         }
         if (afterFull > 3_000) {
             // What the phone was doing between the last figure and the end, in its own words.
-            val log = systemLogBetween(endedWall - afterFull - 500, endedWall + 200)
+            val log = ExportEvidence.systemLogBetween(endedWall - afterFull - 500, endedWall + 200)
             lines += "The system log of those ${seconds(afterFull)} (${log.size} lines; the first and the last sixty):"
             lines += if (log.size <= 120) log else log.take(60) + listOf("… ${log.size - 120} lines left out …") + log.takeLast(60)
         }

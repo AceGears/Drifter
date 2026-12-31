@@ -32,8 +32,8 @@ internal object Mp3Frame {
         for (granule in granules) used += granule.bits
         for (granule in granules) {
             val before = granule.bits
-            val gain = granule.globalGain
-            if (before == 0 || gain <= granule.finest || gain == 0) continue
+            val gain = granule.asked
+            if (before == 0 || granule.globalGain <= granule.finest || gain == 0) continue
             val finer = granule.code(gain - 1)
             if (finer <= MAX_PART_BITS && used - before + finer <= room) used += finer - before else granule.code(gain)
         }

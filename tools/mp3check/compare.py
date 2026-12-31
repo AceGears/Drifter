@@ -5,6 +5,11 @@ import sys
 import numpy as np
 
 
+def attack_places(rate, seconds=4):
+    """Where the bursts of the "attacks" sound begin, in samples."""
+    return [int(rate * (0.3 + 0.37 * k)) + 131 * k for k in range(int((seconds - 0.4) / 0.37))]
+
+
 def sound(kind, rate, channels, seconds=4):
     n = rate * seconds
     t = np.arange(n) / rate
@@ -20,6 +25,16 @@ def sound(kind, rate, channels, seconds=4):
     elif kind == "clicks":
         left = 3000 * np.sin(2 * np.pi * 330 * t)
         left[:: rate // 4] += 20000
+    elif kind == "attacks":
+        # Sharp starts out of near silence, as castanets or a snare make them: a quiet tone, and at
+        # places that do not line up with the format's frames a burst of noise that dies away.
+        rng = np.random.default_rng(23)
+        left = 100 * np.sin(2 * np.pi * 1000 * t)
+        for at in attack_places(rate, seconds):
+            # Mostly below a quarter of the sample rate, as struck things are; white noise would lose
+            # a sixth of itself to what a bit rate leaves out at the top, and that would be all one read.
+            burst = np.convolve(rng.normal(0, 16000, rate // 20), np.ones(4) / 4, mode="same") * np.exp(-np.arange(rate // 20) / (rate / 400))
+            left[at:at + len(burst)] += burst[:n - at]
     elif kind == "music":
         # Something shaped like music: chords of notes with many overtones that fall away upwards and
         # die away in time, a beat of short noise bursts, and a hiss that falls away upwards too.
@@ -95,8 +110,32 @@ else:
             err[k] += se[pick].sum()
     loud = sig > sig.max() * 1e-7
     by_band = 10 * np.log10(sig[loud] / np.maximum(err[loud], 1e-30))
-    print("late by %d samples; decoded %d samples for %d; level %.4f; %.1f dB above its error; by band %.1f dB on average, %.1f at worst" % (lag, len(decoded), len(original), gain, snr, by_band.mean(), by_band.min()))
+    line = "late by %d samples; decoded %d samples for %d; level %.4f; %.1f dB above its error; by band %.1f dB on average, %.1f at worst" % (lag, len(decoded), len(original), gain, snr, by_band.mean(), by_band.min())
+    if len(sys.argv) > 9 and sys.argv[9] == "attacks":
+        # What is heard before a sharp start that was not there (pre-echo): the error in the 15 ms
+        # before each burst, set against the burst's own first 15 ms; and of that stretch the part more
+        # than 9 ms before the burst, which is further than a short window reaches back.
+        span = int(rate * 0.015)
+        near = int(rate * 0.009)
+        before = []
+        far = []
+        for at in attack_places(rate):
+            if at - span < 0 or at + span > n:
+                continue
+            ahead = error[at - span:at - rate // 1000, 0]
+            well_ahead = error[at - span:at - near, 0]
+            burst = a[at:at + span, 0]
+            before.append(10 * np.log10(max((ahead * ahead).mean(), 1e-30) / (burst * burst).mean()))
+            far.append(10 * np.log10(max((well_ahead * well_ahead).mean(), 1e-30) / (burst * burst).mean()))
+        line += "; before a sharp start the error is %.1f dB under the start on average, %.1f at worst; more than 9 ms before it %.1f, %.1f at worst" % (-np.mean(before), -np.max(before), -np.mean(far), -np.max(far))
+        # With long windows only this is about 40 dB; short windows keep the error near the start.
+        far_enough = -np.max(far) >= 60
+        if not far_enough:
+            line += " (WANTED 60 dB)"
+    else:
+        far_enough = True
+    print(line)
     wanted = float(sys.argv[5])
     slack = float(sys.argv[6]) if len(sys.argv) > 6 else 0.02
-    ok = n == len(original) and abs(gain - 1) < slack and snr >= wanted
+    ok = n == len(original) and abs(gain - 1) < slack and snr >= wanted and far_enough
     sys.exit(0 if ok else 1)

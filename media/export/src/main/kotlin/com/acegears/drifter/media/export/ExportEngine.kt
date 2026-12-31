@@ -172,6 +172,12 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
                 if (cause.isRecoverable) append(", recoverable")
                 append(']')
             }
+            // Where it was thrown: class, function and line only, nothing of the user's.
+            if (cause.cause == null || depth == 3) {
+                cause.stackTrace.take(3).forEach { at ->
+                    append(" @ ").append(at.className.substringAfterLast('.')).append('.').append(at.methodName).append(':').append(at.lineNumber)
+                }
+            }
             cause = cause.cause
             depth++
         }

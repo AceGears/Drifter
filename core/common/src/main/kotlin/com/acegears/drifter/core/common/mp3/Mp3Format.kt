@@ -17,11 +17,23 @@ internal object Mp3Format {
         intArrayOf(0, 4, 8, 12, 16, 20, 24, 30, 36, 44, 54, 66, 82, 102, 126, 156, 194, 240, 296, 364, 448, 550, 576),
     )
 
+    /** The edges of the 13 scale-factor bands of a short window, in its 192 lines. */
+    private val SHORT_BANDS = arrayOf(
+        intArrayOf(0, 4, 8, 12, 16, 22, 30, 40, 52, 66, 84, 106, 136, 192),
+        intArrayOf(0, 4, 8, 12, 16, 22, 28, 38, 50, 64, 80, 100, 126, 192),
+        intArrayOf(0, 4, 8, 12, 16, 22, 30, 42, 58, 78, 104, 138, 180, 192),
+    )
+
+    /** Where the first stretch of pairs ends when a granule's window is not the plain long one: the format fixes it. */
+    const val SWITCHED_REGION = 36
+
     fun rateIndex(sampleRate: Int): Int = SAMPLE_RATES.indexOf(sampleRate)
 
     fun bitrateIndex(kbps: Int): Int = if (kbps <= 0) -1 else BITRATES.indexOf(kbps)
 
     fun longBands(sampleRate: Int): IntArray = LONG_BANDS[rateIndex(sampleRate)]
+
+    fun shortBands(sampleRate: Int): IntArray = SHORT_BANDS[rateIndex(sampleRate)]
 
     /**
      * The highest pitch that is said at a bit rate: with few bits for each channel, what is

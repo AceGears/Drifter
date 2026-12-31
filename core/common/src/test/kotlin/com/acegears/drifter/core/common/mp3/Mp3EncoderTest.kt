@@ -121,7 +121,9 @@ class Mp3EncoderTest {
                     analysis.granule(input, spectrum)
                     val read = side[0].spectrum()
                     assertTrue(side[0].partLength <= 4095)
-                    for (i in 0 until 576) {
+                    // The sound begins out of nothing, which is a sharp start: the first blocks have other
+                    // windows than the long one this test transforms with (Mp3ShortBlocksTest reads those).
+                    if (side[0].blockType == 0) for (i in 0 until 576) {
                         signal += spectrum[i].toDouble() * spectrum[i]
                         noise += (spectrum[i] - read[i]).toDouble() * (spectrum[i] - read[i])
                     }
@@ -224,9 +226,9 @@ class Mp3EncoderTest {
         assertTrue("${bursts.size} bursts drew on what was saved", bursts.size >= 8)
         assertTrue("first burst ${steps[0]}, later ones ${bursts.map { steps[it] }}", bursts.all { steps[it] <= steps[0] - 8 })
         // Between bursts, once most of what can be saved is saved again, the tone is said with a steady step.
-        val settled = frames.indices.filter { it > 8 && frames[it].mainDataBegin >= 400 && used[it] <= slots[it] * 11 / 10 }.map { steps[it] }
+        val settled = frames.indices.filter { i -> i > 8 && frames[i].mainDataBegin >= 400 && used[i] <= slots[i] * 11 / 10 && frames[i].granules.all { it[0].blockType == 0 } }.map { steps[it] }
         assertTrue("${settled.size} settled frames", settled.size > 10)
-        assertTrue("steps of the settled frames $settled", settled.maxOrNull()!! - settled.minOrNull()!! <= 8)
+        assertTrue("steps of the settled frames $settled; " + frames.indices.filter { it in 8..40 }.map { i -> "$i:${frames[i].granules.map { it[0].blockType }}/${frames[i].granules.map { it[0].globalGain }}/${used[i]}/${frames[i].mainDataBegin}" }, settled.maxOrNull()!! - settled.minOrNull()!! <= 8)
     }
 
     @Test fun theShortestSoundIsStillAFileAPlayerKnowsForAnMp3() {

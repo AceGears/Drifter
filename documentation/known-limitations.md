@@ -287,11 +287,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears (that is built
   and switched off: by nearly every figure that can be measured without ears it makes
-  the files less exact, and whether it sounds better nobody has heard), has no short
-  blocks for sharp attacks and no joint stereo (it does keep the spare bits of easy
-  frames for hard ones, and below 224 kbit/s it leaves out what is above 16 to
+  the files less exact, and whether it sounds better nobody has heard) and has no
+  joint stereo (it does keep the spare bits of easy frames for hard ones, gives a
+  sharp start the format's short windows so that its error is not heard before it,
+  and below 224 kbit/s it leaves out what is above 16 to
   18.5 kHz, as MP3 encoders commonly do): at the same bit rate its files will sound worse than a mature
-  encoder's, most on noisy or percussive sound at 128 kbit/s; the higher rates are
+  encoder's, most on noisy sound at 128 kbit/s; the higher rates are
   where it is at its best. ffmpeg's decoders and Android's read its files without
   complaint and give the sound back (figures in the testing report). **Nobody has
   listened to one.** The file has no Info frame: a player works its length out from

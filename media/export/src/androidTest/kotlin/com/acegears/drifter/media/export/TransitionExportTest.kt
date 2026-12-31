@@ -47,7 +47,9 @@ class TransitionExportTest {
 
     private fun export(project: Project, name: String): File = runBlocking {
         val output = TestMedia.scratch(context, name)
+        val began = System.currentTimeMillis()
         val outcome = withTimeout(180_000) { engine.run(project, output) {} }
+        ExportEvidence.note(context, name, outcome, began)
         assertTrue("export: $outcome", outcome is ExportOutcome.Done)
         assertNull(ExportCheck.problem(output, expectPicture = true))
         output

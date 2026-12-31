@@ -7,13 +7,16 @@ import kotlin.math.roundToInt
  * MPEG-1 audio layer III at a constant bit rate. Written for Drifter from the published
  * format; no other encoder's code is in it.
  *
- * What it does: the standard's filter bank and transform (long blocks), one quantiser step a
- * granule, the same for all of a frame and as fine as the frame's bits allow, and the Huffman
- * tables that say each stretch in the fewest bits. At the lower bit rates what is too high
+ * What it does: the standard's filter bank and transform, one quantiser step a granule, the
+ * same for all of a frame and as fine as the frame's bits allow, and the Huffman tables that
+ * say each stretch in the fewest bits. A sharp start is given the format's short windows, so
+ * that its error stays within a few thousandths of a second of it instead of lying over the
+ * quiet before it ([Mp3Attack] finds the starts, [Mp3Blocks] says which window each block gets;
+ * for that the encoder looks one granule ahead). At the lower bit rates what is too high
  * for most ears to miss is left out (`Mp3Format.highestHertz`). Spare bits of easy frames are
  * kept for hard ones (the format's bit reservoir): each frame is said as exactly for its
  * loudness as the ones before it, as far as what was saved allows. What it does not do:
- * short blocks for sharp attacks, or joint stereo; and it weighs the bits by what the ear
+ * joint stereo; and it weighs the bits by what the ear
  * hears (scale factors) only when asked to. The higher bit rates are where it is at its best.
  *
  * Sound is handed over in any pieces with [encode]; [finish] must be called once at the end.
@@ -33,10 +36,19 @@ class Mp3Encoder(
     private val analysis: Array<Mp3Analysis>
     private val granules: Array<Array<Mp3Granule>>
     private val inFrame: Array<Mp3Granule>
-    private val pending = ShortArray(FRAME_SAMPLES * channels)
+    private val pending = ShortArray(Mp3Format.GRANULE * channels)
     private var pendingFrames = 0
     private val input = FloatArray(Mp3Format.GRANULE)
-    private val lines = Array(2) { Array(channels) { FloatArray(Mp3Format.GRANULE) } }
+    private val lines = FloatArray(Mp3Format.GRANULE)
+
+    /** Each channel's band samples of the last four granules taken in, oldest first: the one before the frame, its two, and one ahead. */
+    private val bandSamples = Array(channels) { Array(4) { FloatArray(Mp3Format.GRANULE) } }
+
+    /** In which thirds of each of those granules a sharp start was found. */
+    private val sharp = Array(channels) { IntArray(4) }
+    private val attacks = Array(channels) { Mp3Attack() }
+    private val lastWindow = IntArray(channels) { Mp3Blocks.NONE }
+    private var granulesIn = 0
     private val frameBytes: Int
     private val remainder: Int
     private var carried = 0
@@ -61,7 +73,8 @@ class Mp3Encoder(
         analysis = Array(channels) { Mp3Analysis() }
         val kept = Mp3Format.linesKept(sampleRate, bitrateKbps, channels)
         val hearing = if (weighing > 0f) Mp3Hearing(sampleRate, bands, weighing.coerceAtMost(1f).toDouble()) else null
-        granules = Array(2) { Array(channels) { Mp3Granule(bands, kept, hearing) } }
+        val shortBands = Mp3Format.shortBands(sampleRate)
+        granules = Array(2) { Array(channels) { Mp3Granule(bands, shortBands, kept, hearing) } }
         inFrame = Array(2 * channels) { granules[it / channels][it % channels] }
         frameBytes = Mp3Format.frameBytes(bitrateKbps, sampleRate)
         remainder = Mp3Format.frameRemainder(bitrateKbps, sampleRate)
@@ -75,11 +88,11 @@ class Mp3Encoder(
         check(!finished) { "Nothing can be encoded after finish()" }
         var taken = 0
         while (taken < frames) {
-            val now = minOf(FRAME_SAMPLES - pendingFrames, frames - taken)
+            val now = minOf(Mp3Format.GRANULE - pendingFrames, frames - taken)
             System.arraycopy(pcm, taken * channels, pending, pendingFrames * channels, now * channels)
             pendingFrames += now
             taken += now
-            if (pendingFrames == FRAME_SAMPLES) frame(sink)
+            if (pendingFrames == Mp3Format.GRANULE) granule(sink)
         }
         framesIn += frames
     }
@@ -91,17 +104,44 @@ class Mp3Encoder(
     fun finish(sink: (ByteArray, Int) -> Unit) {
         if (finished) return
         finished = true
-        var owed = DELAY
-        // Silence is also added until the file has the frames a player wants to see before it takes it for an MP3.
-        while (pendingFrames > 0 || owed > 0 || framesOut < MIN_FRAMES) {
-            val silence = FRAME_SAMPLES - pendingFrames
-            pending.fill(0, pendingFrames * channels, FRAME_SAMPLES * channels)
-            pendingFrames = FRAME_SAMPLES
-            owed -= silence
-            frame(sink)
+        // Enough frames for the sound and what a decoder is late by, and as many as a player wants
+        // to see before it takes a file for an MP3.
+        val wanted = maxOf(((framesIn + DELAY + FRAME_SAMPLES - 1) / FRAME_SAMPLES).toInt(), MIN_FRAMES)
+        while (framesOut < wanted) {
+            pending.fill(0, pendingFrames * channels, Mp3Format.GRANULE * channels)
+            pendingFrames = Mp3Format.GRANULE
+            granule(sink)
         }
         stream.finish(sink)
     }
+
+    /** Takes the granule that is waiting through the filter bank; with it the frame before it can be written. */
+    private fun granule(sink: (ByteArray, Int) -> Unit) {
+        for (channel in 0 until channels) {
+            val kept = bandSamples[channel]
+            val oldest = kept[0]
+            for (i in 0 until 3) {
+                kept[i] = kept[i + 1]
+                sharp[channel][i] = sharp[channel][i + 1]
+            }
+            kept[3] = oldest
+            for (i in 0 until Mp3Format.GRANULE) input[i] = pending[i * channels + channel] / 32_768f
+            analysis[channel].filter(input, oldest)
+            sharp[channel][3] = attacks[channel].thirds(oldest)
+        }
+        pendingFrames = 0
+        granulesIn++
+        // A frame is its two granules; the one after them says whether its second block must lead in to short windows.
+        if (granulesIn >= 3 && granulesIn % 2 == 1) frame(sink)
+    }
+
+    /**
+     * Whether the block that ends with granule [index] of those kept holds a sharp start. Its
+     * three short windows lie over the last third of the granule before and the first two
+     * thirds of its own, so every third belongs to one block.
+     */
+    private fun startsSharply(channel: Int, index: Int): Boolean =
+        sharp[channel][index - 1] and 4 != 0 || sharp[channel][index] and 3 != 0
 
     private fun frame(sink: (ByteArray, Int) -> Unit) {
         // 144 000 * rate / sample rate is not always whole: a byte is added whenever the rest has grown to one.
@@ -115,14 +155,28 @@ class Mp3Encoder(
 
         for (granule in 0 until 2) {
             for (channel in 0 until channels) {
-                val from = granule * Mp3Format.GRANULE
-                for (i in 0 until Mp3Format.GRANULE) input[i] = pending[(from + i) * channels + channel] / 32_768f
-                val spectrum = lines[granule][channel]
-                analysis[channel].granule(input, spectrum)
-                granules[granule][channel].take(spectrum)
+                val window = Mp3Blocks.next(lastWindow[channel], startsSharply(channel, granule + 1), startsSharply(channel, granule + 2))
+                lastWindow[channel] = window
+                analysis[channel].transform(bandSamples[channel][granule], bandSamples[channel][granule + 1], window, lines)
+                granules[granule][channel].take(lines, window)
             }
         }
-        pendingFrames = 0
+        for (channel in 0 until channels) {
+            // Where a frame holds a sharp start, a first half quieter than the second is said for its own loudness, not the start's.
+            val first = granules[0][channel]
+            val second = granules[1][channel]
+            val before = first.level()
+            val after = second.level()
+            first.lead = if ((first.window == Mp3Blocks.SHORT || second.window == Mp3Blocks.SHORT) && before != null && after != null) {
+                // (Lines of short windows are larger for the same sound, by what their coarser step makes up for.)
+                val firstShort = if (first.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
+                val secondShort = if (second.window == Mp3Blocks.SHORT) Mp3Granule.SHORT_STEP else 0
+                (after - secondShort - (before - firstShort) - LEAD_SHORT_OF).roundToInt().coerceIn(0, MOST_LEAD)
+            } else {
+                0
+            }
+            second.lead = 0
+        }
         framesOut++
 
         // How many bits this frame gets. It may use its own room and what earlier frames left;
@@ -149,7 +203,7 @@ class Mp3Encoder(
             steady = if (settled) steady + FOLLOW * (used - level - steady) else used - level
             settled = true
         }
-        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].sign(lines[granule][channel])
+        for (granule in 0 until 2) for (channel in 0 until channels) granules[granule][channel].sign()
 
         heading.reset()
         // The heading: sync, MPEG-1, layer III, no checksum; rate, sample rate, padding; mode; "original".
@@ -191,6 +245,12 @@ class Mp3Encoder(
 
         /** The saved bytes the rate aims to keep in hand: all that can be kept, since what is over could only be spent at once. */
         private const val RESERVE = Mp3Stream.MAX_RESERVOIR
+
+        /** How many steps short of its own loudness the quiet before a sharp start is said: it need not be as exact as the start, only not lost. */
+        private const val LEAD_SHORT_OF = 4
+
+        /** The most steps finer the granule before a sharp start is said than the start: 45 dB. */
+        private const val MOST_LEAD = 30
 
         /** How fast the steady step follows the step used: a tenth of the way each frame. */
         private const val FOLLOW = 0.1f

@@ -467,8 +467,8 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   the app can be sold). `Mp3Encoder` (`:core:common`, package `mp3`, pure, tested):
   16-bit sound at 32, 44.1 or 48 kHz, one or two channels, into MPEG-1 layer III at a
   constant bit rate (128 to 320 kbit/s offered). `Mp3Analysis` is the standard's
-  32-band filter bank, the transform over each band (long blocks) and the butterflies
-  between bands; `Mp3Frame` finds, by halving, the one quantiser step for all of a
+  32-band filter bank, the transform over each band (with the format's four windows,
+  see below) and the butterflies between bands; `Mp3Frame` finds, by halving, the one quantiser step for all of a
   frame's granules that is the finest whose codes fit the frame, so the error is the
   same everywhere in it and a quiet channel beside a loud one gets few bits, not half
   (`Mp3Granule` quantises and lays the codes out); `Mp3Huffman` picks for each of three
@@ -487,7 +487,35 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   before taking a file for an MP3). At the lower bit rates what is too high for most
   ears to miss is left out, so that the bits go to what is heard
   (`Mp3Format.highestHertz`, by the bits there are for each channel: 16 kHz at
-  128 kbit/s in stereo, 17.5 at 160, 18.5 at 192, 20 from 224). **Every line of it was written for
+  128 kbit/s in stereo, 17.5 at 160, 18.5 at 192, 20 from 224).
+  **A sharp start is given short windows.** A long window says a steady sound in the
+  fewest bits, but a block's error lies over all of it: before a drum or a click it
+  was heard where nothing was yet, up to 26 ms early. `Mp3Attack` (pure, tested; the
+  rule is Drifter's own) looks at the filter bank's samples in thirds of a granule
+  (192 samples): a third holds a sharp start when it is twice as loud as the third
+  before it and six times as loud as the loudest of the six before that (the
+  loudest, so that a low tone or two tones that beat start nothing), and the same is
+  asked of the sound above 1.4 kHz alone, where a click is that a bass would hide.
+  `Mp3Blocks` says which window each block gets (long, the one that leads in, three
+  short ones, the one that leads back; a block between two sharp starts stays
+  short), each channel for itself; the encoder looks one granule ahead for it, with
+  nothing added to the file's delay. Short windows' lines are sent band by band and
+  window by window, with two Huffman stretches whose edge the format fixes.
+  **What is before a start is not said with the start's step:** within a frame that
+  holds one, a first granule quieter than the second is said finer, four steps
+  short of its own loudness (`Mp3Granule.lead`), and of three short windows one
+  that lies before a louder one is said finer in the format's units of eight steps
+  (`windowGain`), never finer than its own loudness asks. Short windows get a step
+  three coarser, which makes their error as loud as the long windows' beside them.
+  The very beginning of a sound that is there at once is a sharp start too.
+  Measured through ffmpeg on bursts of noise out of a quiet tone (`attacks` in
+  `tools/check-mp3.sh`): the error more than 9 ms before a burst was 38 dB under the
+  burst at worst with long windows only (128 kbit/s; 37 at 192), 58 and 61 with
+  short windows and one step, and is 72 and 74 with the finer steps before the
+  start; those finer steps cost the bursts themselves 2 dB (band by band 37 dB at
+  128 kbit/s against 39 without them, 31 with long windows only). The check fails
+  under 60 dB. Not built: long windows kept below short ones (mixed blocks).
+  **Every line of it was written for
   Drifter; the fixed tables are the format's own** (`Mp3Tables`: the Huffman codes and
   the 512-point window of ISO/IEC 11172-3, written out by a script from a
   public-domain decoder's tables, the codes turned from decoding trees into code and
@@ -502,21 +530,21 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   `weighing` (0 to 1) and **nothing in the app asks for it**: decoded by ffmpeg, the
   test sounds came back less exact with it, on average over them at every strength
   tried (0.15 to 0.7) as a whole, band by band and in the worst band, and a
-  music-like sound at every bit rate (at 128 kbit/s 21.6 dB a band without, 15.0
+  music-like sound at every bit rate (at 128 kbit/s 21.5 dB a band without, 13.7
   with); a few single figures were higher (a lone tone at 320 kbit/s, the worst band
   of noise). Such a model is
   expected to lower those figures and to sound better all the same; that can only be
   judged by ear. **Do not switch it on by default before somebody has listened to
-  both.** What it does not do: short blocks for sharp attacks, joint stereo, an Info
+  both.** What it does not do: joint stereo, an Info
   frame (a player works the length out
   from the size, and the sound begins 1057 samples in: 528 of the encoder's and 529
   of any decoder's). Sound at another rate is refused in the export dialog with the
   reason (`ExportPlan.audioRefusal`); a rate chosen for M4A is brought to the nearest
   MP3 can be made at (`ExportPlan.fitBitrate`). Checked by decoders that had no part
   in it: `tools/check-mp3.sh` (ffmpeg's two decoders, on the build machine, by hand:
-  twenty-one files of different sounds, rates and bit rates, four of them weighed; no
+  twenty-four files of different sounds, rates and bit rates, four of them weighed; no
   complaint, the level within 2 %, noise at
-  128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 50 to 78 dB
+  128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 49 to 78 dB
   above the error, noise 13 dB at 128 kbit/s and 22 dB at 320, clicks over a tone
   29 dB at 192 kbit/s (measured against the whole sound: what is above 18.5 kHz is
   left out there; with nothing left out it was 42 dB, and 34 before the reservoir);
@@ -524,7 +552,8 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   hiss) 21 dB above its error at 128 kbit/s, 24 at 192 and 25 at 320, and band by
   band 22, 28 and 38 dB on average;
   a full-scale square wave, silence, a sound of ten
-  samples and thirty seconds of noise decoded without complaint) and
+  samples, thirty seconds of noise, drum rolls and a lone click decoded without
+  complaint, the two decoders within one step of each other) and
   `SoundExportTest` on the emulators
   (Android's decoder gives the tone back at its pitch and level). **Nobody has
   listened to one.** Its speed on a phone is not measured (four seconds of stereo in
@@ -1196,7 +1225,9 @@ Rules learnt in the phase 13 audit:
 - `tools/check-mp3.sh` — after `verify-pure.sh`: MP3 files made by Drifter's encoder are
   decoded by ffmpeg and set against the sounds they were made from (where the sound
   begins, its level, how far above the error as a whole, and band by band as the ear
-  divides pitch: the average and the worst band). Its last cases are encoded with
+  divides pitch: the average and the worst band; for bursts out of a quiet tone also
+  how far under a burst the error before it is, which fails the check under 60 dB
+  further than 9 ms before). Its last cases are encoded with
   the weighing by ear on: they are checked for being read right, not for being
   better. Needs ffmpeg and numpy; not in CI; it takes two minutes.
   **Run it after any change under `core/common/.../mp3`**: the unit tests read the
@@ -1400,8 +1431,16 @@ Rules learnt in the phase 13 audit:
     visible on every version: the empty bounds are that tool's, not the app's.
   - Once (Android 14) the emulator's decoder failed on the test clip
     (`ERROR_CODE_DECODING_FAILED` on the player's screen, with its Try again button)
-    in a test that had passed on every run before. Cause unknown; a second time is
-    to be looked into.
+    in a test that had passed on every run before. A second time (Android 12, run of
+    597767c) it was an export: `ClipTextExportTest.aTextHasTheColourItWasGiven` failed
+    with `ERROR_CODE_DECODING_FAILED`, the video decoder throwing an
+    `IllegalStateException` without a message, in a test that passed on the ten other
+    emulators and in every run before. The cause is still not known, and what was
+    there to read did not say more. Now it would: `ExportOutcome.Failed.technical`
+    names where the innermost exception was thrown (class, function, line), and an
+    export that fails in a library test writes what the system logged meanwhile into
+    the job's TEST REPORTS (`export-failed-….txt`, `ExportEvidence`). **Read that
+    report when it appears.**
   - While something is queued the music home shows the queue: a test that plays music
     calls `emptyTheQueue()` (`Ui.kt`) before and after. `onPlayer { }` is there too.
   - A row far down a lazy list does not exist until scrolled to (`performScrollToNode`);
@@ -1507,7 +1546,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (635 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (644 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
 instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
@@ -1586,10 +1625,13 @@ See `documentation/known-limitations.md`.
 | The first file decides a joined edit's rate and channels | An edit has one format because a file has one; taking the first means opening a sound never changes it. The price: a better file added later is brought down to the first one's format |
 | Smoothing a cut by crossing into what precedes the next piece, inside the piece before | The length never changes, nothing after the cut is altered, and a join that needs no smoothing is left exact. The price: up to 5 ms of what was cut away is heard, faded, before the cut |
 | FLAC by the phone's encoder, with the opening checked or written by Drifter | No library to add; the encoder exists on every supported Android. What differs between versions (how the opening arrives, the missing length) is handled in tested pure code |
-| MP3 files by an encoder written for Drifter, in pure Kotlin | The owner wants every part original so that the app can be sold, and Android has no MP3 encoder. Pure code is tested off the phone and is the same on every phone. The price: it is a first encoder (constant rate, no weighing by ear, long blocks only), slower than a native one, and Drifter's to maintain |
+| MP3 files by an encoder written for Drifter, in pure Kotlin | The owner wants every part original so that the app can be sold, and Android has no MP3 encoder. Pure code is tested off the phone and is the same on every phone. The price: it is a first encoder (constant rate, no weighing by ear, no joint stereo), slower than a native one, and Drifter's to maintain |
 | The MP3 format's fixed tables taken as figures from a public-domain decoder, by a script | A file is only an MP3 if exactly these figures were used; a public-domain source brings no licence into the app, and they were not typed from memory. Tests and another decoder check them. The price: one source to name (`documentation/third-party-licenses.md`) |
 | An MP3 frame is said as exactly, for its loudness, as the frames before it, and saves only towards a full reserve | Without a model of hearing, "as exact for its loudness" is the fairest measure there is of what a frame needs, and it lets a burst draw twice its own room. Saving only towards the reserve, a fifth of a frame at most, keeps any frame from being starved for the sake of a later one. The price: after a burst the next frames are said a little more coarsely until the reserve is back, and a frame is written out a frame or two late |
 | The MP3 encoder's weighing by ear is built, tested and left off | Nearly every figure that can be measured here says the files are less exact with it, and the case for it (that the error is moved to where it is not heard) can only be made by ear; shipping it by default on the word of a model nobody has checked would be a claim without a test. Built and checked for being decoded rightly, it is one argument away from being tried. The price: at 128 kbit/s the files have the same error at every pitch, which is where a mature encoder is ahead |
+| A sharp start is looked for in the filter bank's own samples, a third of a granule at a time, against the loudest of the 26 ms before | The thirds are exactly what the three short windows divide a block into, so what is found says which block to switch; the loudest, not the average, keeps low tones and beating tones from being taken for starts (tested). The price: a start less than six times as loud as what came just before is not found, and neither is one hidden in pitch below 1.4 kHz under a louder sound |
+| What lies before a sharp start is said finer than the start, a little short of its own loudness | Nothing hides an error that comes before its sound, and one step for the frame made the quiet before a burst as wrong as the burst. Short of its own loudness, and in whole units for the short windows, because said as exactly as the burst it took a third of the burst's bits. The price: 2 dB of the burst's own exactness, where it hides its error best |
+| The beginning of a sound that is there at once counts as a sharp start | What a player gives before the first sample is heard by players that do not trim it. The price: the first frame of a steady sound is said a little less exactly (a tone at 128 kbit/s 64.5 dB above its error over the file, 66.5 before) |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1678,7 +1720,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1701,7 +1743,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files short blocks, joint stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files joint stereo, mixed blocks, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
