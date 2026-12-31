@@ -330,11 +330,13 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   of one that is there is refused with the reason, and so is the fifty-first. Now
   Playing's Bookmarks chip (it counts them) opens a sheet for the track that plays:
   a field for a name, a button that says the place it will keep, the list; a press
-  on one moves the player there and closes the sheet; Remove asks first. The view
+  on one moves the player there and closes the sheet; Rename asks for the name (an
+  empty one means it is called by its place again; `BookmarkDao.rename`, one UPDATE);
+  Remove asks first. The view
   model follows the playing track's id (`PlaybackViewModel.bookmarks`). They are
   user state like favourites: kept by track id, untouched by a rescan, never
   written into the file. Measured by `BookmarkEndToEndTest` and `DatabaseTest`.
-  Not built: renaming one (remove and add), bookmarks for videos, moving to the
+  Not built: bookmarks for videos, moving to the
   next or previous one from the player's own buttons.
 - Lyrics found in a file's tags are stored when the track first plays; imported and typed
   lyrics live in the `lyrics` table. Audio files are never written.
@@ -1638,7 +1640,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.

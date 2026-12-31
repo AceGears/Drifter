@@ -104,7 +104,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   are only in its LAME header or an APE tag is not seen. Like the equalizer it works on
   16-bit mono and stereo sound. Nobody has heard it.
 - Bookmarks are for the music player's tracks only (not videos), fifty a track at
-  most. One cannot be renamed (remove it and keep the place again), and the player's
+  most. The player's
   own buttons do not step from one to the next. They are kept in Drifter by the
   track's id: other apps do not see them, they do not survive a reinstall, and a file
   that Android lists anew under another id starts without them. The place kept is
