@@ -34,6 +34,9 @@ class BookmarkRepository @Inject constructor(private val dao: BookmarkDao) {
         null
     }
 
+    /** Gives a bookmark another name, tidied like a new one's; an empty name means it is called by its place again. */
+    suspend fun rename(id: Long, label: String) = dao.rename(id, Bookmarks.tidyLabel(label))
+
     suspend fun remove(id: Long) = dao.delete(id)
 
     private fun BookmarkEntity.toModel() = Bookmark(id, trackId, positionMs, label, createdAtMs)

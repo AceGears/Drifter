@@ -17,6 +17,9 @@ abstract class BookmarkDao {
     @Insert
     abstract suspend fun insert(bookmark: BookmarkEntity): Long
 
+    @Query("UPDATE track_bookmarks SET label = :label WHERE id = :id")
+    abstract suspend fun rename(id: Long, label: String)
+
     @Query("DELETE FROM track_bookmarks WHERE id = :id")
     abstract suspend fun delete(id: Long)
 }

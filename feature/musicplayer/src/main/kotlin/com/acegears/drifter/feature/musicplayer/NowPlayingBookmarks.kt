@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -40,7 +41,7 @@ import com.acegears.drifter.media.playback.PlaybackUiState
 
 /**
  * The bookmarks of the track that plays: keep the place the player is at, go to one that
- * was kept, remove one. They are the listener's own notes in Drifter; the file is not
+ * was kept, give one another name, remove one. They are the listener's own notes in Drifter; the file is not
  * changed.
  */
 @Composable
@@ -54,6 +55,7 @@ internal fun BookmarksSheet(state: PlaybackUiState, playback: PlaybackViewModel,
     val positionMs by playback.positionMs.collectAsStateWithLifecycle()
     var label by rememberSaveable(state.trackId) { mutableStateOf("") }
     var removing by remember { mutableStateOf<Bookmark?>(null) }
+    var renaming by remember { mutableStateOf<Bookmark?>(null) }
     // A reason shown for one press is not there when the sheet is opened again.
     DisposableEffect(Unit) { onDispose { playback.forgetBookmarkRefusal() } }
 
@@ -123,10 +125,40 @@ internal fun BookmarksSheet(state: PlaybackUiState, playback: PlaybackViewModel,
                             )
                         }
                     }
+                    TextButton(onClick = { renaming = bookmark }) { Text("Rename") }
                     TextButton(onClick = { removing = bookmark }) { Text("Remove") }
                 }
             }
         }
+    }
+
+    renaming?.let { bookmark ->
+        var name by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.label) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Name this bookmark") },
+            text = {
+                Column {
+                    Text("At ${TimeFormat.duration(bookmark.positionMs)}. Without a name it is called by its place.")
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(Bookmarks.LABEL_MAX) },
+                        label = { Text("Bookmark name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        renaming = null
+                        playback.renameBookmark(bookmark.id, name)
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
     }
 
     removing?.let { bookmark ->

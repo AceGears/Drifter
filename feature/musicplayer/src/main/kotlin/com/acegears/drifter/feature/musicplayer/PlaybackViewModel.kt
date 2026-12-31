@@ -83,6 +83,10 @@ class PlaybackViewModel @Inject constructor(
         viewModelScope.launch { _bookmarkRefusal.value = bookmarkRepository.add(playing.trackId, at, playing.durationMs, label) }
     }
 
+    fun renameBookmark(id: Long, label: String) {
+        viewModelScope.launch { bookmarkRepository.rename(id, label) }
+    }
+
     fun removeBookmark(id: Long) {
         viewModelScope.launch { bookmarkRepository.remove(id) }
     }

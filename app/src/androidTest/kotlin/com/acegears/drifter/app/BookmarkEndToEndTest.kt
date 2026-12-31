@@ -140,6 +140,14 @@ class BookmarkEndToEndTest {
         // The question's own button: the one whose window also holds the question.
         compose.onNode(hasText("Remove") and hasClickAction() and hasAnyAncestor(hasAnyDescendant(hasText("Remove this bookmark?")))).performClick()
         compose.waitFor("the first bookmark to be gone and the second to stay") { !says("The solo, at 0:12") && says("Bookmark at 0:30") }
+
+        // The one that is left is given a name, tidied like a new one's; the place stays.
+        compose.onAllNodes(hasText("Rename") and hasClickAction()).onFirst().performClick()
+        compose.waitFor("the question for a name") { shows("Name this bookmark") }
+        assertTrue(compose.screenText(), shows("At 0:30. Without a name it is called by its place."))
+        compose.onNode(hasSetTextAction() and hasText("Bookmark name")).performTextReplacement("  Last   chorus ")
+        compose.onNode(hasText("Save") and hasClickAction() and hasAnyAncestor(hasAnyDescendant(hasText("Name this bookmark")))).performClick()
+        compose.waitFor("the bookmark under its new name") { says("Last chorus, at 0:30") && !says("Bookmark at 0:30") }
         closeTheSheet()
         compose.waitFor("the chip to count one") { shows("Bookmarks · 1") }
 
@@ -152,7 +160,7 @@ class BookmarkEndToEndTest {
             }
         }
         assertEquals("kept: $kept", 1, kept.size)
-        assertTrue("kept: $kept", kept.single().label.isEmpty() && kept.single().positionMs in 29_500L..30_500L)
+        assertTrue("kept: $kept", kept.single().label == "Last chorus" && kept.single().positionMs in 29_500L..30_500L)
         // Tidied away again, so that the next run starts without it.
         Room.databaseBuilder(appContext, DrifterDatabase::class.java, "drifter.db").addMigrations(*DrifterDatabase.MIGRATIONS).build().run {
             try {
