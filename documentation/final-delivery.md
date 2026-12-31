@@ -44,7 +44,7 @@ and tests on Android emulators (versions 8.0 to 16 since the gap fixes that foll
 | 16 | Video Recorder | **Delivered, untested on any device** | CameraX: front and rear, sizes, focus, zoom, exposure, light, pause. No test: needs a camera |
 | 17 | Screen Recorder | **First version, untested on any device** | Full screen with optional microphone, sizes, frame rates, countdown, pause. Missing: sound from other apps, floating controls, touch marks |
 | 18 | Text-to-Speech system | **Delivered, untested on any device** | Uses the phone's own speech engine and only voices that work without a network; makes a WAV or M4A. Text splitting and voice choice unit-tested; no speech has been made |
-| 19 | Audio and video conversion tools | **First version** | Video to MP4 (H.264, or H.265 where the phone can), resized, re-encoded or sound only as M4A; sound to M4A, FLAC or WAV. H.264, M4A, FLAC and WAV tested on the emulator. Missing: MP3 (Android has no encoder for it), OGG, MKV, WebM, batch conversion |
+| 19 | Audio and video conversion tools | **First version** | Video to MP4 (H.264, or H.265 where the phone can), resized, re-encoded or sound only as M4A; sound to M4A, MP3 (Drifter's own encoder, a first version), FLAC or WAV. H.264, M4A, MP3, FLAC and WAV tested on the emulator. Missing: OGG, MKV, WebM, batch conversion |
 | 20 | Non-destructive editing system | **Delivered** | Projects only point at their sources; every edit returns a new project; originals are opened for reading only. Tested: originals unchanged after edit and export (`EditAndExportEndToEndTest`) |
 | 21 | Reliable project saving and recovery | **Delivered** | Atomic saves with the previous good save kept. Tested on the emulator: a damaged save falls back to the one before (`ProjectStoreTest`) |
 | 22 | Functional background export system | **Delivered** | Queue in the database, foreground service, real progress, cancel, history, validation of the finished file. Two exports run end to end through it on the emulator. The notification and running in the background are untested |
@@ -56,7 +56,7 @@ and tests on Android emulators (versions 8.0 to 16 since the gap fixes that foll
 | 28 | Performance optimizations | **Designed, not measured** | Design choices and performance modes are in `performance-report.md`. No measurement of any kind exists |
 | 29 | Comprehensive CLAUDE.md | **Delivered** | 28 sections, current to this phase |
 | 30 | Project documentation | **Delivered** | `README.md` and the `documentation` folder (this file, the completion, testing and performance reports, known limitations, formats, licences, installing, building) |
-| 31 | Automated tests | **Delivered** | 598 unit tests and 131 emulator tests on ten Android versions, all passing, run on every push |
+| 31 | Automated tests | **Delivered** | 624 unit tests and 135 emulator tests on ten Android versions, all passing, run on every push |
 | 32 | Debug APK | **Delivered** | Built by CI on every push to `main` and published at the link in `installation.md` |
 | 33 | Release build configuration | **Delivered, unsigned** | Minified and resource-shrunk; compiles in CI, and on the emulator it installs, starts without crashing and shows its four tabs (nothing more of it is tested). No signing key exists: the owner deferred it, and how to add one is in `build-and-release.md` |
 | 34 | Installation instructions | **Delivered** | `installation.md` |

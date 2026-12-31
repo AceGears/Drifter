@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (598 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (624 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -329,7 +329,7 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | Export history; run an export again; exports cut short are marked interrupted | Implemented, builds | Emulator: DatabaseTest; the list shows a saved export | Marking rules and the saved entry verified on an emulator; "export again" unverified |
 | Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None | Unverified |
 | No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction | By construction; no exported picture has been looked at |
-| Audio-file conversion (MP3, OGG out; bit depth; metadata; artwork) | Pending; MP3 needs an encoder Android does not have. WAV and FLAC out: see stage C2 | — | — |
+| Audio-file conversion (OGG out; bit depth; metadata; artwork) | Pending. WAV, FLAC and MP3 out: see stage C2 | — | — |
 | Time left for a running export, on its row and in its notification, in minutes; nothing said before there is enough to go by | Implemented, builds | 9 unit tests. Emulator: ExportEstimateTest (the estimate against a real export's time) | The rule and its words verified (also "Finishing the file" once the figures are at the end); the estimate measured on eleven emulators; that the row and the notification show it is unverified |
 | Frame rate, exact bitrate fields, HDR choice, batch setup, 8K presets | Pending | — | — |
 | Joining several clips | Implemented, builds (phase 10, below) | Picture-size sums tested; no export run. Emulator: VideoExportTest | Two clips of different shapes joined and reopened on an emulator, at engine level; through the editor's screen unverified |
@@ -357,7 +357,8 @@ gaps are named below.
 | Original file never changed | The source is opened for reading only; edits live in the project | By construction. Emulator: source size compared after edit and export | Verified on an emulator |
 | A project whose file was moved, renamed, deleted or changed: the editor names the file and it can be chosen again, taken only if it is exactly the same sound | Implemented, builds | 9 unit tests. Emulator: SoundRelinkTest, MissingSoundTest | The check, the refusals and the export after it verified on an emulator, and that the screen names the file and offers the choice; choosing in Android's chooser and what the screen does next unverified |
 | Markers: named places in the sound that stay with it through cuts and pastes; put at the playhead, stepped between, renamed, removed, undone, drawn on the waveform, saved with the project (not written into exports) | Implemented, builds | 12 unit tests. Emulator: SoundMarkersTest | Verified on an emulator, Android 8.0 to 17 (the waveform's lines are not looked at by a test) |
-| Multi-track timeline, level meters, track controls, snapping, original/edited comparison | Pending | — | — |
+| A level meter for the preview: peak and mean a side, the peak in figures, clipping said in words and kept after the preview | Implemented, builds | 11 unit tests. Emulator: SoundLevelTest | Verified on an emulator (its figures and words; the bars' drawing is not looked at) |
+| Multi-track timeline, a meter for each track, track controls, snapping, original/edited comparison | Pending | — | — |
 
 ### Tools (spec §6.3)
 
@@ -381,7 +382,7 @@ gaps are named below.
 | Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests. Emulator: SoundExportTest; WAV through the screen | Verified on an emulator: WAV sample-exact, M4A reopened as AAC with the right rate, channels and length |
 | Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14); Android 8–9 unverified |
 | Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — | Unverified |
-| MP3, OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending (FLAC: stage C2 below; MP3 needs an encoder Android does not have) | — | — |
+| OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending (FLAC and MP3: stage C2 below) | — | — |
 
 ### Voice recorder (spec §6.4)
 
@@ -924,7 +925,7 @@ is skipped.
 | Smoothing at cuts (5 ms, a switch; on in new projects) | `AudioEdit.smoothCuts`, `CutSmoother` in `AudioRenderer` (pure); a chip beside the cutting tools | 12 unit tests; `SoundExportTest`: a cut from crest to trough has no step and only the 5 ms before it differ; through the screen: on in a new project, switched off, undone | **Verified on an emulator** as "no step"; by ear unverified |
 | Joining other sounds to the end (from the library's list or a file; any rate, mono or stereo; up to 16) | `AudioPart`, `AudioSources`, `AudioEditor.appendSource`, `JoinedSource`, `JoinedPeaks` (pure); `EditSound`, `PcmStore.openEdit`; "From your library" and "A sound file" in the editor | 18 unit tests; `SoundExportTest`: a mono half-rate sound joined to a stereo one, measured; a changed file refused by name; through the screen: a second library sound added, undone, redone, exported | Length, pitch, loudness and channels **verified on an emulator**; the library route verified through the screen; the file picker route unverified (Android's own picker); by ear unverified |
 | A second sound under the edit: where it starts, its level, repeat, faded ends | `UnderTrack`, `AudioEditor.setUnder`, `UnderMixer` in `EditOutput` (pure); `EditSound` opens and checks its file; "Under: from your library", "Under: a sound file", Level, Start at playhead, Repeat, Fade ends, Remove | 14 unit tests; `SoundExportTest`: what is added from its start is that sound at its level in both channels, nothing before it; a changed file refused; through the screen: put under, level, repeat, fades, removed, undone, exported | The mix **verified on an emulator**; the library route and those controls verified through the screen; "Start at playhead" and the file picker route unverified; by ear unverified |
-| MP3 output | Not built, and not possible without adding a third-party encoder | — | — |
+| MP3 output by Drifter's own encoder: constant bit rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz, one or two channels; another rate refused in the dialog with the reason | Implemented, builds | 15 unit tests; ffmpeg's decoders by hand (`tools/check-mp3.sh`). Emulator: SoundExportTest (Android's decoder reads the tone back; a refused rate) | Verified on an emulator and against ffmpeg as a file that decodes to the sound. How it sounds is unverified: a first encoder, no weighing by ear, long blocks only, nobody has listened |
 | OGG (Opus) output | Not built; possible on Android 10 and later with the phone's encoder | — | — |
 
 ## Stage C3: player features (begun 2026-12-30)

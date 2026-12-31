@@ -89,12 +89,12 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta` + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
-| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion` + tests |
+| `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion`, `LevelMeter` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `BookmarkRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `PauseFadePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
 | `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
@@ -104,7 +104,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:feature:widgets` | Android lib | `DrifterWidget` (Glance), widget actions, `WidgetSettings`, `WidgetConfigActivity`, `WidgetUpdater` |
 | `:feature:videoplayer` | Android lib | `VideoMode` (library), `VideoPlaylistScreens`, `VideoPlayerScreen`, controls, sheets, gesture layer, subtitle overlay, `VideoPip` |
 | `:feature:export` | Android lib | `ExportSetupScreen`, `ExportsScreen` and their view models |
-| `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `EditorMarkers`, `WaveformView`, `RecorderScreen` and their view models |
+| `:feature:musiceditor` | Android lib | `MusicEditorMode` (home, library picker), `AudioEditorScreen`, `EditorMarkers`, `PreviewLevel`, `WaveformView`, `RecorderScreen` and their view models |
 | `:feature:videoeditor` | Android lib | `VideoEditorMode` (home), `VideoPicker`, `VideoEditorScreen`, `VideoEditorControls`, `FrameStepRow`, `ClipToolPanels`, `ClipTextPanel`, `TimelineStrip`, `VideoSources` and their view models |
 | `:feature:capture` | Android lib | `TextToSpeechScreen`, `ScreenRecorderScreen`, `CameraRecorderScreen` (CameraX lives in its view model) |
 | `:feature:visualizer` | Android lib | `rememberMusicVisualizer`, `MusicVisualizer`, `VisualizerSurface` (the drawing of every style), `FullScreenVisualizer` |
@@ -460,7 +460,51 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   with an empty padding block instead). That encoder also never gives the sound's last,
   shorter block: the exporter counts what comes back and writes the rest itself as
   uncompressed blocks (`Flac.plainFrame`, checked against ffmpeg's decoder once, by hand).
-  MP3 cannot be made: Android has no MP3 encoder.
+- **MP3, by Drifter's own encoder.** Android has no MP3 encoder, and the owner asked for
+  one of Drifter's own, not a third party's (2026-12-31: everything original, so that
+  the app can be sold). `Mp3Encoder` (`:core:common`, package `mp3`, pure, tested):
+  16-bit sound at 32, 44.1 or 48 kHz, one or two channels, into MPEG-1 layer III at a
+  constant bit rate (128 to 320 kbit/s offered). `Mp3Analysis` is the standard's
+  32-band filter bank, the transform over each band (long blocks) and the butterflies
+  between bands; `Mp3Frame` finds, by halving, the one quantiser step for all of a
+  frame's granules that is the finest whose codes fit the frame, so the error is the
+  same everywhere in it and a quiet channel beside a loud one gets few bits, not half
+  (`Mp3Granule` quantises and lays the codes out); `Mp3Huffman` picks for each of three
+  stretches the table that says it in the fewest bits. **Every line of it was written for
+  Drifter; the fixed tables are the format's own** (`Mp3Tables`: the Huffman codes and
+  the 512-point window of ISO/IEC 11172-3, written out by a script from a
+  public-domain decoder's tables, the codes turned from decoding trees into code and
+  length; the tests check that each is a whole prefix code). **Do not copy another
+  encoder's code into it.** What it does not do: weigh the bits by what the ear hears
+  (no scale factors), short blocks for sharp attacks, joint stereo, carrying spare
+  bits from an easy frame to a hard one, an Info frame (a player works the length out
+  from the size, and the sound begins 1057 samples in: 528 of the encoder's and 529
+  of any decoder's). Sound at another rate is refused in the export dialog with the
+  reason (`ExportPlan.audioRefusal`); a rate chosen for M4A is brought to the nearest
+  MP3 can be made at (`ExportPlan.fitBitrate`). Checked by decoders that had no part
+  in it: `tools/check-mp3.sh` (ffmpeg's two decoders, on the build machine, by hand:
+  fourteen sounds, rates and bit rates; no complaint, the level within 2 %, noise at
+  128 kbit/s 5 % quieter; tones, chords and sweeps at 128 kbit/s and more 50 to 78 dB
+  above the error, clicks over a tone 34 dB, noise 13 dB at 128 kbit/s and 25 dB at
+  320) and `SoundExportTest` on the emulators
+  (Android's decoder gives the tone back at its pitch and level). **Nobody has
+  listened to one.** Its speed on a phone is not measured (four seconds of stereo in
+  0.3 s on the build machine).
+- **Level meter.** Under the transport, the preview's level: a bar a side filled to
+  the mean level with a line at the peak, on a scale of even steps in decibels from
+  -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
+  (pure, `:media:dsp`, tested): peak and mean of a block side by side (one channel is
+  shown on both), clipping as three samples in a row at full scale in one channel (a
+  sound brought up to exactly full scale touches it once a wave and is not clipped),
+  bars that go up at once and come down at 24 dB a second. `LevelTimeline` keeps the
+  level of each block handed to the sound card with the frame it ends at, so that
+  **what is shown is the block being heard, not the one just written**; clipping once
+  heard stays said (in words, not by colour alone) after the preview has ended, until
+  the next one starts or the edit changes. `EditPlayer` measures each block it writes
+  and publishes `level`; `PreviewLevel` reads it by itself, so only that row is drawn
+  again. It measures the preview, which is what an export writes. Measured by
+  `SoundLevelTest`. Not built: loudness as the ear weighs it (LUFS), a meter for each
+  track or for the sound under the edit by itself.
 - `EditedWaveform.columns` maps the source's peaks through the edit for drawing, so the
   waveform follows edits without touching the samples.
 - **Joining.** An edit's files are its `parts` (`AudioPart`: uri, name, and the rate,
@@ -533,7 +577,7 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   moving that sound except by its start, lowering it by itself where the voice speaks,
   adding a file anywhere but at the end, removing a file from a
   project, effects other than the equalizer (compression, reverb, noise removal), an equalizer or a speed for one part only, long crossfades,
-  MP3 and OGG output. A speed for a part of the sound would need
+  OGG output. A speed for a part of the sound would need
   the segment model extended; the whole-sound speed deliberately did not touch it.
 - `CancellationException` is an `IllegalStateException`. Any `catch (IllegalStateException)`
   around suspending MediaCodec work must rethrow cancellation first (see `PcmStore`).
@@ -1108,7 +1152,13 @@ Rules learnt in the phase 13 audit:
 
 - `./gradlew :core:common:test :media:dsp:test` — unit tests for all pure logic.
 - `tools/verify-pure.sh` — the same tests on a machine with no access to Maven, using the
-  Kotlin compiler and JUnit bundled in a Gradle distribution.
+  Kotlin compiler and JUnit bundled in a Gradle distribution. Tests see what the modules
+  keep `internal`, as they do under Gradle (`-Xfriend-paths`).
+- `tools/check-mp3.sh` — after `verify-pure.sh`: MP3 files made by Drifter's encoder are
+  decoded by ffmpeg and set against the sounds they were made from (where the sound
+  begins, its level, how far above the error). Needs ffmpeg and numpy; not in CI.
+  **Run it after any change under `core/common/.../mp3`**: the unit tests read the
+  stream with a reader of their own, which shares the encoder's tables.
 - `tools/static-check.py` — XML well-formedness, version-catalog references, module graph,
   project imports, and the privacy guards (no logging, no network classes, no web view, no
   `INTERNET` permission). Not a compiler. Runs in CI.
@@ -1126,8 +1176,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 131 tests; on Android 8.0
-  and 9 thirty-seven are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 135 tests; on Android 8.0
+  and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -1296,6 +1346,12 @@ Rules learnt in the phase 13 audit:
     one after passed. The activity's window had no focus each time, which is what a
     sheet in a window of its own would give and so says little; the test now also
     writes down which window Android itself says has the focus (`dumpsys window`).
+    `BackAndTheQueueTest` does nothing but this, eight times a run (twice before the
+    full-screen visualizer was ever opened, six times after it), and writes every
+    round into TEST REPORTS (`back-and-the-queue-rounds.txt`: whether Back closed the
+    sheet and how fast, the focused window, and where it did not, whether a key sent
+    through `input` or the sheet's own scrim still closed it). In its first two runs (2026-12-31) Back closed the sheet in every round on all nine emulators that write a report, Android 16 included, in 2 to 45 ms.
+    **The fault has not been made to happen on purpose; its cause is not known.**
   - `uiautomator dump` on the Android 12 and 13 emulators names Drifter's four tabs
     with the bounds [0,0][0,0]. `AccessibilityTreeTest` asks Android itself, as a
     screen reader does (`UiAutomation`), and there the tabs have a place and are
@@ -1357,6 +1413,10 @@ Rules learnt in the phase 13 audit:
     Drifter can or should change it. What follows from it and is true of phones too:
     **where a decoder does not deliver its last frames, the export ends without
     them** (four frames here).
+  - What a meter reads while a sound plays is checked by keeping every reading on
+    the way to the awaited one and judging them all afterwards; a wait that fails
+    says what was read (`SoundLevelTest.meterReads`). The Music Editor's preview
+    plays on every emulator (the sound card's count moves there).
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size
@@ -1394,9 +1454,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (598 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 131
-instrumentation tests pass (94 on Android 9 and 90 on 8.0, the rest skipped) and the minified build
+is verified (624 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
+instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1473,7 +1533,11 @@ See `documentation/known-limitations.md`.
 | The first file decides a joined edit's rate and channels | An edit has one format because a file has one; taking the first means opening a sound never changes it. The price: a better file added later is brought down to the first one's format |
 | Smoothing a cut by crossing into what precedes the next piece, inside the piece before | The length never changes, nothing after the cut is altered, and a join that needs no smoothing is left exact. The price: up to 5 ms of what was cut away is heard, faded, before the cut |
 | FLAC by the phone's encoder, with the opening checked or written by Drifter | No library to add; the encoder exists on every supported Android. What differs between versions (how the opening arrives, the missing length) is handled in tested pure code |
-| No MP3 output | Android has no MP3 encoder; one would be a third-party native library, which is the owner's decision. M4A is the small format and FLAC the exact one |
+| MP3 files by an encoder written for Drifter, in pure Kotlin | The owner wants every part original so that the app can be sold, and Android has no MP3 encoder. Pure code is tested off the phone and is the same on every phone. The price: it is a first encoder (constant rate, no weighing by ear, long blocks only), slower than a native one, and Drifter's to maintain |
+| The MP3 format's fixed tables taken as figures from a public-domain decoder, by a script | A file is only an MP3 if exactly these figures were used; a public-domain source brings no licence into the app, and they were not typed from memory. Tests and another decoder check them. The price: one source to name (`documentation/third-party-licenses.md`) |
+| No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
+| The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
+| Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
 | Own sample-level audio engine instead of Transformer for sound edits | Fades, reversal, silence and sample-exact cuts, all testable off-device, and one renderer for preview and export |
 | Decode the whole source to working storage before editing | Random access to any sample for preview, reversal and waveform; costs space, bounded by a 30-minute limit |
 | Record to WAV, convert afterwards | A recording written as plain samples survives a crash and can be repaired from its length |
@@ -1559,7 +1623,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1582,8 +1646,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, level meters; OGG output (MP3 needs an encoder Android does not
-   have), tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files weighing by ear, short blocks, a bit reservoir, joint stereo, the lower sample rates and an Info frame; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

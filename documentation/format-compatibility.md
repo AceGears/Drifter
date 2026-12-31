@@ -108,7 +108,9 @@ sound is not, the video plays silently and the player says why.
 | Video | MP4 | H.265 video, AAC sound | Offered only when the phone has an H.265 encoder | |
 | Sound only | M4A (MP4 container) | AAC, 96–320 kbit/s | Works on every device | From a video's sound track, or an edit in the Music Editor |
 | Sound only | WAV | 16-bit PCM, the source's sample rate and channels | Works on every device | From the Music Editor and the voice recorder; exact, large |
-| MP3, FLAC, OGG, Opus | — | — | Not available | Android has no MP3 encoder; the others are not built |
+| Sound only | FLAC | 16-bit, the source's sample rate and channels | Works on every device | From the Music Editor; exact, about half of WAV |
+| Sound only | MP3 | MPEG-1 layer III, 128–320 kbit/s constant | Works on every device: Drifter's own encoder, no encoder of the phone's | From the Music Editor, for sound at 32, 44.1 or 48 kHz. A first encoder: see `known-limitations.md` |
+| OGG, Opus | — | — | Not available | Not built |
 | MKV, WebM, AV1, VP9 | — | — | Not available | |
 
 Sources an export can read are the same as playback: if the player cannot decode a file's

@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 131 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 135 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -40,14 +40,15 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   closed it; the fourth time (2026-12-31) three presses five seconds apart all did
   nothing and the test failed, in a run that passed before and after. Whether a
   person can meet this, or only the test harness, is not known; the test now also
-  writes down which window Android says has the focus when it happens. There is no signing key, so no release build can be handed out.
+  writes down which window Android says has the focus when it happens. A test that
+  does only this, eight times a run, has not made it happen. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 131
-  tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 135
+  tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 131 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 135 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -282,9 +283,25 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - Export is M4A (AAC), FLAC (exact, about half the size of WAV) or 16-bit WAV. No tags or
   artwork are written. If the phone's encoder refuses a sound, the export fails and
   suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
-- **No MP3 output, and none is possible as things are**: Android has no MP3 encoder, and
-  adding one means a third-party library built for the phone, which has not been decided.
+- **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
+  rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
+  with the reason). It does not weigh the bits by what the ear hears, has no short
+  blocks for sharp attacks, no joint stereo and carries no spare bits from an easy
+  frame to a hard one: at the same bit rate its files will sound worse than a mature
+  encoder's, most on noisy or percussive sound at 128 kbit/s; the higher rates are
+  where it is at its best. ffmpeg's decoders and Android's read its files without
+  complaint and give the sound back (figures in the testing report). **Nobody has
+  listened to one.** The file has no Info frame: a player works its length out from
+  its size, the sound begins about a fortieth of a second in and up to as much
+  silence follows it. No tags or artwork are written. Its speed on a phone is not
+  measured. Whether MP3 may be sold everywhere without a licence is a lawyer's
+  question (the best-known licensing programme ended in 2017).
   No OGG output yet.
+- The Music Editor's level meter moves once for each block of sound (about twenty
+  times a second) and calls three samples in a row at full scale clipping. It does
+  not measure loudness as the ear weighs it, and there is no meter for each track.
+  Whether it is in step with the ear on a phone, where Bluetooth adds a delay the
+  phone does not report, has not been seen; a test reads its figures, not its bars.
 - Voice recorder: on Android 8–9 recordings are saved in Drifter's own folder on shared
   storage, not in Music, and are not listed in the music library. M4A recordings are
   encoded after Stop, which takes a moment. Whether stereo recording, 48 kHz and noise
@@ -517,8 +534,8 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   does (Drifter has to ask for it to be read).
 - One video per export from the Video tab, one sound per export from the Music Editor;
   several clips are joined in the Video Editor.
-- Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV or FLAC.
-  No MP3, OGG, MKV or WebM output.
+- Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV, FLAC or MP3.
+  No OGG, MKV or WebM output.
 - Trimming re-encodes the video. A video is copied without re-encoding only when its
   length, size and format are all left as they are.
 - In the export setup for one video, the part to keep is chosen with a slider and
