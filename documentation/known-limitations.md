@@ -34,11 +34,13 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). Nothing else of it is tested: no editing, no export, no recording, no
   video played, no widget. The instrumentation tests cannot run against it. Only debug
   builds are published, and only they are tested further.
-- **Open question, Android 16:** in the tests, a press of Back has three times left the
-  queue's sheet open (once two presses in a row), each time after the full-screen
-  visualizer had been opened and closed earlier, and never before that screen existed.
-  A further press closes it. Whether a person can meet this, or only the test harness,
-  is not known; the test now writes down what it sees when it happens. There is no signing key, so no release build can be handed out.
+- **Open question, Android 16:** in the tests, a press of Back has four times left the
+  queue's sheet open, each time after the full-screen visualizer had been opened and
+  closed earlier, and never before that screen existed. Three times a further press
+  closed it; the fourth time (2026-12-31) three presses five seconds apart all did
+  nothing and the test failed, in a run that passed before and after. Whether a
+  person can meet this, or only the test harness, is not known; the test now also
+  writes down which window Android says has the focus when it happens. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
   nothing about a real phone's decoders, encoders or launcher. On Android 9, 37 of the 131
   tests are skipped and on Android 8.0 41 (those that play, edit or export a file from the
@@ -501,10 +503,14 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   are much heavier than its first is underestimated until they are reached. It was
   measured on an emulator's export (see the testing report), not on a phone, and no
   test looks at the row or the notification that show it. Exports still waiting in
-  the queue are given no time. On the Android 11 emulator an export goes on for
-  about twenty seconds after its figures reach the end (cause not known; not seen
-  on the others): no estimate from figures can foresee that, and the row says
-  "Exporting, 100%" meanwhile.
+  the queue are given no time. The figures are how much of the clips has been read;
+  after they reach the end the file is still closed, and the row says "Finishing the
+  file" for that time, without a figure.
+- Where a phone's decoder does not hand over a clip's last frames, the export ends
+  without them, after the library has waited half a second for them. Seen on the
+  Android 11 emulator (four frames at every export; the library waits twenty seconds
+  there because it takes the device for an emulator). Whether any phone's decoder
+  does this is not known.
 - If Android refuses to let an export start in the background, the export is marked
   interrupted with that reason and can be run again; it is not retried by itself.
 - On Android 10 a saved file's length appears in the library a moment after the file

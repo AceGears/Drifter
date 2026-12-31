@@ -878,7 +878,11 @@ renderer is the music visualizer:
   left", from an hour on to the nearest five minutes), so the words change far less
   often than the figure. `ExportCoordinator` keeps the pace of the running export
   (`ExportProgress.leftMs`); nothing is stored, and an export run again starts its
-  count again. Measured by `ExportEstimateTest` on a real export: on the eight emulators that write a report (Android 10 and 12 to 17, and the small screen) the export took 7 to 15 s, and what was said three quarters of the way through (on one nothing was said yet) was within a second of what was really left, at nine tenths within a fifth of a second; on all eight it was just too quick for the fifteen-second rule to be asserted (Android 8.0 and 9 write no report). On the Android 11 emulator the figures reached the end after 18 s and the export ended 20 s later (§22), so there was no late estimate to judge.
+  count again. A running export whose figures
+  have reached the end and which has not ended says "Finishing the file" ("Finishing"
+  in the notification) and its bars keep moving: the figures are the reading side's
+  (how much of the clips has been decoded), and the file is closed after that.
+  Measured by `ExportEstimateTest` on a real export: every estimate given is set against how long the figures really took to reach the end, and each must be within three times of it, two seconds either way. In the run of 2026-12-31 (the nine emulators that write a report) the export's figures took 6 to 10 s on seven, 17 s on Android 10 and 19 s on Android 11, and what was said was within half a second of the truth wherever it was said (half way on the two slow ones: 9.1 s for 9.0 and 9.5 s for 10.0; at nine tenths everywhere within 0.4 s).
   That the row and the notification show it is not reached by a test (exports on
   the emulators through the screen are over in seconds); their words are
   `ExportEta.line` and `ExportEta.brief`, which are.
@@ -1287,6 +1291,11 @@ Rules learnt in the phase 13 audit:
     nothing into the job's TEST REPORTS (`back-and-the-queue.txt`) with whether the
     activity's window had the focus. **Read that report when it appears**: whether
     this is the harness or the app (a person's Back doing nothing) is not known.
+    A fourth time (2026-12-31, Android 16, a run that did not touch the player) all
+    three presses left the sheet open and the test failed; the run before and the
+    one after passed. The activity's window had no focus each time, which is what a
+    sheet in a window of its own would give and so says little; the test now also
+    writes down which window Android itself says has the focus (`dumpsys window`).
   - `uiautomator dump` on the Android 12 and 13 emulators names Drifter's four tabs
     with the bounds [0,0][0,0]. `AccessibilityTreeTest` asks Android itself, as a
     screen reader does (`UiAutomation`), and there the tabs have a place and are
@@ -1333,16 +1342,21 @@ Rules learnt in the phase 13 audit:
     rows may be out of sight and so not exist. Back on that screen, wait for the row
     scrolled to, not for the screen's first row (`EditorFrameStepTest` failed once on
     the small screen on exactly that, after every step had been right).
-  - **On the Android 11 emulator every video export ends about twenty seconds after its
-    figures reach the end.** `ExportEstimateTest` showed it (figures at the end after
-    18 s, the export over after 39 s, the engine reporting 100 % all the while), and
-    the job's log bears it out: every export test there takes 21 or 42 s whatever the
-    clip's length (one export or two), where the other emulators take one to nine.
-    It is why that job is always the last to finish. The cause is not known (inside
-    the library or that image's codecs); whether a phone with Android 11 does the
-    same is not known either. **To be looked into**; until then the row says
-    "Exporting, 100%" for that time, and the test's rule for late estimates finds
-    none to judge there.
+  - **On the Android 11 emulator every video export ends twenty seconds after its
+    figures reach the end, and why is known.** `ExportEstimateTest` writes the system's
+    own log of an export's last seconds into the test reports when they are more than
+    three, and there it stands: `goldfish_avcdec: received EOS`, twenty seconds of
+    nothing, then Media3's `ExtTexMgr: Forcing EOS after missing 4 frames for 20000 ms`
+    and the export's end. That emulator's H.264 decoder does not hand over its last
+    four frames, and Media3 waits for frames a decoder promised: half a second on a
+    phone, twenty seconds where it takes the device for an emulator
+    (`ExternalTextureManager.SURFACE_TEXTURE_TIMEOUT_MS = isRunningOnEmulator() ? 20_000
+    : 500`; the device's name holds "generic"). So every export test there takes 21
+    or 42 s (one export or two), which is why that job is always the last to finish;
+    on a phone whose decoder does the same the wait is half a second. Nothing in
+    Drifter can or should change it. What follows from it and is true of phones too:
+    **where a decoder does not deliver its last frames, the export ends without
+    them** (four frames here).
   - Traps met: the library learns a new file's length a moment after the file appears (wait
     for it); the exports list keeps earlier exports (wait for the file, not for "Saved");
     a hosted widget draws its smallest layout until its view is laid out at a size

@@ -330,7 +330,7 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None | Unverified |
 | No watermark, logo or branding added | Nothing in the pipeline draws on the picture | By construction | By construction; no exported picture has been looked at |
 | Audio-file conversion (MP3, OGG out; bit depth; metadata; artwork) | Pending; MP3 needs an encoder Android does not have. WAV and FLAC out: see stage C2 | — | — |
-| Time left for a running export, on its row and in its notification, in minutes; nothing said before there is enough to go by | Implemented, builds | 9 unit tests. Emulator: ExportEstimateTest (the estimate against a real export's time) | The rule and its words verified; the estimate measured on an emulator; that the row and the notification show it is unverified |
+| Time left for a running export, on its row and in its notification, in minutes; nothing said before there is enough to go by | Implemented, builds | 9 unit tests. Emulator: ExportEstimateTest (the estimate against a real export's time) | The rule and its words verified (also "Finishing the file" once the figures are at the end); the estimate measured on eleven emulators; that the row and the notification show it is unverified |
 | Frame rate, exact bitrate fields, HDR choice, batch setup, 8K presets | Pending | — | — |
 | Joining several clips | Implemented, builds (phase 10, below) | Picture-size sums tested; no export run. Emulator: VideoExportTest | Two clips of different shapes joined and reopened on an emulator, at engine level; through the editor's screen unverified |
 | Transitions, effects, text | Pending | — | — |

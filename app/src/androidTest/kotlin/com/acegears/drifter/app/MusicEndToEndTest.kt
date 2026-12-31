@@ -361,7 +361,14 @@ class MusicEndToEndTest {
             if (says("Close sheet")) {
                 var focused = false
                 scenario.onActivity { focused = it.hasWindowFocus() }
-                unanswered.append("Press $presses of Back left the queue's sheet open five seconds later; the activity's own window had the focus: $focused. ")
+                // Which window Android itself says has the focus: the sheet's own, the activity's, or something of the system's.
+                val windows = shell("dumpsys window").lineSequence()
+                    .filter { "mCurrentFocus" in it || "mFocusedApp" in it || "mFocusedWindow" in it }
+                    .map { it.trim().take(160) }.distinct().take(4).joinToString("; ")
+                unanswered.append(
+                    "Press $presses of Back left the queue's sheet open five seconds later; the activity's own window had the focus: $focused; " +
+                        "Android's windows: $windows. ",
+                )
             }
         }
         assertTrue("three presses of Back did not close the queue's sheet. $unanswered On screen: ${compose.screenText()}", !says("Close sheet"))
