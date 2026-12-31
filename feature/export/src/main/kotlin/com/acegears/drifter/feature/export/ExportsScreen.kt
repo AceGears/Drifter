@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
@@ -33,14 +34,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.ProjectPicture
+import com.acegears.drifter.core.common.ProjectPictures
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.common.VideoLabels
 import com.acegears.drifter.core.designsystem.ConfirmDialog
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
+import com.acegears.drifter.core.designsystem.ProjectThumbnail
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.TextPromptDialog
 import com.acegears.drifter.media.export.ExportJob
@@ -276,7 +281,13 @@ private fun ProjectRow(
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        ProjectThumbnail(
+            picture = project?.let { ProjectPictures.of(it) } ?: ProjectPicture.None,
+            fallback = if (project?.audioEdit != null || project?.kind == ProjectKind.AUDIO) DrifterIcons.Track else DrifterIcons.ModeVideoEdit,
+            modifier = Modifier.size(40.dp),
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
                 text = project?.name ?: "Unreadable project",

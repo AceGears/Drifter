@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
@@ -43,10 +44,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.acegears.drifter.core.common.ProjectPicture
+import com.acegears.drifter.core.common.ProjectPictures
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
+import com.acegears.drifter.core.designsystem.ProjectThumbnail
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.core.designsystem.rememberBackStack
 import com.acegears.drifter.core.model.Track
@@ -192,7 +196,12 @@ fun MusicEditorMode(
                 val project = entry.project
                 if (project != null) {
                     val changed = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(project.updatedAtMs))
-                    ActionRow(DrifterIcons.Track, project.name, "${TimeFormat.duration(project.durationMs)} · changed $changed") {
+                    ActionRow(
+                        DrifterIcons.Track,
+                        project.name,
+                        "${TimeFormat.duration(project.durationMs)} · changed $changed",
+                        picture = ProjectPictures.of(project),
+                    ) {
                         onEditProject(entry.id)
                     }
                 }
@@ -276,7 +285,7 @@ private fun Note(text: String) {
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun ActionRow(icon: ImageVector, title: String, subtitle: String, picture: ProjectPicture? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -286,7 +295,12 @@ private fun ActionRow(icon: ImageVector, title: String, subtitle: String, onClic
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (picture == null) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        } else {
+            // A saved project: a picture of what it is made from, the sign where there is none.
+            ProjectThumbnail(picture = picture, fallback = icon, modifier = Modifier.size(48.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             // Up to three lines: at the phone's largest font size a one-line label loses its end.
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
