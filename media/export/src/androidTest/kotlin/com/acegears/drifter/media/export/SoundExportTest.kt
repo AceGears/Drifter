@@ -243,11 +243,12 @@ class SoundExportTest {
         return ShortArray(all.size / channels) { all[it * channels] }
     }
 
-    /** The pitch of a plain tone, counted from where it crosses upwards through nothing; the ends are left out. */
     @Test
     fun theDetailsGivenAtExportAreInTheFileAndTheSoundIsWhatItWas() = runBlocking {
         decoded()
         val tags = SoundTags("Morning song", "Ana Café", "夜の歌")
+        // Every kind is looked at before anything is said, so that one run says all of it.
+        val misread = mutableListOf<String>()
         for (format in listOf(AudioFormat.MP3, AudioFormat.FLAC, AudioFormat.WAV)) {
             val output = TestMedia.scratch(context, "details.${format.extension}")
             val project = secondHalf(format).copy(audio = AudioExportSettings(192, format, tags))
@@ -284,16 +285,28 @@ class SoundExportTest {
                 val reader = MediaMetadataRetriever()
                 try {
                     reader.setDataSource(output.path)
-                    assertEquals("$format title", tags.title, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
-                    assertEquals("$format artist", tags.artist, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
-                    assertEquals("$format album", tags.album, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                    val read = listOf(
+                        "title" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                        "artist" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                        "album" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                    )
+                    val given = listOf(tags.title, tags.artist, tags.album)
+                    read.forEachIndexed { i, (what, got) ->
+                        if (got != given[i]) misread += "$format $what: wanted <${given[i]}>, read <$got> ${codes(got)}"
+                    }
                 } finally {
                     reader.release()
                 }
             }
         }
+        assertTrue(misread.joinToString("; "), misread.isEmpty())
     }
 
+    /** A text's letters as numbers, which a log cannot garble. */
+    private fun codes(text: String?): String =
+        text?.map { "%04X".format(it.code) }?.joinToString(",", "[", "]") ?: "nothing"
+
+    /** The pitch of a plain tone, counted from where it crosses upwards through nothing; the ends are left out. */
     private fun hertz(sound: ShortArray): Double {
         val from = sound.size / 8
         val to = sound.size - sound.size / 8
