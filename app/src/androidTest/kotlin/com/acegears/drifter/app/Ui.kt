@@ -264,3 +264,17 @@ internal fun ComposeTestRule.outOfReach(window: Int): Pair<Int, List<String>> {
     }
     return count to out
 }
+
+/** [placeOf] in words, for a report. */
+internal fun Triple<Int, Int, Int>?.inWords(): String =
+    if (this == null) "nothing shows it" else "from $first to $second in a window $third high"
+
+/** What Android says of the on-screen keyboard (shown or not), in a line; it takes part of a window when it is up. */
+internal fun keyboard(): String =
+    shell("dumpsys input_method").lineSequence()
+        .filter { line -> listOf("inputshown", "imewindowvis", "isimewindowvisible").any { it in line.lowercase() } }
+        .map { it.trim().take(140) }
+        .distinct()
+        .take(3)
+        .joinToString(" ; ")
+        .ifEmpty { "nothing of the keyboard's state in dumpsys input_method" }
