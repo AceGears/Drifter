@@ -1,7 +1,9 @@
 package com.acegears.drifter.app
 
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -371,7 +373,28 @@ class MusicEndToEndTest {
                 )
             }
         }
-        assertTrue("three presses of Back did not close the queue's sheet. $unanswered On screen: ${compose.screenText()}", !says("Close sheet"))
+        if (says("Close sheet")) {
+            // Before the test fails: does anything still close the sheet? A Back key as a finger's
+            // would arrive (through Android's own input), then the sheet's own way without any Back.
+            fun goes(): Boolean {
+                val until = System.currentTimeMillis() + 5_000
+                while (says("Close sheet") && System.currentTimeMillis() < until) Thread.sleep(250)
+                return !says("Close sheet")
+            }
+            shell("input keyevent 4")
+            val byKey = goes()
+            var byPress = false
+            if (!byKey) {
+                compose.onAllNodesWithContentDescription("Close sheet").onFirst().performSemanticsAction(SemanticsActions.OnClick)
+                byPress = goes()
+            }
+            val after = when {
+                byKey -> "A Back key through Android's input then closed it."
+                byPress -> "A Back key through Android's input did nothing either; a press outside the sheet then closed it."
+                else -> "Neither a Back key through Android's input nor a press outside the sheet closed it."
+            }
+            throw AssertionError("three presses of Back did not close the queue's sheet. $unanswered$after On screen: ${compose.screenText()}")
+        }
         if (unanswered.isNotEmpty()) {
             TestMedia.writeReport(appContext, "back-and-the-queue.txt", "Android ${android.os.Build.VERSION.RELEASE}. ${unanswered}Press $presses closed it.")
         }

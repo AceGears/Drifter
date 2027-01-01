@@ -179,7 +179,7 @@ stable debug key are the owner's to create or approve.
 4. **Looks**: theme ambience, the four remaining visualizer styles, a full-screen
    visualizer, custom backgrounds, fonts and saved themes. **Done as a first whole version
    of each but one** (the steps in the table above, 2026-12-30). Left: a font of Drifter's
-   own, restoring the defaults in one step, a visualizer timing per sound output, and
+   own, a visualizer timing per sound output, and
    everything about how any of it looks, which nobody has seen.
 
 **After stage C** (the four the owner named, each done as a first version): what can

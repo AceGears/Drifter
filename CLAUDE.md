@@ -684,7 +684,9 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   price: a video file's sound is up to 0.1 s longer than its picture.
   `VideoSoundEndsTest` asserts, for one clip of each length, two joined and one
   made quieter (a second processor before the silence), that the last burst
-  lies where the sound's length puts it: **in that form it has not run yet.**
+  lies where the sound's length puts it: passed on all eleven emulators (run of
+  9456758), and so did a trimmed video without sound that must get no sound
+  track from it.
   **A file does not say where its sound is, and must not.** Rules and a writer
   for a list of edits in the track (leave out so many frames, then so long; in
   the history at 2b6cb95: `Mp4Details.trimmed`, `M4aDetails.trim`) were built
@@ -1078,9 +1080,15 @@ renderer is the music visualizer:
   (`SavedLooks.mayGiveBack`; every place that lets go of a picture asks it:
   `SettingsViewModel.giveBackIfUnused`). A look whose picture can no longer be read
   is taken up all the same, and the Background picture row says the picture cannot
-  be read. Settings → Appearance → Saved looks. **A new part of the look (a new
+  be read. **The look Drifter came with is gone back to in one step** (a button
+  under the saved looks, offered while the look in use is not that one; it asks
+  first): `SettingsViewModel.restoreFirstLook` takes up `UserPreferences().look`,
+  the look of settings nobody has changed, in the same one write, and gives a
+  background picture's access back by the same rule. Saved looks are kept. Its
+  test (`SettingsTest`) has not run yet.
+  Settings → Appearance → Saved looks. **A new part of the look (a new
   appearance setting) belongs in `Look`, `applyLook`, the codec and `UserPreferences.look`.**
-- Not built: a font of Drifter's own, restoring the defaults in one step, a visualizer
+- Not built: a font of Drifter's own, a visualizer
   timing per sound output. The
   Particles style draws 64 dots; many more would be the first reason to leave Compose
   `Canvas` for a shader or a `SurfaceView`.
@@ -1398,7 +1406,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 140 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 144 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1591,6 +1599,14 @@ Rules learnt in the phase 13 audit:
     round into TEST REPORTS (`back-and-the-queue-rounds.txt`: whether Back closed the
     sheet and how fast, the focused window, and where it did not, whether a key sent
     through `input` or the sheet's own scrim still closed it). In its first two runs (2026-12-31) Back closed the sheet in every round on all nine emulators that write a report, Android 16 included, in 2 to 45 ms.
+    A fifth time (2027-01-01, Android 16 again, a run that did not touch the player)
+    all three presses did nothing. This time Android's own list was in the message:
+    the focused window is named after the activity while the activity's own window
+    has no focus, so the focus was in the sheet's window (a dialog is named after
+    its activity): **Back reached the sheet and the sheet did not close.** In the
+    same run `BackAndTheQueueTest` closed it in every round. When it fails now,
+    `MusicEndToEndTest` also says whether a Back key through Android's own input
+    or a press outside the sheet still closes it.
     **The fault has not been made to happen on purpose; its cause is not known.**
   - `uiautomator dump` on the Android 12 and 13 emulators names Drifter's four tabs
     with the bounds [0,0][0,0]. `AccessibilityTreeTest` asks Android itself, as a
@@ -1714,8 +1730,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 140
-instrumentation tests pass (102 on Android 9 and 98 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 144
+instrumentation tests pass (106 on Android 9 and 102 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1894,7 +1910,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into every exported sound file, M4A included (§12), with an MP3's tag in the form Android reads rightly.
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into every exported sound file, M4A included (§12), with an MP3's tag in the form Android reads rightly; the end of a sound kept in M4A files and in video exports (§12); the look Drifter came with gone back to in one step (§15).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1929,8 +1945,9 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    stabilisation, pinch zoom, switching while recording; speech on a video timeline,
    per-sentence pauses.
 11. Phase 12 leftovers (the four remaining styles, theme ambience, a background picture,
-   a text size, the full-screen visualizer and saved looks are done):
-   fonts, restore defaults; per-output
+   a text size, the full-screen visualizer, saved looks and going back to the first
+   look in one step are done):
+   fonts; per-output
    visualizer timing.
 12. Phase 13 leftovers: everything that needs a device (TalkBack, keyboard, every
    performance, battery, memory and thermal measurement); performance modes that reach beyond decoration (preview quality, encoder

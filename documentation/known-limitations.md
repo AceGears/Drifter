@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 140 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 144 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -43,12 +43,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   writes down which window Android says has the focus when it happens. A test that
   does only this, eight times a run, has not made it happen. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 140
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 144
   tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 140 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 144 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -296,8 +296,9 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   file was tried: Android 16 then cuts the sound's last 12 ms off again and on Android 9 no sound
   came out of such a file, so it is left out). A video export's sound lost its last 23 to 70 ms on
   Android 8.0 to 15 in the same way (measured on every emulator on 2027-01-01) and is now followed by
-  the same silence, so a video file's sound is up to 0.1 s longer than its picture; the test of that
-  on every emulator has not run yet. FLAC is measured on every emulator from Android 8.0 to 17.
+  the same silence, so a video file's sound is up to 0.1 s longer than its picture (the end of the
+  sound is in the file on every emulator, Android 8.0 to 17, measured on sound exported from a video
+  project). FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears (that is built
@@ -480,7 +481,8 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   says the picture cannot be read). While a saved look refers to a picture, Drifter keeps
   its read access to that picture. A look does not hold the visualizer's style, high
   contrast, the carousel's style or a widget's settings. Looks are not carried to another
-  phone and there is no way to share one. The defaults cannot be restored in one step.
+  phone and there is no way to share one. Going back to the look Drifter came with is one step
+  (its test has not run yet); settings that are not part of a look are not put back by it.
 - No font of Drifter's own.
 
 ## Privacy, accessibility and performance
