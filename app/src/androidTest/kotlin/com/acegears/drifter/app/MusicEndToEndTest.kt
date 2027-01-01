@@ -348,11 +348,40 @@ class MusicEndToEndTest {
             compose.onAllNodes(hasText(title, substring = true) or hasContentDescription(title, substring = true)).fetchSemanticsNodes().size >= 2
         }
         // The queue is a sheet in its own window: the phone's Back key closes it, then Now Playing.
-        // On Android 16 a press has, three times now, left the sheet open (the first time two
-        // presses in a row). Whether that is the app's doing is not known, so a press that does
-        // nothing is written down with what could be seen of the windows, and pressed again as
-        // a person would; three presses that all do nothing fail the test.
+        // On Android 16 a press has, six times now, left the sheet open, twice with a Back key
+        // through Android's own input doing nothing either while a press outside the sheet
+        // closed it. Whether that is the app's doing is not known, so a press that does
+        // nothing is written down with what could be seen of the windows and of where the
+        // sheet lay, and pressed again as a person would; three presses that all do nothing
+        // fail the test.
         compose.waitFor("the queue's sheet") { says("Close sheet") }
+        // A sheet is there for a test from the moment it is composed, also while it still lies
+        // below the screen's foot, where a person sees nothing of it; and Material's sheet
+        // (read in its source) takes Back only once it is more up than down. So this waits as
+        // a person would, until the sheet's heading is on the screen, and says how long that
+        // took. A sheet that does not come up is the fault itself, said as such.
+        val heading = "Queue  ·"
+        fun up(place: Triple<Int, Int, Int>?) = place != null && place.second <= place.third
+        val asked = System.currentTimeMillis()
+        var place = compose.placeOf(heading)
+        while (!up(place) && System.currentTimeMillis() < asked + 10_000) {
+            Thread.sleep(100)
+            place = compose.placeOf(heading)
+        }
+        val cameUpAfter = System.currentTimeMillis() - asked
+        if (!up(place)) {
+            throw AssertionError(
+                "the queue's sheet was asked for and had not come up ten seconds later: its heading lies ${place.inWords()}. " +
+                    "The keyboard: ${keyboard()}. On screen: ${compose.screenText()}",
+            )
+        }
+        if (cameUpAfter > 2_000) {
+            TestMedia.writeReport(
+                appContext,
+                "queue-sheet-slow.txt",
+                "Android ${android.os.Build.VERSION.RELEASE}. The queue's sheet took $cameUpAfter ms to come up after it was there for the test; its heading then lay ${place.inWords()}. The keyboard: ${keyboard()}.",
+            )
+        }
         var presses = 0
         val unanswered = StringBuilder()
         while (says("Close sheet") && presses < 3) {
@@ -369,7 +398,7 @@ class MusicEndToEndTest {
                     .map { it.trim().take(160) }.distinct().take(4).joinToString("; ")
                 unanswered.append(
                     "Press $presses of Back left the queue's sheet open five seconds later; the activity's own window had the focus: $focused; " +
-                        "Android's windows: $windows. ",
+                        "Android's windows: $windows; the sheet's heading lay ${compose.placeOf(heading).inWords()}; the keyboard: ${keyboard()}. ",
                 )
             }
         }

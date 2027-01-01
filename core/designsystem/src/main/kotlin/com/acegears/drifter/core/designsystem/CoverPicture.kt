@@ -10,6 +10,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.size.Precision
 import coil3.toBitmap
 import com.acegears.drifter.core.common.SoundCovers
 import java.io.ByteArrayOutputStream
@@ -32,6 +33,9 @@ suspend fun makeCoverJpeg(context: Context, uri: String): ByteArray? = withConte
         val request = ImageRequest.Builder(context)
             .data(uri)
             .size(SoundCovers.LONG_SIDE)
+            // The size is the most it may be, not what it must be: asked for exactly (the
+            // loader's own default), a small picture comes back enlarged to it.
+            .precision(Precision.INEXACT)
             // It is drawn into memory below, which a picture kept on the graphics chip does not allow.
             .allowHardware(false)
             .build()

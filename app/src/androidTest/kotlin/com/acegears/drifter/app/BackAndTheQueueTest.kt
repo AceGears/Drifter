@@ -134,7 +134,8 @@ class BackAndTheQueueTest {
             }
             compose.onNode(hasContentDescription("Show queue")).performClick()
             compose.waitFor("the queue's sheet, round $round") { sheetOpen() && shows("Hold a row and drag it to move it, or use its arrows.") }
-            val before = windows()
+            // Where the sheet lies when Back is pressed: composed is not yet up (see MusicEndToEndTest).
+            val before = "the sheet's heading ${compose.placeOf("Queue  ·").inWords()}; " + windows()
             Espresso.pressBack()
             val took = sheetGone()
             report.append("Round $round (${if (withVisualizer) "after the visualizer" else "no visualizer yet"}): ")
@@ -144,7 +145,7 @@ class BackAndTheQueueTest {
                 continue
             }
             unanswered++
-            report.append("BACK DID NOTHING. Before the press: $before ; five seconds after it: ${windows()}. ")
+            report.append("BACK DID NOTHING. Before the press: $before ; five seconds after it: the sheet's heading ${compose.placeOf("Queue  ·").inWords()}; ${windows()}; the keyboard: ${keyboard()}. ")
             // As a finger's Back would arrive: through Android's own input.
             shell("input keyevent 4")
             val byKey = sheetGone()

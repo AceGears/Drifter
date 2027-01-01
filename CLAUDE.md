@@ -661,10 +661,16 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   is said in the export's note. Checked by programs that had no part in it
   (`tools/check-mp3.sh`): in all three kinds ffprobe finds one picture of the
   cover's size marked as the cover, ffmpeg takes out the very bytes that went in,
-  and words and sound are as without it. On the emulators (written, **not yet
-  run**): Android's own reader gives the same bytes back from MP3, FLAC and M4A
-  exports (`SoundDetailsReadTest`), a chosen picture becomes a JPEG of the right
-  size (`CoverPictureTest`), the cover goes with its project (`ProjectStoreTest`).
+  and words and sound are as without it. On the emulators, all eleven (run of
+  e7e175d): Android's own reader gives the same bytes back from MP3, FLAC and M4A
+  exports (`SoundDetailsReadTest`), the cover goes with its project
+  (`ProjectStoreTest`), a large picture becomes a JPEG of a cover's size and what
+  is no picture gives none (`CoverPictureTest`). **That run's third
+  `CoverPictureTest` failed on every emulator and was right to: a picture of 200
+  by 100 points came back 1000 by 500.** The image loader's default is the size
+  asked for *exactly*, so a small picture was enlarged to it; `makeCoverJpeg` now
+  asks with `Precision.INEXACT` (the size is the most, not a must). **Not yet run
+  with that change.**
   The chooser and the dialog's row are not reached by a test.
 - **The end of an M4A file.** `writeM4a` (the Music Editor's M4A export and the voice
   recorder's) feeds the phone's AAC encoder `M4A_TAIL_FRAMES` (4096) of silence after
@@ -1638,6 +1644,28 @@ Rules learnt in the phase 13 audit:
     same run `BackAndTheQueueTest` closed it in every round. When it fails now,
     `MusicEndToEndTest` also says whether a Back key through Android's own input
     or a press outside the sheet still closes it.
+    A sixth time (2027-01-01, Android 16, run of e7e175d, which did not touch the
+    player), and that answer came with it: **a Back key through Android's own
+    input did nothing either, and a press outside the sheet closed it**; the same
+    run's `BackAndTheQueueTest` closed it in 6 to 17 ms in every round. Read in
+    Material's source (androidx-main; `BottomSheet.kt`, `ModalBottomSheet.kt`,
+    `Sheet.kt`): the sheet takes Back only while it counts as visible
+    (`PredictiveBackHandler(enabled = … && state.isVisible)`), which is while it
+    lies nearer its open place than its hidden one; its dialog swallows a Back
+    nobody takes; and the press outside goes another way (`animateToDismiss`),
+    which closes a sheet wherever it lies. A sheet is shown by one
+    `LaunchedEffect`, once. **So the reading that fits everything seen: the sheet
+    was composed and had not come up** (its nodes are there for a test while it
+    lies below the screen's foot), and Back did nothing because of that. Not yet
+    seen directly. The test now waits, as a person would, until the sheet's
+    heading is on the screen (`placeOf` in `Ui.kt`: a node's place in its window,
+    unclipped), fails saying so if it has not come up in ten seconds, and writes
+    where the heading lay, and whether the keyboard was up (the one thing this
+    test does that `BackAndTheQueueTest` does not: it types into the search
+    field), beside every press that did nothing; `BackAndTheQueueTest` writes the
+    heading's place in every round. **If the sheet is found not to come up, the
+    next question is why its one `show()` did not finish**: whether that is the
+    tests' dispatcher or something a person can meet is still not known.
     **The fault has not been made to happen on purpose; its cause is not known.**
   - `uiautomator dump` on the Android 12 and 13 emulators names Drifter's four tabs
     with the bounds [0,0][0,0]. `AccessibilityTreeTest` asks Android itself, as a

@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
@@ -21,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.acegears.drifter.media.playback.PlaybackService
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 internal val appContext: Context get() = ApplicationProvider.getApplicationContext()
 
@@ -146,3 +148,32 @@ internal fun ComposeTestRule.cutOffTextScrollingWithoutTouch(): List<String> {
     }
     return found.toList()
 }
+
+/**
+ * Where the first node that shows [text] lies in its own window: its top, its bottom and the
+ * window's height, in points and unclipped. A node laid out below its window's foot is a node
+ * all the same (a sheet that has not come up is there for a test, and not for a person); this
+ * is how a test tells the two apart. Null when nothing shows the text.
+ */
+internal fun ComposeTestRule.placeOf(text: String): Triple<Int, Int, Int>? {
+    val node = onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull() ?: return null
+    var root = node
+    while (true) root = root.parent ?: break
+    val top = node.positionInRoot.y.roundToInt()
+    return Triple(top, top + node.size.height, root.size.height)
+}
+
+/** [placeOf] in words, for a report. */
+internal fun Triple<Int, Int, Int>?.inWords(): String =
+    if (this == null) "nothing shows it" else "from $first to $second in a window $third high"
+
+/** What Android says of the on-screen keyboard (shown or not), in a line; it takes part of a window when it is up. */
+internal fun keyboard(): String =
+    shell("dumpsys input_method").lineSequence()
+        .filter { line -> listOf("inputshown", "imewindowvis", "isimewindowvisible").any { it in line.lowercase() } }
+        .map { it.trim().take(140) }
+        .distinct()
+        .take(3)
+        .joinToString(" ; ")
+        .ifEmpty { "nothing of the keyboard's state in dumpsys input_method" }
+
