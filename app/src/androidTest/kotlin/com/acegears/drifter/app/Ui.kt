@@ -101,8 +101,9 @@ private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsPropertie
  * Every text on screen that does not fit its place, with how: E shortened with an ellipsis,
  * H cut off (words that needed another line and did not get one).
  */
-internal fun ComposeTestRule.cutOffText(): List<String> {
+internal fun ComposeTestRule.cutOffText(window: Int? = null): List<String> {
     val texts = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        .filter { window == null || it.topmost().id == window }
     return runOnIdle {
         texts.mapNotNull { node ->
             val layouts = ArrayList<TextLayoutResult>()
@@ -137,18 +138,22 @@ internal fun ComposeTestRule.cutOffTextDownTheList(): List<String> {
 /**
  * As [cutOffTextDownTheList], but moved by each list's own scrolling, without a touch: for
  * screens where a swipe means something else (a video's picture, a timeline). Lists under
- * the screen on top are moved too, which harms nothing.
+ * the screen on top are moved too, which harms nothing there. Under a dialog it can: a
+ * dialog that belongs to a row of a list goes when that row is scrolled away, which no
+ * finger can do. So for a dialog or a sheet its [window] is named (`dialogShowing`), and
+ * only what is in that window is moved and looked at.
  */
-internal fun ComposeTestRule.cutOffTextScrollingWithoutTouch(): List<String> {
+internal fun ComposeTestRule.cutOffTextScrollingWithoutTouch(window: Int? = null): List<String> {
     val found = LinkedHashSet<String>()
-    found += cutOffText()
+    found += cutOffText(window)
+    val inTheWindow = SemanticsMatcher("in the window looked at") { window == null || it.topmost().id == window }
     repeat(12) {
-        val lists = onAllNodes(scrollsVertically and SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy))
+        val lists = onAllNodes(scrollsVertically and SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy) and inTheWindow)
         for (index in 0 until lists.fetchSemanticsNodes().size) {
             runCatching { lists[index].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) } }
         }
         waitForIdle()
-        found += cutOffText()
+        found += cutOffText(window)
     }
     return found.toList()
 }
@@ -229,20 +234,26 @@ internal fun ComposeTestRule.bringIntoView(node: SemanticsNodeInteraction) {
 }
 
 /**
- * The controls of the dialog or sheet that shows [inTheDialogWith] which a finger cannot get
- * at: each is brought into view as far as what is round it scrolls, and is out of reach when
- * less of it can then be seen than a touch target (48 dp each way, or all of it where it is
- * smaller). A dialog taller than the screen whose content does not scroll has its lowest
+ * The window of the dialog or sheet that shows [text], as the number its topmost node has;
+ * null when no dialog shows it. Asked before anything is scrolled: a row of a list that has
+ * been scrolled away is no longer there to be found.
+ */
+internal fun ComposeTestRule.dialogShowing(text: String): Int? =
+    onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull { it.inADialog() }?.topmost()?.id
+
+/**
+ * How many controls the dialog or sheet in [window] has, and which of them a finger cannot
+ * get at: each is brought into view as far as what is round it scrolls, and is out of reach
+ * when less of it can then be seen than a touch target (48 dp each way, or all of it where it
+ * is smaller). A dialog taller than the screen whose content does not scroll has its lowest
  * buttons here. Only for a dialog or a sheet: every node of its window is part of it, which
  * is not so for the activity's window (other tabs and covered screens are in that one too).
  */
-internal fun ComposeTestRule.outOfReach(inTheDialogWith: String): List<String> {
-    val anchor = onAllNodes(hasText(inTheDialogWith, substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull { it.inADialog() }
-        ?: return listOf("no dialog shows \"$inTheDialogWith\", so none was looked at")
-    val window = anchor.topmost().id
-    val controls = onAllNodes(hasClickAction() and SemanticsMatcher("in the dialog that shows \"$inTheDialogWith\"") { it.topmost().id == window })
+internal fun ComposeTestRule.outOfReach(window: Int): Pair<Int, List<String>> {
+    val controls = onAllNodes(hasClickAction() and SemanticsMatcher("in the dialog looked at") { it.topmost().id == window })
+    val count = controls.fetchSemanticsNodes().size
     val out = ArrayList<String>()
-    for (index in 0 until controls.fetchSemanticsNodes().size) {
+    for (index in 0 until count) {
         bringIntoView(controls[index])
         val node = runCatching { controls[index].fetchSemanticsNode() }.getOrNull() ?: continue
         val target = with(node.layoutInfo.density) { 48.dp.toPx() }
@@ -251,20 +262,5 @@ internal fun ComposeTestRule.outOfReach(inTheDialogWith: String): List<String> {
             out += "${node.called()} (${seen.width.toInt()}×${seen.height.toInt()} of ${node.size.width}×${node.size.height} px can be seen)"
         }
     }
-    return out
+    return count to out
 }
-
-/** [placeOf] in words, for a report. */
-internal fun Triple<Int, Int, Int>?.inWords(): String =
-    if (this == null) "nothing shows it" else "from $first to $second in a window $third high"
-
-/** What Android says of the on-screen keyboard (shown or not), in a line; it takes part of a window when it is up. */
-internal fun keyboard(): String =
-    shell("dumpsys input_method").lineSequence()
-        .filter { line -> listOf("inputshown", "imewindowvis", "isimewindowvisible").any { it in line.lowercase() } }
-        .map { it.trim().take(140) }
-        .distinct()
-        .take(3)
-        .joinToString(" ; ")
-        .ifEmpty { "nothing of the keyboard's state in dumpsys input_method" }
-

@@ -90,7 +90,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
 | `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundTags`, `SoundCover`, `Mp4Details`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), `CoverPicture` (a chosen picture made into a sound project's cover), shared components |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), `CoverPicture` (a chosen picture made into a sound project's cover), `NameAndActions` (a row's name with its buttons beside it or, where they do not fit, under it), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -1409,8 +1409,16 @@ Rules learnt in the phase 13 audit:
   add to, the bookmarks' sheet, a bookmark's name and the question before one is
   removed, the lyrics to write, the sound editor's export, tempo and equalizer
   dialogs, the export setup (words only: it is a screen) and the name for a look.
-  **Written, not yet run.** Not checked at large sizes: the other dialogs, the
-  video recorder, the music library's inner pages, the widget's settings.
+  Its first run (fd8c352): on the ten emulators of ordinary width nothing of
+  Drifter's was cut off and every control could be reached, the sound editor's
+  export dialog with its cover row included. **On the 320 dp screen a bookmark's
+  row left its name a strip 38 points wide beside Rename and Remove ("At 0:00" cut
+  off).** The row is now a `NameAndActions` (`:core:designsystem`): the buttons lie
+  beside the name where both fit whole and under it where they do not, by
+  measuring, not by the screen or the font. **Not yet run with that change**, nor
+  with two mends to the test itself (below, §22). Not checked at large sizes: the
+  other dialogs, the video recorder, the music library's inner pages, the widget's
+  settings.
 - High contrast is a setting (`UserPreferences.highContrast`): `ThemeSpec.highContrast()`
   applies `HighContrast.of` (pure, tested for any colours: text pure white or black,
   surfaces and accents moved apart to seven to one) last, after a chosen or artwork
@@ -1727,6 +1735,15 @@ Rules learnt in the phase 13 audit:
     controls that cannot be brought on screen. Both go by a window's topmost node,
     which every node of one window shares; only a dialog's or a sheet's window holds
     nothing else (the activity's holds the other tabs and covered screens too).
+  - **A dialog that belongs to a row of a list goes when the row is scrolled away.**
+    No finger can scroll a list under a dialog; a test that moves every list by its
+    own scrolling can, and the dialog that asks for a look's name (a row of
+    Settings) was gone before it was looked at, on ten emulators. For a dialog or a
+    sheet a test names its window first (`dialogShowing`, before anything moves: a
+    lazy row scrolled away is not there to be found either) and moves and reads
+    only that window (`cutOffTextScrollingWithoutTouch(window)`, `outOfReach(window)`,
+    which also says how many controls it tried, so that a check that looked at
+    nothing cannot pass).
   - A message (the snackbar) lies over the foot of the screen, which on the small screen
     is where a page's last buttons are, and under the tests it does not go after a few
     seconds (Android keeps messages up longer while an accessibility service is

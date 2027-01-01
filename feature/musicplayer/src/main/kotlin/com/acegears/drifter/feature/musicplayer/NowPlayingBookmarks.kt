@@ -24,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +35,7 @@ import com.acegears.drifter.core.common.Bookmark
 import com.acegears.drifter.core.common.Bookmarks
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.designsystem.ConfirmDialog
+import com.acegears.drifter.core.designsystem.NameAndActions
 import com.acegears.drifter.core.designsystem.Spacing
 import com.acegears.drifter.media.playback.PlaybackUiState
 
@@ -102,7 +102,9 @@ internal fun BookmarksSheet(state: PlaybackUiState, playback: PlaybackViewModel,
         }
         LazyColumn(modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.lg)) {
             items(bookmarks, key = { it.id }, contentType = { "bookmark" }) { bookmark ->
-                Row(
+                // The buttons go under the name where they would leave it too little room (a
+                // large font, a narrow screen): beside it, "At 0:00" was a strip two letters wide.
+                NameAndActions(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button, onClickLabel = "Go to this place") {
@@ -113,21 +115,25 @@ internal fun BookmarksSheet(state: PlaybackUiState, playback: PlaybackViewModel,
                         .semantics { contentDescription = Bookmarks.spoken(bookmark) }
                         .heightIn(min = 56.dp)
                         .padding(start = Spacing.xl, end = Spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(Bookmarks.title(bookmark), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (bookmark.label.isNotEmpty()) {
-                            Text(
-                                text = TimeFormat.duration(bookmark.positionMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                    name = {
+                        Column {
+                            Text(Bookmarks.title(bookmark), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (bookmark.label.isNotEmpty()) {
+                                Text(
+                                    text = TimeFormat.duration(bookmark.positionMs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                    TextButton(onClick = { renaming = bookmark }) { Text("Rename") }
-                    TextButton(onClick = { removing = bookmark }) { Text("Remove") }
-                }
+                    },
+                    actions = {
+                        Row {
+                            TextButton(onClick = { renaming = bookmark }) { Text("Rename") }
+                            TextButton(onClick = { removing = bookmark }) { Text("Remove") }
+                        }
+                    },
+                )
             }
         }
     }

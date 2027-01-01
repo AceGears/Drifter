@@ -57,6 +57,7 @@ class LargeTextDialogsTest {
 
     private val found = LinkedHashMap<String, List<String>>()
     private val notReached = LinkedHashMap<String, String>()
+    private val looked = LinkedHashMap<String, Int>()
     private val scrollsVertically = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
     @Before
@@ -119,15 +120,23 @@ class LargeTextDialogsTest {
 
     /**
      * One dialog, sheet or screen: [reach] it, note what is cut off there and, of a dialog or
-     * sheet (named by words only it shows, [dialogWith]), which controls are out of reach;
-     * then [leave] it. One that is not reached is noted, not thrown.
+     * sheet (named by words only it shows, [dialogWith]), which of its controls are out of
+     * reach, with nothing outside its window moved or looked at; then [leave] it. One that is
+     * not reached is noted, not thrown.
      */
     private fun survey(what: String, dialogWith: String? = null, leave: () -> Unit = {}, reach: () -> Unit) {
         try {
             reach()
-            val cut = compose.cutOffTextScrollingWithoutTouch()
-            val out = if (dialogWith == null) emptyList() else compose.outOfReach(dialogWith).map { OUT_OF_REACH + it }
-            found[what] = cut + out
+            if (dialogWith == null) {
+                found[what] = compose.cutOffTextScrollingWithoutTouch()
+            } else {
+                // Its window is found before anything moves, and only that window is moved and looked at.
+                val window = compose.dialogShowing(dialogWith) ?: throw AssertionError("no dialog shows \"$dialogWith\". On screen: ${compose.screenText()}")
+                val cut = compose.cutOffTextScrollingWithoutTouch(window)
+                val (controls, out) = compose.outOfReach(window)
+                looked[what] = controls
+                found[what] = cut + out.map { OUT_OF_REACH + it }
+            }
         } catch (error: Throwable) {
             notReached[what] = error.message?.let { if (it.length > 900) it.take(300) + " … " + it.takeLast(600) else it } ?: error.javaClass.simpleName
         }
@@ -135,10 +144,15 @@ class LargeTextDialogsTest {
     }
 
     private fun report(name: String) {
-        val lines = found.entries.joinToString("\n") { (what, wrong) -> "$what: " + if (wrong.isEmpty()) "nothing" else wrong.joinToString(" | ") }
+        val lines = found.entries.joinToString("\n") { (what, wrong) ->
+            val controls = looked[what]?.let { " ($it controls tried)" }.orEmpty()
+            "$what$controls: " + if (wrong.isEmpty()) "nothing" else wrong.joinToString(" | ")
+        }
         val missed = notReached.entries.joinToString("\n") { (what, why) -> "$what: NOT REACHED ($why)" }
         TestMedia.writeReport(appContext, name, "At the largest font size (200 %):\n$lines\n$missed")
         assertTrue("not reached: $notReached", notReached.isEmpty())
+        // A dialog without a single control was not looked at rightly, whatever else was found.
+        assertTrue("dialogs in which no control was found: $looked", looked.values.none { it == 0 })
         // The test's own files stand for names a user gave, and a track's line of artist and
         // album may be shortened also where it says "Unknown artist" (as in LargeTextWithMediaTest).
         // A control out of reach is a fault whatever it is called.
