@@ -129,6 +129,17 @@ class SettingsViewModel @Inject constructor(
         giveBackIfUnused(now.backgroundPicture)
     }
 
+    /**
+     * Makes Drifter look as it did when it was installed, all at once: theme, accent, corners,
+     * ambience and text size as they were, and no background picture. Saved looks are kept,
+     * and so is the access to a picture one of them refers to.
+     */
+    fun restoreFirstLook() = save {
+        val now = preferences.preferences.first()
+        preferences.applyLook(UserPreferences().look)
+        giveBackIfUnused(now.backgroundPicture)
+    }
+
     fun renameLook(index: Int, name: String) = save {
         preferences.setSavedLooks(SavedLooks.rename(preferences.preferences.first().savedLooks, index, name))
     }

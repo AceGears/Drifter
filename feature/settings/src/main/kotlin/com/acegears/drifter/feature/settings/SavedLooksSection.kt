@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,7 +31,11 @@ import com.acegears.drifter.core.designsystem.ThemeId
 
 internal fun SettingsList.savedLooks(prefs: UserPreferences, viewModel: SettingsViewModel) {
     val names = prefs.savedLooks.joinToString(" ") { it.name }
-    row(key = "saved-looks", find = "Saved looks theme accent colour corners ambience text size background picture name $names") {
+    row(
+        key = "saved-looks",
+        find = "Saved looks theme accent colour corners ambience text size background picture name $names " +
+            "Go back to the look Drifter came with first default defaults restore reset",
+    ) {
         SavedLooksSection(prefs, viewModel)
     }
 }
@@ -46,6 +51,9 @@ private fun SavedLooksSection(prefs: UserPreferences, viewModel: SettingsViewMod
     var saving by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableIntStateOf(-1) }
     var deleting by rememberSaveable { mutableIntStateOf(-1) }
+    var goingBack by rememberSaveable { mutableStateOf(false) }
+    // How Drifter looks when nothing has been chosen: what the settings are before any is saved.
+    val firstLook = remember { UserPreferences().look }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         InfoRow(
@@ -66,6 +74,25 @@ private fun SavedLooksSection(prefs: UserPreferences, viewModel: SettingsViewMod
         TextButton(onClick = { saving = true }, enabled = SavedLooks.canAdd(looks), modifier = Modifier.padding(start = Spacing.sm)) {
             Text("Save the look now in use")
         }
+        // Offered only while there is something to go back from.
+        TextButton(onClick = { goingBack = true }, enabled = prefs.look != firstLook, modifier = Modifier.padding(start = Spacing.sm)) {
+            Text("Go back to the look Drifter came with")
+        }
+    }
+
+    if (goingBack) {
+        ConfirmDialog(
+            title = "Go back to the first look?",
+            body = "The theme, accent colour, corners, ambience and text size go back to what they were when Drifter was " +
+                "installed, and the background picture is taken away (its file is not touched). Saved looks are kept: " +
+                "save the look now in use first if you want it back.",
+            confirmLabel = "Go back",
+            onConfirm = {
+                viewModel.restoreFirstLook()
+                goingBack = false
+            },
+            onDismiss = { goingBack = false },
+        )
     }
 
     if (saving) {

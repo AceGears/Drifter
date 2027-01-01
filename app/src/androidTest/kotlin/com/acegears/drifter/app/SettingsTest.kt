@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -332,6 +334,48 @@ class SettingsTest {
             runCatching { chooseTheme(ThemeCatalog.all.first().id.displayName) }.onFailure {
                 Espresso.pressBack()
                 runCatching { chooseTheme(ThemeCatalog.all.first().id.displayName) }
+            }
+        }
+    }
+
+    @Test
+    fun theLookDrifterCameWithIsBroughtBackInOneStep() {
+        val goBack = hasText("Go back to the look Drifter came with")
+        val asThePhone = hasText("As the phone has it (100 %)") and isSelectable()
+        val first = ThemeCatalog.all.first().id.displayName
+        try {
+            // Another theme and another text size: there is something to go back from.
+            chooseTheme("Cybernetic")
+            openSettings()
+            press(hasText("Largest (130 %)") and isSelectable())
+            settingsList().performScrollToNode(goBack)
+            compose.waitFor("going back to be offered") { isThere(goBack and isEnabled()) }
+
+            // It asks first, and says what is kept.
+            press(goBack)
+            compose.waitFor("the question before going back") { isThere(hasText("Go back to the first look?")) }
+            assertTrue("the question does not say that saved looks are kept: ${compose.screenText()}",
+                isThere(hasText("Saved looks are kept", substring = true)))
+            compose.onNode(hasText("Go back") and hasClickAction()).performClick()
+
+            // Both are back at once, and there is nothing left to go back from.
+            settingsList().performScrollToNode(asThePhone)
+            settles(asThePhone, isSelected())
+            settingsList().performScrollToNode(hasText(first))
+            settles(hasText(first) and isSelectable(), isSelected())
+            settingsList().performScrollToNode(goBack)
+            compose.waitFor("going back to be offered no longer") { isThere(goBack and isNotEnabled()) }
+            Espresso.pressBack()
+        } finally {
+            // Whatever happened above, the next test finds the first theme and the phone's text size.
+            runCatching { chooseTheme(first) }.onFailure {
+                Espresso.pressBack()
+                runCatching { chooseTheme(first) }
+            }
+            runCatching {
+                openSettings()
+                press(asThePhone)
+                Espresso.pressBack()
             }
         }
     }
