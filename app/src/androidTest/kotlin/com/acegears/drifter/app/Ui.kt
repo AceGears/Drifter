@@ -6,9 +6,12 @@ import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onLast
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.core.app.ApplicationProvider
@@ -157,10 +161,97 @@ internal fun ComposeTestRule.cutOffTextScrollingWithoutTouch(): List<String> {
  */
 internal fun ComposeTestRule.placeOf(text: String): Triple<Int, Int, Int>? {
     val node = onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull() ?: return null
-    var root = node
-    while (true) root = root.parent ?: break
     val top = node.positionInRoot.y.roundToInt()
-    return Triple(top, top + node.size.height, root.size.height)
+    return Triple(top, top + node.size.height, node.topmost().size.height)
+}
+
+/** The node at the top of this one's window: every node of a window (the activity's, a dialog's, a sheet's) has the same one. */
+private fun SemanticsNode.topmost(): SemanticsNode {
+    var node = this
+    while (true) node = node.parent ?: break
+    return node
+}
+
+private fun SemanticsNode.inADialog(): Boolean {
+    var node: SemanticsNode? = this
+    while (node != null) {
+        if (node.config.contains(SemanticsProperties.IsDialog)) return true
+        node = node.parent
+    }
+    return false
+}
+
+private fun SemanticsNode.called(): String =
+    (config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + config.getOrNull(SemanticsProperties.ContentDescription).orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .ifEmpty { "a control without words" }
+
+/**
+ * Moves everything that scrolls round [node], the nearest first, until the node lies inside
+ * each, without a touch. `performScrollTo` moves only the nearest: a button in a sideways row
+ * of a page that scrolls down stays below the screen's foot with it.
+ */
+internal fun ComposeTestRule.bringIntoView(node: SemanticsNodeInteraction) {
+    // Twice: moving an outer list can uncover more of an inner one.
+    repeat(2) {
+        var level = 1
+        while (level <= 60) {
+            val now = runCatching { node.fetchSemanticsNode() }.getOrNull() ?: return
+            var around: SemanticsNode? = now
+            repeat(level) { around = around?.parent }
+            val frame = around ?: break
+            val scroll = frame.config.getOrNull(SemanticsActions.ScrollBy)?.action
+            if (scroll != null) {
+                val inside = frame.boundsInRoot
+                val left = now.positionInRoot.x
+                val top = now.positionInRoot.y
+                val right = left + now.size.width
+                val bottom = top + now.size.height
+                val across = when {
+                    left < inside.left -> left - inside.left
+                    right > inside.right -> right - inside.right
+                    else -> 0f
+                }
+                val down = when {
+                    top < inside.top -> top - inside.top
+                    bottom > inside.bottom -> bottom - inside.bottom
+                    else -> 0f
+                }
+                if (across != 0f || down != 0f) {
+                    runOnIdle { scroll(across, down) }
+                    waitForIdle()
+                }
+            }
+            level++
+        }
+    }
+}
+
+/**
+ * The controls of the dialog or sheet that shows [inTheDialogWith] which a finger cannot get
+ * at: each is brought into view as far as what is round it scrolls, and is out of reach when
+ * less of it can then be seen than a touch target (48 dp each way, or all of it where it is
+ * smaller). A dialog taller than the screen whose content does not scroll has its lowest
+ * buttons here. Only for a dialog or a sheet: every node of its window is part of it, which
+ * is not so for the activity's window (other tabs and covered screens are in that one too).
+ */
+internal fun ComposeTestRule.outOfReach(inTheDialogWith: String): List<String> {
+    val anchor = onAllNodes(hasText(inTheDialogWith, substring = true), useUnmergedTree = true).fetchSemanticsNodes().firstOrNull { it.inADialog() }
+        ?: return listOf("no dialog shows \"$inTheDialogWith\", so none was looked at")
+    val window = anchor.topmost().id
+    val controls = onAllNodes(hasClickAction() and SemanticsMatcher("in the dialog that shows \"$inTheDialogWith\"") { it.topmost().id == window })
+    val out = ArrayList<String>()
+    for (index in 0 until controls.fetchSemanticsNodes().size) {
+        bringIntoView(controls[index])
+        val node = runCatching { controls[index].fetchSemanticsNode() }.getOrNull() ?: continue
+        val target = with(node.layoutInfo.density) { 48.dp.toPx() }
+        val seen = node.boundsInRoot
+        if (seen.width < minOf(node.size.width.toFloat(), target) - 1f || seen.height < minOf(node.size.height.toFloat(), target) - 1f) {
+            out += "${node.called()} (${seen.width.toInt()}×${seen.height.toInt()} of ${node.size.width}×${node.size.height} px can be seen)"
+        }
+    }
+    return out
 }
 
 /** [placeOf] in words, for a report. */

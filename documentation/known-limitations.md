@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 145 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 150 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -41,14 +41,21 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   nothing and the test failed, in a run that passed before and after. Whether a
   person can meet this, or only the test harness, is not known; the test now also
   writes down which window Android says has the focus when it happens. A test that
-  does only this, eight times a run, has not made it happen. There is no signing key, so no release build can be handed out.
+  does only this, eight times a run, has not made it happen. It has since happened a
+  fifth and a sixth time (2027-01-01). The sixth time a Back key sent through
+  Android's own input did nothing either, while a press outside the sheet closed
+  it. By the sheet's own source that is what a sheet does that has been asked for
+  and has not come up on screen; the test now looks for exactly that. **If that is
+  what happens and a person can meet it, it would look like this on a phone with
+  Android 16: the queue is asked for, nothing appears, Back does nothing, and a
+  touch anywhere puts it right.** There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 145
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 150
   tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 145 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 150 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -284,7 +291,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   an artist and an album are written into every kind (into an M4A file after Android's own
   writer has finished it: should a phone's writer lay its file out in a way Drifter does not
   understand, the file is kept without them and the export's row says so; no emulator's does);
-  no file is given a year, a genre or a track number. A cover picture goes into MP3, FLAC and M4A files (a WAV file has no place for one); it is a small copy made when the picture is chosen, so changing the picture afterwards does not change it, and what Android's own reader makes of it has not been measured yet. Android does not read a WAV file's details;
+  no file is given a year, a genre or a track number. A cover picture goes into MP3, FLAC and M4A files (a WAV file has no place for one); it is a small copy made when the picture is chosen, so changing the picture afterwards does not change it, Android's own reader gives it back from all three kinds on every emulator; nobody has looked at one in a player on a phone. Android does not read a WAV file's details;
   other programs do. An MP3 whose details have any letter beyond plain English carries
   them as an ID3 tag of version 2.4, because Android misreads the older form; a player
   that knows only version 2.3 shows no details for such a file. If the phone's encoder refuses a sound, the export fails and

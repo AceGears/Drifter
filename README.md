@@ -18,7 +18,7 @@ visualizers worked out from the sound being played. Phase 13 was an audit of sec
 accessibility and performance by reading the code, with fixes: every build now also
 compiles the minified release, runs Android Lint and checks the app's final permissions
 and exposed components against a written list. Every build is also started on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where 145 tests use it
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where 150 tests use it
 as a person would: it launches, finds,
 plays and pauses a sound, plays a video, edits and exports a sound and a video, and draws
 its home-screen widget. The owner has run it on a phone and reported one fault from it, since fixed; nothing else there is confirmed, and nothing about its speed,

@@ -669,8 +669,9 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   `CoverPictureTest` failed on every emulator and was right to: a picture of 200
   by 100 points came back 1000 by 500.** The image loader's default is the size
   asked for *exactly*, so a small picture was enlarged to it; `makeCoverJpeg` now
-  asks with `Precision.INEXACT` (the size is the most, not a must). **Not yet run
-  with that change.**
+  asks with `Precision.INEXACT` (the size is the most, not a must), and the test
+  passes on all eleven (run of 957e309): a small picture keeps its size and what
+  was see-through is white.
   The chooser and the dialog's row are not reached by a test.
 - **The end of an M4A file.** `writeM4a` (the Music Editor's M4A export and the voice
   recorder's) feeds the phone's AAC encoder `M4A_TAIL_FRAMES` (4096) of silence after
@@ -1397,7 +1398,18 @@ Rules learnt in the phase 13 audit:
   screen the Video Editor's controls were taller than the screen and its lowest rows
   could not be reached (they scroll now); a clip's length label lost its end in a
   narrow block (left out there now); the editor's home still said transitions, text
-  and speed were not built. Not checked at large sizes: dialogs, export setup, the
+  and speed were not built.
+- `LargeTextDialogsTest` asks two things of what opens over a screen at 200 %:
+  that Drifter's words fit, and, of a dialog or a sheet, that **every control can
+  be reached** (`outOfReach` in `Ui.kt`: each is brought into view as far as what
+  is round it scrolls, and is out of reach when less of it can then be seen than a
+  touch target, 48 dp each way). A dialog grows with its words; one that has grown
+  past the screen without scrolling keeps its lowest buttons where nobody can press
+  them. It opens: a track's details to edit, a track's details, the playlists to
+  add to, the bookmarks' sheet, a bookmark's name and the question before one is
+  removed, the lyrics to write, the sound editor's export, tempo and equalizer
+  dialogs, the export setup (words only: it is a screen) and the name for a look.
+  **Written, not yet run.** Not checked at large sizes: the other dialogs, the
   video recorder, the music library's inner pages, the widget's settings.
 - High contrast is a setting (`UserPreferences.highContrast`): `ThemeSpec.highContrast()`
   applies `HighContrast.of` (pure, tested for any colours: text pure white or black,
@@ -1443,7 +1455,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 145 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 150 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1663,7 +1675,11 @@ Rules learnt in the phase 13 audit:
     where the heading lay, and whether the keyboard was up (the one thing this
     test does that `BackAndTheQueueTest` does not: it types into the search
     field), beside every press that did nothing; `BackAndTheQueueTest` writes the
-    heading's place in every round. **If the sheet is found not to come up, the
+    heading's place in every round. In the run of 957e309 Back closed the sheet in
+    every round on every emulator and the music test passed; the heading lay at
+    its open place each time (on most emulators from 2085 to 2148 in a window
+    2400 points high: a queue of one track is a short sheet at the screen's
+    foot). That is what "up" reads like. **If the sheet is found not to come up, the
     next question is why its one `show()` did not finish**: whether that is the
     tests' dispatcher or something a person can meet is still not known.
     **The fault has not been made to happen on purpose; its cause is not known.**
@@ -1703,7 +1719,14 @@ Rules learnt in the phase 13 audit:
     tabs (a Settings button) must be picked with `onAllNodes(…).onFirst()`.
   - `performScrollTo` moves only the nearest thing that scrolls: for a button in a sideways
     row inside a page that scrolls down, scroll the page first (to a line of its own),
-    or the press lands outside the page on a small screen.
+    or the press lands outside the page on a small screen. `bringIntoView` (`Ui.kt`)
+    moves everything that scrolls round a node, the nearest first, without a touch.
+  - **A node is there for a test wherever it is laid out**, also below its window's
+    foot or clipped away: "it exists" is not "a person can see it". `placeOf` says
+    where a node lies in its window, unclipped; `outOfReach` lists a dialog's
+    controls that cannot be brought on screen. Both go by a window's topmost node,
+    which every node of one window shares; only a dialog's or a sheet's window holds
+    nothing else (the activity's holds the other tabs and covered screens too).
   - A message (the snackbar) lies over the foot of the screen, which on the small screen
     is where a page's last buttons are, and under the tests it does not go after a few
     seconds (Android keeps messages up longer while an accessibility service is
@@ -1789,8 +1812,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (684 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 145
-instrumentation tests pass (107 on Android 9 and 103 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 150
+instrumentation tests pass (112 on Android 9 and 108 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
