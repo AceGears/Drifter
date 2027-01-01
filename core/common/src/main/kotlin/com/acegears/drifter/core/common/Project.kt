@@ -51,7 +51,13 @@ enum class AudioFormat(val label: String, val extension: String, val mimeType: S
     MP3("MP3 (plays almost anywhere)", "mp3", "audio/mpeg"),
 }
 
-data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A, val tags: SoundTags = SoundTags())
+data class AudioExportSettings(
+    val bitrateKbps: Int = 192,
+    val format: AudioFormat = AudioFormat.M4A,
+    val tags: SoundTags = SoundTags(),
+    /** Whether a cover picture is kept beside the project, to go into its exported files. The picture itself is not in the project. */
+    val cover: Boolean = false,
+)
 
 /**
  * The part of a clip's picture that is kept, as fractions of the source picture measured

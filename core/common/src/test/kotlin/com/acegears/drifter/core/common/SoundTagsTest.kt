@@ -315,4 +315,16 @@ class SoundTagsTest {
         val untidy = ProjectCodec.encode(project).replace("Morning", "  Morning\\n ")
         assertEquals("Morning", (ProjectCodec.decode(untidy) as ProjectDecodeResult.Ok).project.audio.tags.title)
     }
+
+    @Test fun aProjectKeepsWhetherItHasACover() {
+        val project = Project("p1", "Song", ProjectKind.AUDIO, 1, 2, clips = emptyList(), audio = AudioExportSettings(192, AudioFormat.MP3, cover = true))
+        val text = ProjectCodec.encode(project)
+        assertTrue((ProjectCodec.decode(text) as ProjectDecodeResult.Ok).project.audio.cover)
+        // A project without one does not mention it, and one saved before there were covers has none.
+        val plain = ProjectCodec.encode(project.copy(audio = AudioExportSettings(192, AudioFormat.MP3)))
+        assertFalse(plain.contains("cover"))
+        assertFalse((ProjectCodec.decode(plain) as ProjectDecodeResult.Ok).project.audio.cover)
+        // What is not a yes is a no.
+        assertFalse((ProjectCodec.decode(text.replace("\"cover\":true", "\"cover\":\"yes\"")) as ProjectDecodeResult.Ok).project.audio.cover)
+    }
 }

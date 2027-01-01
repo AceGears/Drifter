@@ -116,6 +116,11 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val relinkFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { viewModel.relink(uri.toString(), home.adopt(uri)) }
     }
+    // A cover picture for the exported files: chosen as a file, read once, never changed.
+    val coverFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.setCover(uri.toString())
+    }
+    val cover by viewModel.cover.collectAsStateWithLifecycle()
     BackHandler(enabled = picking != Picking.NOTHING) { picking = Picking.NOTHING }
     var underLevelDialog by remember { mutableStateOf(false) }
     var volumeDialog by remember { mutableStateOf(false) }
@@ -217,6 +222,9 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
             refusal = { format -> ExportPlan.audioRefusal(project.copy(audio = project.audio.copy(format = format))) },
             // The title offered is the one kept from the last export, or else the project's name.
             details = if (project.audio.tags.isEmpty) SoundTags(title = project.name) else project.audio.tags,
+            cover = cover,
+            onChooseCover = { coverFile.launch(arrayOf("image/*")) },
+            onRemoveCover = viewModel::removeCover,
             toMusicFolder = viewModel.canExportToMusicFolder,
             onDismiss = { exporting = false },
             onExport = { choice ->

@@ -1,6 +1,9 @@
 package com.acegears.drifter.media.export
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -12,12 +15,15 @@ import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.Mp4Details
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
+import com.acegears.drifter.core.common.SoundCovers
 import com.acegears.drifter.core.common.SoundTagWriter
 import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.testing.TestMedia
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -91,6 +97,97 @@ class SoundDetailsReadTest {
             }
         }
         assertTrue(misread.joinToString(" | "), misread.isEmpty())
+    }
+
+    /** A picture as a phone would make it: a JPEG from Android's own encoder. */
+    private fun jpeg(width: Int, height: Int): ByteArray {
+        val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        for (x in 0 until width) for (y in 0 until height) picture.setPixel(x, y, Color.rgb(x * 255 / width, y * 255 / height, 90))
+        val out = ByteArrayOutputStream()
+        assertTrue(picture.compress(Bitmap.CompressFormat.JPEG, 90, out))
+        picture.recycle()
+        return out.toByteArray()
+    }
+
+    /** The picture Android's own reader finds in a file, as the bytes it was put in as; null when it finds none. */
+    private fun picture(file: File): ByteArray? {
+        val reader = MediaMetadataRetriever()
+        return try {
+            reader.setDataSource(file.path)
+            reader.embeddedPicture
+        } finally {
+            reader.release()
+        }
+    }
+
+    /**
+     * A cover picture goes into an MP3, a FLAC and an M4A export and comes back from Android's
+     * own reader as the very JPEG that went in, of the size Drifter read from it; the words
+     * beside it are still read, and the sound is what it is without a cover. An M4A file is
+     * given its cover on both of the layouts the phone's writer makes. A WAV file takes none.
+     */
+    @Test
+    fun aCoverPictureComesBackFromEveryKindOfFileThatCarriesOne() = runBlocking {
+        val jpeg = jpeg(300, 200)
+        val cover = SoundCovers.of(jpeg)
+        assertNotNull("Android's own JPEG was not taken for a cover", cover)
+        assertEquals(300 to 200, cover!!.width to cover.height)
+        val tags = words[0].second
+        // Every file is looked at before anything is said, so that one run says all of it.
+        val wrong = mutableListOf<String>()
+        fun look(what: String, file: File) {
+            ExportCheck.problem(file, expectPicture = false)?.let { wrong += "$what: $it" }
+            val found = picture(file)
+            when {
+                found == null -> wrong += "$what: Android finds no picture in it"
+                !found.contentEquals(jpeg) -> wrong += "$what: Android gives a picture of ${found.size} bytes, not the ${jpeg.size} that went in"
+                else -> BitmapFactory.decodeByteArray(found, 0, found.size).let { seen ->
+                    if (seen == null || seen.width != 300 || seen.height != 200) wrong += "$what: the picture is ${seen?.width} by ${seen?.height}"
+                }
+            }
+            val read = read(file, tags)
+            if (read != "ok") wrong += "$what: $read"
+        }
+
+        // MP3 and FLAC give the same sound whenever they are made: with a cover and without are compared.
+        for (format in listOf(AudioFormat.MP3, AudioFormat.FLAC)) {
+            val plain = TestMedia.scratch(context, "cover-plain.${format.extension}")
+            val covered = TestMedia.scratch(context, "cover.${format.extension}")
+            assertTrue(AudioEditExporter(pcm).run(project("short", 0.5, format, tags), plain) {} is ExportOutcome.Done)
+            val outcome = AudioEditExporter(pcm).run(project("short", 0.5, format, tags), covered, cover) {}
+            assertTrue("$format with a cover: $outcome", outcome is ExportOutcome.Done && outcome.note.isEmpty())
+            look("$format", covered)
+            if (!sound(plain).contentEquals(sound(covered))) wrong += "$format: the sound is not what it is without a cover"
+        }
+
+        // M4A through the export, and then by itself on both layouts, where the very same sound is there before and after.
+        val exported = TestMedia.scratch(context, "cover.m4a")
+        val outcome = AudioEditExporter(pcm).run(project("short", 0.5, AudioFormat.M4A, tags), exported, cover) {}
+        assertTrue("M4A with a cover: $outcome", outcome is ExportOutcome.Done && outcome.note.isEmpty())
+        look("M4A", exported)
+        for ((name, seconds) in listOf("short" to 0.5, "long" to 30.0)) {
+            val file = TestMedia.scratch(context, "cover-$name.m4a")
+            assertTrue(AudioEditExporter(pcm).run(project(name, seconds, AudioFormat.M4A, SoundTags()), file) {} is ExportOutcome.Done)
+            val before = sound(file)
+            val lengthBefore = length(file)
+            assertTrue("the $name M4A file was left as it was", M4aDetails.write(file, tags, cover))
+            look("M4A, $name", file)
+            if (!before.contentEquals(sound(file))) wrong += "M4A, $name: the sound changed"
+            if (lengthBefore != length(file)) wrong += "M4A, $name: length $lengthBefore became ${length(file)}"
+            // A cover alone, in the place of the words and the cover: the picture is still the one.
+            assertTrue(M4aDetails.write(file, SoundTags(), cover))
+            if (picture(file)?.contentEquals(jpeg) != true) wrong += "M4A, $name: a cover without words did not come back"
+        }
+
+        // A WAV file has no place for a picture: the export is done all the same, without a note, and the sound is the sound.
+        val plainWav = TestMedia.scratch(context, "cover-plain.wav")
+        val wav = TestMedia.scratch(context, "cover.wav")
+        assertTrue(AudioEditExporter(pcm).run(project("short", 0.5, AudioFormat.WAV, tags), plainWav) {} is ExportOutcome.Done)
+        val wavOutcome = AudioEditExporter(pcm).run(project("short", 0.5, AudioFormat.WAV, tags), wav, cover) {}
+        assertTrue("WAV with a cover: $wavOutcome", wavOutcome is ExportOutcome.Done && wavOutcome.note.isEmpty())
+        if (!plainWav.readBytes().contentEquals(wav.readBytes())) wrong += "WAV: the file is not what it is without a cover"
+
+        assertTrue(wrong.joinToString(" | "), wrong.isEmpty())
     }
 
     /**

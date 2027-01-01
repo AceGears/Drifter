@@ -48,6 +48,22 @@ object SoundCovers {
         }
     }
 
+    /** The longer side of a cover Drifter makes from a chosen picture, in points: what players show at their largest and a little more. */
+    const val LONG_SIDE = 1_000
+
+    /**
+     * The size a picture of [width] by [height] is brought to before it is kept as a cover:
+     * its longer side [LONG_SIDE] at most, the other in proportion and never nothing; a
+     * smaller picture stays as it is. Nothing by nothing for a picture without a size.
+     */
+    fun fitted(width: Int, height: Int): Pair<Int, Int> {
+        if (width <= 0 || height <= 0) return 0 to 0
+        val longer = maxOf(width, height)
+        if (longer <= LONG_SIDE) return width to height
+        fun scaled(side: Int) = ((side.toLong() * LONG_SIDE + longer / 2) / longer).toInt().coerceAtLeast(1)
+        return scaled(width) to scaled(height)
+    }
+
     private fun at(bytes: ByteArray, index: Int) = bytes[index].toInt() and 0xFF
 
     private const val START = 0xD8

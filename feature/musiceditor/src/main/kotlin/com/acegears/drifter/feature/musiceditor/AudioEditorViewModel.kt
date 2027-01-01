@@ -1,5 +1,9 @@
 package com.acegears.drifter.feature.musiceditor
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.acegears.drifter.core.common.AudioAnalysis
@@ -23,6 +27,7 @@ import com.acegears.drifter.core.common.ProjectKind
 import com.acegears.drifter.core.common.SoundSpeed
 import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.WaveformPeaks
+import com.acegears.drifter.core.designsystem.makeCoverJpeg
 import com.acegears.drifter.media.dsp.EffectSettings
 import com.acegears.drifter.media.dsp.Level
 import com.acegears.drifter.media.export.DecodeResult
@@ -37,6 +42,7 @@ import com.acegears.drifter.media.export.RelinkResult
 import com.acegears.drifter.media.export.openEdit
 import com.acegears.drifter.media.export.relink
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,6 +55,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The open project's cover picture for the export dialog: the picture small, and what went wrong choosing one. */
+data class CoverState(val picture: ImageBitmap? = null, val problem: String? = null)
 
 data class AudioEditorUi(
     /** A sound is being decoded; [loadProgress] runs from 0 to 1. */
@@ -83,6 +92,7 @@ data class AudioEditorUi(
  */
 @HiltViewModel
 class AudioEditorViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val store: ProjectStore,
     private val pcm: PcmStore,
     private val player: EditPlayer,
@@ -102,6 +112,11 @@ class AudioEditorViewModel @Inject constructor(
 
     private val _ui = MutableStateFlow(AudioEditorUi())
     val ui: StateFlow<AudioEditorUi> = _ui.asStateFlow()
+
+    private val _cover = MutableStateFlow(CoverState())
+
+    /** The open project's cover picture as the export dialog shows it. Kept apart from [ui], which is made anew with every edit. */
+    val cover: StateFlow<CoverState> = _cover.asStateFlow()
 
     val isPlaying: StateFlow<Boolean> = player.isPlaying
     val position: StateFlow<Long> = player.position
@@ -435,7 +450,8 @@ class AudioEditorViewModel @Inject constructor(
     /** Queues the edited sound for export. False when there is nothing to export. */
     private suspend fun queue(fileName: String, format: AudioFormat, bitrateKbps: Int, tags: SoundTags, destination: android.net.Uri?): Boolean {
         // The details are kept with the project, so that the next export offers them again.
-        val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format, SoundTagWriter.tidy(tags))) ?: return false
+        val current = _ui.value.project ?: return false
+        val project = current.copy(audio = AudioExportSettings(bitrateKbps, format, SoundTagWriter.tidy(tags), cover = current.audio.cover))
         if (!project.isExportable) return false
         player.pause()
         store.flush()
@@ -479,6 +495,64 @@ class AudioEditorViewModel @Inject constructor(
         player.load(sound, edit)
         player.seek(0)
         _ui.value = AudioEditorUi(project = project, peaks = sound.peaks)
+        _cover.value = CoverState()
+        if (project.audio.cover) viewModelScope.launch { showCover(project.id) }
+    }
+
+    private suspend fun showCover(projectId: String) {
+        val kept = store.cover(projectId)
+        // Small: it is drawn the size of a thumb.
+        val picture = kept?.jpeg?.let { bytes ->
+            withContext(Dispatchers.Default) {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
+            }
+        }
+        if (_ui.value.project?.id == projectId) _cover.value = CoverState(picture = picture)
+    }
+
+    /**
+     * Makes the picture at [uri] the project's cover: a small JPEG of it is kept beside the
+     * project (the picture itself is only read) and goes into the files exported from now on.
+     * A picture that cannot be read changes nothing and is said so.
+     */
+    fun setCover(uri: String) {
+        val id = _ui.value.project?.id ?: return
+        viewModelScope.launch {
+            val jpeg = makeCoverJpeg(context, uri)
+            if (jpeg == null || !store.setCover(id, jpeg)) {
+                if (_ui.value.project?.id == id) _cover.update { it.copy(problem = "That picture could not be read, so the cover was not changed.") }
+                return@launch
+            }
+            keepCoverFlag(id, true)
+            showCover(id)
+        }
+    }
+
+    /** The project has no cover any more. The picture it was made from is not touched. */
+    fun removeCover() {
+        val id = _ui.value.project?.id ?: return
+        viewModelScope.launch {
+            store.clearCover(id)
+            keepCoverFlag(id, false)
+            if (_ui.value.project?.id == id) _cover.value = CoverState()
+        }
+    }
+
+    /** Says in the project whether it has a cover, on the project as it is now: an edit made meanwhile is kept. */
+    private fun keepCoverFlag(id: String, has: Boolean) {
+        var changed: Project? = null
+        _ui.update { old ->
+            val project = old.project
+            if (project == null || project.id != id || project.audio.cover == has) {
+                old
+            } else {
+                project.copy(audio = project.audio.copy(cover = has), updatedAtMs = System.currentTimeMillis()).let { saved ->
+                    changed = saved
+                    old.copy(project = saved)
+                }
+            }
+        }
+        changed?.let(store::autosave)
     }
 
     /**

@@ -5,6 +5,8 @@ import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectCodec
 import com.acegears.drifter.core.common.ProjectDecodeResult
 import com.acegears.drifter.core.common.ProjectEditor
+import com.acegears.drifter.core.common.SoundCover
+import com.acegears.drifter.core.common.SoundCovers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
@@ -106,7 +108,51 @@ class ProjectStore @Inject constructor(@ApplicationContext context: Context) {
         val project = load(id).project ?: return null
         val now = System.currentTimeMillis()
         val copy = project.copy(id = newId(), name = ("${project.name} copy").take(80), createdAtMs = now, updatedAtMs = now)
-        return copy.takeIf { save(it) }
+        if (!save(copy)) return null
+        // A cover is the project's own file, so the copy gets one of its own.
+        cover(id)?.let { setCover(copy.id, it.jpeg) }
+        return copy
+    }
+
+    /** The cover picture kept beside the project [id], or null: there is none, or the file is no cover. */
+    suspend fun cover(id: String): SoundCover? = withContext(Dispatchers.IO) {
+        if (!ID.matches(id)) return@withContext null
+        val file = File(directory, id + COVER)
+        try {
+            if (file.isFile && file.length() <= SoundCovers.MAX_BYTES) SoundCovers.of(file.readBytes()) else null
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    /**
+     * Keeps [jpeg] beside the project [id] as its cover, in the place of one that was there.
+     * False when it is no cover or could not be written; an earlier cover then stays.
+     */
+    suspend fun setCover(id: String, jpeg: ByteArray): Boolean = withContext(Dispatchers.IO) {
+        if (!ID.matches(id) || SoundCovers.of(jpeg) == null) return@withContext false
+        writeLock.withLock {
+            val temp = File(directory, id + COVER_TEMP)
+            try {
+                directory.mkdirs()
+                FileOutputStream(temp).use { out ->
+                    out.write(jpeg)
+                    out.fd.sync()
+                }
+                // One step, so that there is a whole cover, the old or the new, at every moment.
+                temp.renameTo(File(directory, id + COVER)).also { taken -> if (!taken) temp.delete() }
+            } catch (_: IOException) {
+                temp.delete()
+                false
+            }
+        }
+    }
+
+    /** Removes the project's cover. The picture it was made from is not touched. */
+    suspend fun clearCover(id: String) {
+        withContext(Dispatchers.IO) {
+            writeLock.withLock { if (ID.matches(id)) File(directory, id + COVER).delete() }
+        }
     }
 
     /** Removes the project's own files. The media it refers to is not touched. */
@@ -114,7 +160,7 @@ class ProjectStore @Inject constructor(@ApplicationContext context: Context) {
         synchronized(pendingLock) { pending.remove(id)?.cancel() }
         withContext(Dispatchers.IO) {
             writeLock.withLock {
-                if (ID.matches(id)) listOf(MAIN, BACKUP, TEMP).forEach { File(directory, id + it).delete() }
+                if (ID.matches(id)) listOf(MAIN, BACKUP, TEMP, COVER, COVER_TEMP).forEach { File(directory, id + it).delete() }
             }
         }
         refresh()
@@ -184,6 +230,8 @@ class ProjectStore @Inject constructor(@ApplicationContext context: Context) {
         const val MAIN = ".json"
         const val BACKUP = ".json.bak"
         const val TEMP = ".json.tmp"
+        const val COVER = ".cover.jpg"
+        const val COVER_TEMP = ".cover.tmp"
         const val AUTOSAVE_DELAY_MS = 800L
         const val MAX_PROJECT_BYTES = 8L * 1024 * 1024
         val ID = Regex("[A-Za-z0-9-]{1,64}")

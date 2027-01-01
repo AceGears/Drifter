@@ -1,10 +1,12 @@
 package com.acegears.drifter.feature.musiceditor
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -24,10 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.ExportPlan
@@ -138,6 +143,9 @@ internal fun ExportDialog(
     estimate: (AudioFormat, Int) -> Long,
     refusal: (AudioFormat) -> String?,
     details: SoundTags,
+    cover: CoverState,
+    onChooseCover: () -> Unit,
+    onRemoveCover: () -> Unit,
     toMusicFolder: Boolean,
     onDismiss: () -> Unit,
     onExport: (ExportChoice) -> Unit,
@@ -188,6 +196,29 @@ internal fun ExportDialog(
                 OutlinedTextField(value = title, onValueChange = { title = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Title") }, singleLine = true)
                 OutlinedTextField(value = artist, onValueChange = { artist = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Artist") }, singleLine = true)
                 OutlinedTextField(value = album, onValueChange = { album = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Album") }, singleLine = true)
+                // A picture for the file, kept with the project. It goes into every kind of file but WAV.
+                Text("Cover picture", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    cover.picture?.let { picture ->
+                        Image(
+                            bitmap = picture,
+                            contentDescription = "The cover picture",
+                            modifier = Modifier.size(COVER_THUMB).clip(MaterialTheme.shapes.small),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    TextButton(onClick = onChooseCover) { Text(if (cover.picture == null) "Choose a picture" else "Choose another") }
+                    if (cover.picture != null) TextButton(onClick = onRemoveCover) { Text("Remove") }
+                }
+                Text(
+                    text = cover.problem ?: when {
+                        cover.picture == null -> "None. A picture you choose is only read: a small copy is kept with the project."
+                        format == AudioFormat.WAV -> "A WAV file cannot carry a picture: this file will have none."
+                        else -> "Goes into the file. Removing it here does not touch the picture it was made from."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (cover.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 val refused = refusal(format)
                 if (refused != null) {
                     Text(text = refused, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -213,6 +244,9 @@ internal fun ExportDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** The side of the cover's small picture in the export dialog: a touch target's. */
+private val COVER_THUMB = 48.dp
 
 /** What the export dialog was left with: the file's name and kind, its bit rate where it has one, and its details. */
 internal data class ExportChoice(val name: String, val format: AudioFormat, val bitrateKbps: Int, val tags: SoundTags)

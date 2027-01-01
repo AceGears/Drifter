@@ -8,6 +8,7 @@ import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.ProjectKind
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -45,6 +46,48 @@ class ProjectStoreTest {
             assertTrue(store.projects.value.any { it.id == saved.id })
         } finally {
             store.delete(saved.id)
+        }
+    }
+
+    /** The least a JPEG can be and still say its size (600 by 400), with [mark] to tell two apart. */
+    private fun jpeg(mark: Int) = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xC0.toByte(), 0, 17, 8, 1, 0x90.toByte(), 2, 0x58, 3) +
+        ByteArray(9) { mark.toByte() } + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+
+    @Test
+    fun aCoverIsKeptBesideItsProjectCopiedWithItAndGoesWithIt() = runBlocking {
+        val id = store.newId()
+        var copyId: String? = null
+        try {
+            assertTrue(store.save(project(id, "With a cover")))
+            assertNull(store.cover(id))
+            // What is no JPEG is not kept, and nothing is left behind.
+            assertFalse(store.setCover(id, ByteArray(40)))
+            assertNull(store.cover(id))
+            assertTrue(store.setCover(id, jpeg(1)))
+            assertArrayEquals(jpeg(1), store.cover(id)?.jpeg)
+            assertEquals(600 to 400, store.cover(id)?.let { it.width to it.height })
+            // Another takes its place; the list of projects does not take the cover for a project.
+            assertTrue(store.setCover(id, jpeg(2)))
+            assertArrayEquals(jpeg(2), store.cover(id)?.jpeg)
+            store.refresh()
+            assertEquals(1, store.projects.value.count { it.id == id })
+            assertEquals(listOf("$id.cover.jpg", "$id.json"), directory.list().orEmpty().filter { it.startsWith(id) }.sorted())
+            // A copy of the project has a cover of its own.
+            val copy = store.duplicate(id)?.id ?: throw AssertionError("the project was not copied")
+            copyId = copy
+            assertArrayEquals(jpeg(2), store.cover(copy)?.jpeg)
+            store.clearCover(id)
+            assertNull(store.cover(id))
+            assertArrayEquals(jpeg(2), store.cover(copy)?.jpeg)
+            // Deleting a project takes its cover with it.
+            store.delete(copy)
+            assertTrue(directory.list().orEmpty().none { it.startsWith(copy) })
+            // An id that is not one of ours names no file.
+            assertFalse(store.setCover("../outside", jpeg(1)))
+            assertNull(store.cover("../outside"))
+        } finally {
+            store.delete(id)
+            copyId?.let { store.delete(it) }
         }
     }
 

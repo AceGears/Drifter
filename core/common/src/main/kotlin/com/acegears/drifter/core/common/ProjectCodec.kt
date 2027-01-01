@@ -41,6 +41,7 @@ object ProjectCodec {
                 if (project.audio.tags.title.isNotEmpty()) put("title", project.audio.tags.title)
                 if (project.audio.tags.artist.isNotEmpty()) put("artist", project.audio.tags.artist)
                 if (project.audio.tags.album.isNotEmpty()) put("album", project.audio.tags.album)
+                if (project.audio.cover) put("cover", true)
             },
             "audioEdit" to project.audioEdit?.let { edit ->
                 linkedMapOf(
@@ -174,6 +175,7 @@ object ProjectCodec {
                     bitrateKbps = (audio.long("bitrate")?.toInt() ?: 192).coerceIn(32, 512),
                     format = enumOr(audio.string("format"), AudioFormat.M4A),
                     tags = SoundTagWriter.tidy(SoundTags(audio.string("title").orEmpty(), audio.string("artist").orEmpty(), audio.string("album").orEmpty())),
+                    cover = audio["cover"] == true,
                 ),
                 audioEdit = when (val raw = root["audioEdit"]) {
                     null -> null

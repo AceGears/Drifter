@@ -2,6 +2,7 @@ package com.acegears.drifter.media.export
 
 import com.acegears.drifter.core.common.Mp4Box
 import com.acegears.drifter.core.common.Mp4Details
+import com.acegears.drifter.core.common.SoundCover
 import com.acegears.drifter.core.common.SoundTagWriter
 import com.acegears.drifter.core.common.SoundTags
 import java.io.BufferedOutputStream
@@ -27,10 +28,10 @@ internal object M4aDetails {
     /** An index longer than this is not read into memory: half an hour of sound has one of a third of a megabyte. */
     private const val MOST_INDEX = 32L shl 20
 
-    /** True when the file now carries [tags] (or there was nothing to say); false when it was left as it was. */
-    fun write(file: File, tags: SoundTags): Boolean {
-        if (SoundTagWriter.tidy(tags).isEmpty) return true
-        return change(file) { index, soundFollows -> Mp4Details.index(index, tags, soundFollows) }
+    /** True when the file now carries [tags] and the [cover] (or there was nothing to say); false when it was left as it was. */
+    fun write(file: File, tags: SoundTags, cover: SoundCover? = null): Boolean {
+        if (SoundTagWriter.tidy(tags).isEmpty && cover == null) return true
+        return change(file) { index, soundFollows -> Mp4Details.index(index, tags, soundFollows, cover) }
     }
 
     /** Writes the file anew with its index as [how] makes it from the old one and whether sound lies behind it. */

@@ -89,8 +89,8 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundTags`, `Mp4Details`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
-| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundTags`, `SoundCover`, `Mp4Details`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
+| `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), `CoverPicture` (a chosen picture made into a sound project's cover), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
 | `:core:testing` | Android lib | `TestMedia`: sound and video files made on the spot for instrumentation tests, and putting them into the phone's library. Only ever an `androidTestImplementation` dependency; nothing of it is in the app |
@@ -636,8 +636,36 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   byte as they were, with nothing left beside them. **Not reached by a test: the
   note** (no emulator's writer makes a file `M4aDetails` refuses; that it is
   stored is tested in `DatabaseTest`).
-  Android does not read a WAV file's details; other programs do. Not built: a cover
-  picture, year, genre or track number in any.
+  Android does not read a WAV file's details; other programs do. Not built: a
+  year, genre or track number in any.
+- **A cover picture in an exported file.** The export dialog's Cover picture row
+  opens Android's chooser; `makeCoverJpeg` (`:core:designsystem`, through Coil, so
+  the right way up) reads the chosen picture once and makes **a JPEG of Drifter's
+  own** of it: the longer side 1000 points at most and never made larger
+  (`SoundCovers.fitted`, pure, tested), on white where it was see-through. That
+  JPEG is kept **beside the project's file** (`ProjectStore.setCover`,
+  `<id>.cover.jpg`; replaced in one step, copied with a duplicated project, deleted
+  with the project), and the project says only that it has one (`audio.cover`, an
+  optional field, no new format number). The picture chosen is only read and no
+  access to it is kept. `SoundCovers.of` (pure, tested) takes bytes for a cover
+  only if they are a JPEG that states its size before its picture data (2 MB at
+  most), and reads width, height and bits a point from the JPEG's own heading;
+  nothing else can make a `SoundCover`. Into the files: an MP3's tag gets a picture
+  frame (`APIC`, front cover) after the words, a FLAC file's opening a picture
+  block after its comments with the size read from the JPEG, an M4A file's index a
+  `covr` entry; the same code as the words (`SoundTagWriter`, `Mp4Details`,
+  `FlacDetails`, `M4aDetails`), also when there are no words. **A WAV file has no
+  place for one** and the dialog says so. `ExportCoordinator` reads the cover when
+  the export runs, not when it was asked for: a project deleted or given another
+  cover since is exported as it is then, and a cover that was wanted and is gone
+  is said in the export's note. Checked by programs that had no part in it
+  (`tools/check-mp3.sh`): in all three kinds ffprobe finds one picture of the
+  cover's size marked as the cover, ffmpeg takes out the very bytes that went in,
+  and words and sound are as without it. On the emulators (written, **not yet
+  run**): Android's own reader gives the same bytes back from MP3, FLAC and M4A
+  exports (`SoundDetailsReadTest`), a chosen picture becomes a JPEG of the right
+  size (`CoverPictureTest`), the cover goes with its project (`ProjectStoreTest`).
+  The chooser and the dialog's row are not reached by a test.
 - **The end of an M4A file.** `writeM4a` (the Music Editor's M4A export and the voice
   recorder's) feeds the phone's AAC encoder `M4A_TAIL_FRAMES` (4096) of silence after
   the sound. **Without it the end of every M4A file was missing**, since the M4A
@@ -1084,8 +1112,8 @@ renderer is the music visualizer:
   under the saved looks, offered while the look in use is not that one; it asks
   first): `SettingsViewModel.restoreFirstLook` takes up `UserPreferences().look`,
   the look of settings nobody has changed, in the same one write, and gives a
-  background picture's access back by the same rule. Saved looks are kept. Its
-  test (`SettingsTest`) has not run yet.
+  background picture's access back by the same rule. Saved looks are kept.
+  Measured by `SettingsTest` on every emulator.
   Settings → Appearance → Saved looks. **A new part of the look (a new
   appearance setting) belongs in `Look`, `applyLook`, the codec and `UserPreferences.look`.**
 - Not built: a font of Drifter's own, a visualizer
@@ -1106,7 +1134,8 @@ renderer is the music visualizer:
 - `ProjectStore` keeps one file per project in `filesDir/projects`: written to a temporary
   file, synced, then swapped in, with the previous good save kept as `.bak` and used when
   the newest is damaged. `autosave` debounces 800 ms; `flush` before anything depends on
-  the file. Deleting a project deletes those files only.
+  the file. A sound project's cover picture is a file of its own beside it (§12).
+  Deleting a project deletes those files only.
 - **A saved project is listed with a small picture** (the two editors' homes and
   Exports). `ProjectPictures.of` (pure, tested) says what it is taken from: for a
   video project its first clip's file, half a second into the part used (the middle
@@ -1233,12 +1262,14 @@ renderer is the music visualizer:
   (Pictures/Drifter). Either a new MediaStore entry in
   `Movies/Drifter` or `Music/Drifter` (Android 10+, no permission needed), or a document
   the user created with the system picker. No write-storage permission is requested.
-- Private storage: `filesDir/projects` (project files), `filesDir/recordings` (a voice
+- Private storage: `filesDir/projects` (project files, and a sound project's cover beside its file), `filesDir/recordings` (a voice
   recording in progress), `filesDir/captures` (a screen or camera recording in progress),
   `cacheDir/export-tmp` (the export being written), `cacheDir/pcm` (sounds decoded for
   editing) and `cacheDir/tts` (speech being made, removed when done). `export-tmp` and
   `pcm` are "working files" on the Exports screen and can be removed there.
-- Files are never copied; a `Track` carries the content URI of the original.
+- Media files are never copied; a `Track` carries the content URI of the original. The
+  one thing kept that was made from a file of the user's is a sound project's cover: a
+  small JPEG of the picture chosen (§12).
 - Playlist import/export uses the Storage Access Framework, so no extra permission.
 - System backup and device transfer are switched off: rows are keyed by this device's
   MediaStore ids. A portable backup is a later feature.
@@ -1406,7 +1437,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 144 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 145 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1729,9 +1760,9 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 144
-instrumentation tests pass (106 on Android 9 and 102 on 8.0, the rest skipped) and the minified build
+is verified (684 tests); Android Lint reports no errors; the app runs in CI on emulators
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 145
+instrumentation tests pass (107 on Android 9 and 103 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1822,6 +1853,7 @@ See `documentation/known-limitations.md`.
 | Silence is fed to the AAC encoder after a sound's end, always | Before Android 16 the phone's encoder keeps the last 23 to 70 ms of a sound to itself, and a sound's end matters more than a file that is exact in length. Always, not by Android version: the encoder is the phone's, and a test on every emulator says the silence harms none. The price: up to 0.12 s of silence at the end of an M4A file |
 | No list of edits in an M4A file, though it would let players skip the encoder's silences | Measured on every emulator: Android 16 cuts the sound's last part block of such a file, and on Android 9 no sound came out of one at all; a file is played on other phones than the one that made it, so no Android is safe to write it on. The price: 46 ms of silence before the sound and up to 0.12 s after it are played |
 | The silence after a video export's sound is one processor in two places: last among one clip's own processors, and among the composition's for joined clips | One clip is handed to Transformer by itself, so that its own tracks decide what the file holds, which leaves no composition of ours to carry the silence; joined clips must get it once, after the last. The price: two places to keep in step with how Transformer is started, and a video file whose sound is up to 0.1 s longer than its picture |
+| A sound project's cover is a small JPEG of Drifter's own making, kept beside the project's file; the picture chosen is read once and no access to it is kept | The export runs later, in a service, from a stored request: a file of the project's own is there whatever became of the picture, needs no permission kept and given back across projects, and goes when the project goes. One known form (JPEG, 1000 points at most) goes into every kind of sound file, whatever was chosen. The price: the cover is a copy (about a tenth of a megabyte a project), re-encoded once, and changing the picture afterwards does not change the cover |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1910,7 +1942,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into every exported sound file, M4A included (§12), with an MP3's tag in the form Android reads rightly; the end of a sound kept in M4A files and in video exports (§12); the look Drifter came with gone back to in one step (§15).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into every exported sound file, M4A included (§12), with an MP3's tag in the form Android reads rightly; the end of a sound kept in M4A files and in video exports (§12); the look Drifter came with gone back to in one step (§15); a cover picture in exported MP3, FLAC and M4A files (§12).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1934,7 +1966,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    is changed (every export encodes anew, §13).
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); (an M4A file that says where its sound begins and ends was tried and dropped: Android 16 and 9 mishandle one, §12); M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; year, genre and track number in exported files (title, artist and album are done in all four kinds, a cover picture in MP3, FLAC and M4A); (an M4A file that says where its sound begins and ends was tried and dropped: Android 16 and 9 mishandle one, §12); M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

@@ -39,6 +39,7 @@ class ExportCoordinator @Inject constructor(
     private val dao: ExportDao,
     private val engine: ExportEngine,
     private val audioEngine: AudioEditExporter,
+    private val projects: ProjectStore,
     private val output: MediaOutput,
 ) {
     private val tempDirectory = File(context.cacheDir, "export-tmp")
@@ -134,7 +135,19 @@ class ExportCoordinator @Inject constructor(
                     }
                     // A Music Editor project is rendered by Drifter's own sample engine; everything else by Transformer.
                     val task = async {
-                        if (project.audioEdit != null) audioEngine.run(project, temp, report) else engine.run(project, temp, report)
+                        if (project.audioEdit != null) {
+                            // The cover is the project's own file, read now: a project deleted or given
+                            // another cover since the export was asked for is exported as it is now.
+                            val cover = if (project.audio.cover) projects.cover(project.id) else null
+                            val made = audioEngine.run(project, temp, cover, report)
+                            if (made is ExportOutcome.Done && project.audio.cover && cover == null && project.audio.format != AudioFormat.WAV) {
+                                made.copy(note = listOf(made.note, COVER_GONE).filter { it.isNotEmpty() }.joinToString(" "))
+                            } else {
+                                made
+                            }
+                        } else {
+                            engine.run(project, temp, report)
+                        }
                     }
                     running = task
                     task.await()
@@ -184,5 +197,6 @@ class ExportCoordinator @Inject constructor(
 
     private companion object {
         const val SPACE_MARGIN_BYTES = 32L * 1024 * 1024
+        const val COVER_GONE = "Its cover picture was no longer with the project and is not in the file."
     }
 }

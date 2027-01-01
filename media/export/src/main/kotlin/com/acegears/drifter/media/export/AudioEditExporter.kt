@@ -13,6 +13,7 @@ import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.SoundStream
 import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundCover
 import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.common.mp3.Mp3Encoder
@@ -45,7 +46,11 @@ internal const val M4A_TAIL_FRAMES = 4096
 
 class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
-    suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
+    /**
+     * Writes the project's edited sound to [output]. [cover] is the project's cover picture
+     * when it has one; it goes into every kind of file but WAV, which has no place for one.
+     */
+    suspend fun run(project: Project, output: File, cover: SoundCover? = null, onProgress: (Int) -> Unit): ExportOutcome {
         val edit = project.audioEdit ?: return ExportOutcome.Failed("This project has no sound edit to export.")
         // A file type that cannot hold this sound is refused before anything is decoded.
         ExportPlan.audioRefusal(project)?.let { return ExportOutcome.Failed(it) }
@@ -73,13 +78,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                             writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
                             // The phone's own writer has no place for details: they go into its finished file. The
                             // sound is what was asked for, so a file they cannot be put into is kept as it is.
-                            if (!M4aDetails.write(output, project.audio.tags)) note = DETAILS_LEFT_OUT
+                            if (!M4aDetails.write(output, project.audio.tags, cover)) note = if (cover == null) DETAILS_LEFT_OUT else DETAILS_AND_COVER_LEFT_OUT
                         }
                         AudioFormat.FLAC -> {
                             writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
-                            FlacDetails.write(output, project.audio.tags)
+                            FlacDetails.write(output, project.audio.tags, cover)
                         }
-                        AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), project.audio.tags, output, onProgress)
+                        AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), project.audio.tags, cover, output, onProgress)
                     }
                     ExportOutcome.Done(output.length(), edit.outputDurationMs, note)
                 } catch (cancelled: CancellationException) {
@@ -128,13 +133,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
      * longer than the sound: a decoder gives it [Mp3Encoder.DELAY] samples late, and it ends
      * on a whole frame.
      */
-    suspend fun writeMp3(renderer: SoundStream, sampleRate: Int, channels: Int, bitrateKbps: Int, tags: SoundTags, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeMp3(renderer: SoundStream, sampleRate: Int, channels: Int, bitrateKbps: Int, tags: SoundTags, cover: SoundCover?, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val encoder = Mp3Encoder(sampleRate, channels, bitrateKbps)
         val block = ShortArray(BLOCK_FRAMES * channels)
         BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
-            // The sound's details come first, as a tag every player skips or reads.
-            out.write(SoundTagWriter.id3(tags))
+            // The sound's details and its cover come first, as a tag every player skips or reads.
+            out.write(SoundTagWriter.id3(tags, cover))
             val write: (ByteArray, Int) -> Unit = { bytes, count -> out.write(bytes, 0, count) }
             var position = 0L
             while (position < total) {
@@ -415,5 +420,6 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
         /** Said with a finished M4A export whose file could not be given its details. */
         const val DETAILS_LEFT_OUT = "Its title, artist and album could not be put into the file."
+        const val DETAILS_AND_COVER_LEFT_OUT = "Its title, artist, album and cover picture could not be put into the file."
     }
 }

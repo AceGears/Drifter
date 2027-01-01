@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (669 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (684 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -382,6 +382,7 @@ gaps are named below.
 | Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests. Emulator: SoundExportTest; WAV through the screen | Verified on an emulator: WAV sample-exact, M4A reopened as AAC with the right rate and channels. **The end of every M4A file was missing on Android 8.0 to 15** (23 to 70 ms by the sound's length: the phone's encoder keeps it unless sound follows; asked of every emulator). The export now feeds silence after the sound, and the end is there: verified on every emulator from Android 8.0 to 17 (M4aEndsTest, three sounds) |
 | Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14); Android 8–9 unverified |
 | Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — | Unverified |
+| A cover picture in an exported MP3, FLAC or M4A file (not WAV): chosen in the export dialog, kept with the project as a small JPEG of Drifter's own making, removable | Implemented, builds: `SoundCovers`, the picture frame, block and entry verified (15 unit tests) and read back by ffprobe and ffmpeg from all three kinds | Unit tests; `tools/check-mp3.sh`; emulator: `SoundDetailsReadTest`, `CoverPictureTest`, `ProjectStoreTest` (written, not yet run) | The bytes verified here; on Android unverified until that run; the chooser and the dialog's row are not reached by a test |
 | A title, an artist and an album written into an exported file of any kind (MP3, M4A, FLAC, WAV), asked for in the export dialog and kept with the project | Implemented, builds. An MP3's tag is ID3 2.3 for plain English letters and 2.4 in UTF-8 for any other: the first form (2.3, two bytes a letter) was read wrongly by Android itself, "Björk" alone on every version from 8.0 to 17. An M4A file is given them after the phone's writer has finished it; a file that is not understood is kept as it is and the export's row says so | 20 unit tests; ffprobe reads them back from all four kinds (`tools/check-mp3.sh`). Emulator: SoundExportTest, SoundDetailsReadTest | Verified on emulators of Android 8.0 to 17: Android's own reader gives seven sets of words back from MP3 and FLAC exports, and from M4A files given their details by the code the export now calls (both layouts the phone's writer uses, sound to the sample). The M4A export itself with details (seven sets of words) and files that are not understood left as they are: verified on all eleven. The note on an export's row is not reached by a test |
 | OGG output; sample-rate or channel conversion; bit depth; a cover picture, year, genre or track number in the output | Pending (FLAC and MP3: stage C2 below) | — | — |
 
@@ -543,7 +544,7 @@ and what it costs in battery are unmeasured.
 | The visualizer with the screen to itself, from Now Playing; says why when nothing moves | Implemented; verified on an emulator that it opens in Now Playing's place, says why it rests and what plays, and closes by its button and by Back; every style drawn at that size by a test | Emulator: `MusicEndToEndTest`, `VisualizerDrawingTest` | Opening, closing and the resting words verified on an emulator; never seen moving on a screen |
 | Saved custom themes: the theme, accent, corners, ambience, text size and background picture kept under a name (at most twelve), taken up in one step, renamed, deleted | Implemented: `SavedLooks` verified (10 unit tests); verified on an emulator that a look is saved, taken up again with theme and text size back together, renamed and deleted | Unit tests; emulator: `SettingsTest` | Verified on an emulator. A look refers to its picture and copies nothing |
 | Background colours, typography (a font), artwork shapes, button and icon styles, transparency, blur, navigation layout, animation speed | Pending | — | — |
-| Go back to the look Drifter came with, in one step (theme, accent, corners, ambience, text size, no background picture; saved looks are kept; it asks first) | Implemented, builds | Emulator: `SettingsTest` (written, not yet run) | Unverified |
+| Go back to the look Drifter came with, in one step (theme, accent, corners, ambience, text size, no background picture; saved looks are kept; it asks first) | Implemented | Emulator: `SettingsTest` | Verified on every emulator, Android 8.0 to 17: the theme and the text size come back together and the button is then offered no longer; a background picture's part is not reached |
 
 ### Motion and ambience (spec §12)
 

@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 144 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 145 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -43,12 +43,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   writes down which window Android says has the focus when it happens. A test that
   does only this, eight times a run, has not made it happen. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 144
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 145
   tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 144 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 145 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -284,7 +284,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   an artist and an album are written into every kind (into an M4A file after Android's own
   writer has finished it: should a phone's writer lay its file out in a way Drifter does not
   understand, the file is kept without them and the export's row says so; no emulator's does);
-  no file is given a cover picture, a year, a genre or a track number. Android does not read a WAV file's details;
+  no file is given a year, a genre or a track number. A cover picture goes into MP3, FLAC and M4A files (a WAV file has no place for one); it is a small copy made when the picture is chosen, so changing the picture afterwards does not change it, and what Android's own reader makes of it has not been measured yet. Android does not read a WAV file's details;
   other programs do. An MP3 whose details have any letter beyond plain English carries
   them as an ID3 tag of version 2.4, because Android misreads the older form; a player
   that knows only version 2.3 shows no details for such a file. If the phone's encoder refuses a sound, the export fails and
@@ -314,7 +314,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   listened to one.** The file has no Info frame: a player works its length out from
   its size, the sound begins about a fortieth of a second in and up to as much
   silence follows it; a sound shorter than a tenth of a second is given silence up to
-  four frames, so that players know the file for an MP3. No cover picture is written. Its speed on a phone is not
+  four frames, so that players know the file for an MP3. Its speed on a phone is not
   measured. Whether MP3 may be sold everywhere without a licence is a lawyer's
   question (the best-known licensing programme ended in 2017).
   No OGG output yet.
@@ -481,8 +481,8 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   says the picture cannot be read). While a saved look refers to a picture, Drifter keeps
   its read access to that picture. A look does not hold the visualizer's style, high
   contrast, the carousel's style or a widget's settings. Looks are not carried to another
-  phone and there is no way to share one. Going back to the look Drifter came with is one step
-  (its test has not run yet); settings that are not part of a look are not put back by it.
+  phone and there is no way to share one. Going back to the look Drifter came with is one step;
+  settings that are not part of a look are not put back by it.
 - No font of Drifter's own.
 
 ## Privacy, accessibility and performance

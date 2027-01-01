@@ -65,6 +65,20 @@ class SoundCoverTest {
         assertNull(SoundCovers.of(start + size(0xC0, 600, 0) + end))
     }
 
+    @Test fun aChosenPictureIsBroughtToACoversSizeAndNeverMadeLarger() {
+        // The longer side to a thousand points, the other in proportion.
+        assertEquals(1_000 to 667, SoundCovers.fitted(3_000, 2_000))
+        assertEquals(667 to 1_000, SoundCovers.fitted(2_000, 3_000))
+        assertEquals(1_000 to 1_000, SoundCovers.fitted(4_000, 4_000))
+        // One that is small enough stays as it is.
+        assertEquals(1_000 to 400, SoundCovers.fitted(1_000, 400))
+        assertEquals(300 to 200, SoundCovers.fitted(300, 200))
+        // A sliver keeps a point of its short side, and nothing has no size.
+        assertEquals(1_000 to 1, SoundCovers.fitted(20_000, 3))
+        assertEquals(0 to 0, SoundCovers.fitted(0, 10))
+        assertEquals(0 to 0, SoundCovers.fitted(10, -1))
+    }
+
     @Test fun aPictureTooLargeToCarryIsNoCover() {
         val heading = start + size(0xC0, 600, 400)
         assertNotNull(SoundCovers.of(heading + ByteArray(SoundCovers.MAX_BYTES - heading.size)))
