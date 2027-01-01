@@ -636,18 +636,35 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   byte as they were, with nothing left beside them. **Not reached by a test: the
   note** (no emulator's writer makes a file `M4aDetails` refuses; that it is
   stored is tested in `DatabaseTest`).
-  **Open: the end of an M4A export.** Half a second (22 050 frames) exported as
-  M4A and decoded again by Android came back as 21 504 frames on Android 11 to 15
-  and as at least 22 050 on 8.0 to 10, 16 and 17 (found by an expectation of the
-  details test that was wrong for AAC; with and without details alike, and as old
-  as the M4A export). 21 504 is twenty-one of the encoder's blocks of 1024: the
-  sound's last part block, or more, is not in what comes back. Whether it is the
-  encoder that leaves it out or the decoder, and how late the start is, is not
-  known: `M4aEndsTest` asks every version (a burst at the very start and the very
-  end of three lengths; its answer is a skipped test's reason). **Nothing about
-  the export's end is changed before that is read.**
+  Android does not read a WAV file's details; other programs do. Not built: a cover
   Android does not read a WAV file's details; other programs do. Not built: a cover
   picture, year, genre or track number in any.
+- **The end of an M4A file.** `writeM4a` (the Music Editor's M4A export and the voice
+  recorder's) feeds the phone's AAC encoder `M4A_TAIL_FRAMES` (4096) of silence after
+  the sound. **Without it the end of every M4A file was missing**, since the M4A
+  export existed: found when a test expected half a second to come back whole and
+  21 504 of 22 050 frames did on Android 11 to 15, then asked of every emulator with
+  a burst at a sound's very start and very end (run of 4f131a4). The answer, the
+  same on each: the sound begins 2050 frames into what is decoded (the encoder
+  holds it back by 2048), and **from Android 8.0 to 15 the encoder does not hand
+  over what is still inside it when it is told the sound has ended**: the last
+  burst was not there at all. By the sound's length, 23 to 46 ms of its end were
+  missing on Android 8.0 to 10 (a last part block is filled up there) and 46 to
+  70 ms on 11 to 15 (it is dropped too); measured: 36 and 59 ms of half a second. Android 16
+  and 17 hand everything over, and Android's own history names the fault (bug
+  375055097). With 8192 frames of silence after the burst it came back on all
+  eleven. 4096 is the 2048 held back, up to 1023 that fill the last block, and a
+  block to spare. The price: the file is longer than the sound by 23 to 116 ms of
+  silence at its end (least on Android 11 to 15, most on 16 and 17), on top of the
+  46 ms before its start that any AAC file has. **Do not take the silence away
+  because a newer Android does not need it**: which encoder a phone has is not
+  known beforehand. `M4aEndsTest` now asserts, for three sounds, that the last
+  burst lies where the sound's length puts it and that no more than the silence
+  and two blocks follow; in that form it has not run yet. The exports list and
+  the project still say the sound's own length. Video exports' sound goes through
+  Media3's Transformer, not this, and has not been asked the same question. Not
+  built: saying in the file where the sound begins and ends (an edit list in its
+  index, which `M4aDetails` could write), so that players skip both silences.
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to
   the mean level with a line at the peak, on a scale of even steps in decibels from
   -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
@@ -1339,7 +1356,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 138 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 139 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1649,8 +1666,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 138
-instrumentation tests pass (100 on Android 9 and 96 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 139
+instrumentation tests pass (101 on Android 9 and 97 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1738,6 +1755,7 @@ See `documentation/known-limitations.md`.
 | A FLAC file's details are put in after the encoder has finished, by writing the file anew | The phone's encoder gives its opening in three ways; one step on the finished file is the same for all three and leaves that code alone. The price: the working file is copied once more when there are details to write |
 | An MP3's details in plain English letters are an ID3 tag of version 2.3, a byte a letter; any other letter makes the tag version 2.4 in UTF-8 | Android is where these files are first listed, and its reader guesses at the alphabet of a 2.3 tag: two bytes a letter, the valid form, came back wrong on every Android from 8.0 to 17 for a single accented word, and UTF-8 in a 2.4 tag right for every set of words tried. Plain letters stay in the oldest form because nothing in them can be guessed wrong. The price: two forms, and a player that knows only 2.3 shows nothing for the second |
 | Details are put into an M4A file's index after the phone's writer has finished, and a file that is not understood is left alone | The writer has no place for them, and its file is the sound that was asked for: a title must never cost the export. The index is small and the rest is copied as it is. The price: the working file is written once more, and on a phone whose writer lays files out another way the details are missing, which the export's row says |
+| Silence is fed to the AAC encoder after a sound's end, always | Before Android 16 the phone's encoder keeps the last 23 to 70 ms of a sound to itself, and a sound's end matters more than a file that is exact in length. Always, not by Android version: the encoder is the phone's, and a test on every emulator says the silence harms none. The price: up to 0.12 s of silence at the end of an M4A file |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1849,7 +1867,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); an M4A file that says where its sound begins and ends, so that players skip the encoder's silences (the sound's end itself is now in the file, §12); M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

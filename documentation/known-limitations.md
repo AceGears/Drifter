@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 138 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 139 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -43,12 +43,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   writes down which window Android says has the focus when it happens. A test that
   does only this, eight times a run, has not made it happen. There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 138
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 139
   tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 138 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 139 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -288,7 +288,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   other programs do. An MP3 whose details have any letter beyond plain English carries
   them as an ID3 tag of version 2.4, because Android misreads the older form; a player
   that knows only version 2.3 shows no details for such a file. If the phone's encoder refuses a sound, the export fails and
-  suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
+  suggests WAV. An M4A file (an export's or a voice recording's) begins with 46 ms of silence, as
+  any AAC file does, and ends with up to 0.12 s of it: Drifter feeds the phone's
+  encoder silence after the sound, because before Android 16 that encoder keeps the sound's last
+  23 to 70 ms to itself otherwise (they were missing from every M4A file until 2027-01-01). The
+  file does not say where the sound begins and ends, so a player plays the silences. Whether a
+  video export's sound loses its end the same way has not been measured. FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears (that is built

@@ -268,9 +268,9 @@ class SoundExportTest {
             if (format == AudioFormat.MP3) {
                 assertTrue("$format decoded ${back.frames} frames", back.frames >= frames / 2L)
             } else if (format == AudioFormat.M4A) {
-                // AAC works in blocks of 1024 frames, and how much comes back at each end differs between
-                // Android versions (21 504 frames of these 22 050 on Android 11 to 15: M4aEndsTest asks where).
-                assertTrue("$format decoded ${back.frames} frames", back.frames in rate * 45L / 100..rate * 60L / 100)
+                // AAC works in blocks of 1024 frames, begins 2048 frames late and is given silence after its
+                // end so that the end comes out (M4aEndsTest measures where the sound lies).
+                assertTrue("$format decoded ${back.frames} frames", back.frames in rate * 50L / 100..rate * 70L / 100)
             } else {
                 assertEquals("$format", frames / 2L, back.frames)
                 val read = ShortArray(frames / 2 * channels)
@@ -495,9 +495,10 @@ class SoundExportTest {
         assertEquals(MediaFormat.MIMETYPE_AUDIO_AAC, sound!!.getString(MediaFormat.KEY_MIME))
         assertEquals(rate, sound.getInteger(MediaFormat.KEY_SAMPLE_RATE))
         assertEquals(channels, sound.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
-        // AAC works in blocks of 1024 frames and adds a little at each end.
+        // AAC works in blocks of 1024 frames; the file is the half second, the 2048 frames the encoder is
+        // late by where it hands them over, and the silence fed after the sound so that its end comes out.
         val length = sound.getLong(MediaFormat.KEY_DURATION)
-        assertTrue("length $length", length in 450_000L..600_000L)
+        assertTrue("length $length", length in 560_000L..680_000L)
         assertNull(ExportCheck.problem(output, expectPicture = false))
         assertNotNull(ExportCheck.problem(output, expectPicture = true))
     }

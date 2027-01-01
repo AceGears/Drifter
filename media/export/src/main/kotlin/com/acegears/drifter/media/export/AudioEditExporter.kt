@@ -37,6 +37,12 @@ import kotlinx.coroutines.withContext
  * encoded as AAC in an M4A file, the last two by the phone's own encoders. The source file
  * is only read.
  */
+/**
+ * The silence fed to the AAC encoder after a sound's end, in frames: the 2048 it holds back, up to 1023
+ * that fill its last block of 1024, and a block to spare.
+ */
+internal const val M4A_TAIL_FRAMES = 4096
+
 class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
 
     suspend fun run(project: Project, output: File, onProgress: (Int) -> Unit): ExportOutcome {
@@ -143,7 +149,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         }
     }
 
-    /** Encodes rendered sound as AAC-LC and wraps it in an MP4 container (an .m4a file). */
+    /**
+     * Encodes rendered sound as AAC-LC and wraps it in an MP4 container (an .m4a file).
+     *
+     * [M4A_TAIL_FRAMES] of silence are fed after the sound: the phone's encoder holds the sound back by
+     * 2048 frames and, before Android 16, does not hand over what is still inside it when it is told
+     * the sound has ended. Without the silence the last 23 to 70 ms of every file were missing.
+     */
     suspend fun writeM4a(renderer: SoundStream, sampleRate: Int, channels: Int, bitrate: Int, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
@@ -160,6 +172,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
             val block = ShortArray(BLOCK_FRAMES * channels)
             val info = MediaCodec.BufferInfo()
             var position = 0L
+            var tail = 0
             var inputDone = false
             var outputDone = false
             var track = -1
@@ -172,15 +185,22 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                         buffer.clear()
                         val room = min(BLOCK_FRAMES, buffer.capacity() / (channels * 2))
                         val got = if (position < total) renderer.render(position, min(room.toLong(), total - position).toInt(), block) else 0
-                        val time = position * 1_000_000 / sampleRate
-                        if (got <= 0) {
-                            encoder.queueInputBuffer(index, 0, 0, time, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
+                        val time = (position + tail) * 1_000_000 / sampleRate
+                        if (got > 0) {
                             buffer.order(ByteOrder.nativeOrder()).asShortBuffer().put(block, 0, got * channels)
                             encoder.queueInputBuffer(index, 0, got * channels * 2, time, 0)
                             position += got
                             onProgress((position * 100 / total).toInt())
+                        } else if (tail < M4A_TAIL_FRAMES) {
+                            // The silence that pushes the sound's end out of the encoder.
+                            val silent = min(room, M4A_TAIL_FRAMES - tail)
+                            block.fill(0, 0, silent * channels)
+                            buffer.order(ByteOrder.nativeOrder()).asShortBuffer().put(block, 0, silent * channels)
+                            encoder.queueInputBuffer(index, 0, silent * channels * 2, time, 0)
+                            tail += silent
+                        } else {
+                            encoder.queueInputBuffer(index, 0, 0, time, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
                         }
                     }
                 }
