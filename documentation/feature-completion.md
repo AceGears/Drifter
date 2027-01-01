@@ -183,8 +183,8 @@ and looked at (`tools/render-icons.py`).
 | Ten carousel styles | Implemented, builds | None | Unverified: the transforms have never been seen on a screen and will need tuning |
 | Carousel settings: style, artwork size, spacing, one-track-per-swipe, reflection | Implemented, builds | None | Unverified |
 | Carousel animation speed and intensity settings, per-style shadow settings | Pending | — | — |
-| 10-band graphic equalizer, 11 presets, custom presets | Implemented, builds | Filter and chain: 12 tests | Audio maths verified; in-app sound unverified |
-| Preamp, bass, treble, balance, stereo width, mono, clipping protection | Implemented, builds | Chain tests | Audio maths verified |
+| 10-band graphic equalizer, 11 presets, custom presets | Implemented | Filter and chain: 12 tests; emulator: `EqualizerSoundTest`, `EqualizerScreenTest` | **Verified on every emulator**: a band turned down quietens its own pitch in the player's sound and leaves another alone; on the screen a band, a ready-made setting, Reset and a setting of one's own saved, chosen again and deleted. Nobody has listened to it |
+| Preamp, bass, treble, balance, stereo width, mono, clipping protection | Implemented | Chain tests; emulator: `EqualizerSoundTest` | Audio maths verified; **preamp and balance verified on every emulator** in the player's sound; bass, treble, width, mono and the limiter there are not measured |
 | Frequency response curve | Implemented, builds | None | Unverified |
 | Parametric equalizer, virtual surround, loudness enhancement, per-output-device presets (ReplayGain: stage C3 below) | Pending | — | — |
 | Sample rate, bitrate and audio output information | Partial: bitrate and format in track details only | — | — |
@@ -659,7 +659,7 @@ looked or sounded right.
 | Edit and export, end to end | Music Editor: a library song is opened, selected, duplicated and exported as WAV; the new file is in Music/Drifter, twice as long, byte-exact in size; the original is unchanged. Video: a clip is trimmed by a second at each end and exported; the new file is in Movies/Drifter at the cut length; the original is unchanged | Passed (2) |
 | Settings | Turning tab labels off takes effect at once, survives a rebuild, and can be turned back; a performance mode can be chosen and is remembered | Passed (2) |
 | Widget drawing | Placed in a host at the smallest, wide and largest sizes, the widget draws the controls of that layout | Passed (3) |
-| Largest font size | At 200 % font size, no text of Drifter's own on the four first screens is shortened or cut off | Passed (1), after two fixes below |
+| Largest font size | At 200 % font size, no text of Drifter's own on the four first screens is shortened or cut off | Passed (1), after two fixes below. Since then also the screens with a sound or a video open (`LargeTextWithMediaTest`) and eleven dialogs and sheets, where every control must also be within reach (`LargeTextDialogsTest`: one fault found on the 320 dp screen, a bookmark's row, fixed) |
 | Project files | Save and read back; a damaged save falls back to the one before, and saving again keeps the good backup; a project with no readable file says so; delete removes every file; an id that is not ours is never written | Passed (4) |
 | Sound decode and export | A WAV decodes to exactly its samples with a correct waveform outline; a second open reuses the working copy; an edit exported as WAV is sample-exact; as M4A it reopens as AAC with the right rate, channels and length; a changed source is refused; a file that is not sound is reported, not crashed on; the export check rejects empty and broken files | Passed (7) |
 | Video export | A trimmed clip exports at its cut length and size; two clips of different shapes join into one 16:9 picture of the summed length; a sound-only export of a silent video fails with a reason | Passed (4) |

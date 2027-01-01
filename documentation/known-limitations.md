@@ -9,7 +9,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   report so far** (2026-12-31: every song of a folder showed the same cover; fixed, see
   the music library below). Nothing else on a phone has been confirmed. It was written in a workspace with
   no Android SDK; GitHub Actions compiles it and starts it on emulators of Android 8.0, 9,
-  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 150 tests
+  10, 11, 12, 13, 14, 15, 16 and 17 (and once more on a small 320 dp screen), running 157 tests
   on each: it launches, plays a sound and a video, edits and exports both, draws its widget. What an emulator cannot show is everything about real
   hardware (Bluetooth, microphone, camera, real decoders and encoders, real launchers) and
   everything a person judges (how it looks, sounds and feels). Expect bugs on first use on
@@ -50,12 +50,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   Android 16: the queue is asked for, nothing appears, Back does nothing, and a
   touch anywhere puts it right.** There is no signing key, so no release build can be handed out.
 - The automatic tests use the emulator's software codecs and generic devices: they say
-  nothing about a real phone's decoders, encoders or launcher. On Android 9, 38 of the 150
-  tests are skipped and on Android 8.0 42 (those that play, edit or export a file from the
+  nothing about a real phone's decoders, encoders or launcher. On Android 9, 41 of the 157
+  tests are skipped and on Android 8.0 45 (those that play, edit or export a file from the
   media library, because the tests put files there in a way that needs Android 10; on 8.0
   also those that need a FLAC decoder in the player, and one that gets no frame to measure).
 - **Android 17: works as the app is built, but must not be "targeted" yet.** On an Android
-  17 emulator all 150 tests pass. Drifter declares Android 16 as the version it was made
+  17 emulator all 157 tests pass. Drifter declares Android 16 as the version it was made
   for. When the export engine's tests were built declaring Android 17 instead, every
   video export on Android 17 failed to decode its source (codec error 14); declared as
   Android 16, the same tests pass. Which rule of Android 17 is behind that is not known.
@@ -530,9 +530,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
 - At the largest font size, Drifter's own text is checked by tests on the four first
   screens, Settings, the exports list, the voice recorder, text-to-speech, the screen
   recorder, Now Playing, the queue, the equalizer, the lyrics, the sound editor, the
-  video player with its sheets and the Video Editor with its panels. Not checked:
-  dialogs, export setup, the video recorder, the music library's inner pages and the
-  widget's settings. A track's line of artist and album is one line and is shortened
+  video player with its sheets and the Video Editor with its panels, the export setup,
+  and eleven dialogs and sheets (a track's details, playlists to add to, bookmarks,
+  the lyrics to write, the sound editor's export, tempo and equalizer dialogs, a
+  look's name), where every button must also be within reach. Not checked: the other
+  dialogs, the video recorder, the music library's inner pages and the widget's
+  settings. A track's line of artist and album is one line and is shortened
   when it does not fit, also where it says "Unknown artist".
 - Entering picture-in-picture is told where the video is on screen, so that the window
   grows out of it. How that looks has not been seen.

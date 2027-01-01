@@ -5,7 +5,7 @@ Updated 2026-12-30 (UTC). The figures here are from the CI run on the commit tha
 ## In one paragraph
 
 Drifter is tested in three ways, all automatic, all on every push: 684 unit tests of its
-pure logic; 150 instrumentation tests that start the real app and use it, on emulators of
+pure logic; 157 instrumentation tests that start the real app and use it, on emulators of
 ten Android versions (8.0 to 17) and on a small screen; and a set of build checks (lint,
 the minified build, the app's final permissions).
 All pass. **It has never run on a phone, nobody has looked at or listened to it, and
@@ -65,7 +65,7 @@ tests". In short:
 
 New pure logic is written test-first: the test is written, seen to fail, then made to pass.
 
-## 2. Instrumentation tests on emulators: 150, all passing
+## 2. Instrumentation tests on emulators: 157, all passing
 
 Run by `tools/run-emulator-tests.sh` in CI's `emulator` jobs, one per row below, each with
 a Pixel 6's screen (1080 × 2400) unless it says otherwise, software rendering and software
@@ -73,22 +73,22 @@ codecs:
 
 | Emulator | System image | Passed | Skipped | Minified build starts |
 |---|---|---|---|---|
-| Android 8.0 (API 26) | default | 108 | 42 | yes |
-| Android 9 (API 28) | default | 112 | 38 | yes |
-| Android 10 (API 29) | default | 150 | 0 | yes |
-| Android 11 (API 30) | ATD | 150 | 0 | yes |
-| Android 12 (API 31) | ATD | 150 | 0 | yes |
-| Android 13 (API 33) | ATD | 150 | 0 | yes |
-| Android 14 (API 34) | ATD | 150 | 0 | yes |
-| Android 15 (API 35) | ATD | 150 | 0 | yes |
-| Android 16 (API 36) | ATD | 150 | 0 | yes |
-| Android 17 (API 37) | ATD | 150 | 0 | yes |
-| Android 14, 320 dp wide screen | ATD | 150 | 0 | yes |
+| Android 8.0 (API 26) | default | 112 | 45 | yes |
+| Android 9 (API 28) | default | 116 | 41 | yes |
+| Android 10 (API 29) | default | 157 | 0 | yes |
+| Android 11 (API 30) | ATD | 157 | 0 | yes |
+| Android 12 (API 31) | ATD | 157 | 0 | yes |
+| Android 13 (API 33) | ATD | 157 | 0 | yes |
+| Android 14 (API 34) | ATD | 157 | 0 | yes |
+| Android 15 (API 35) | ATD | 157 | 0 | yes |
+| Android 16 (API 36) | ATD | 157 | 0 | yes |
+| Android 17 (API 37) | ATD | 157 | 0 | yes |
+| Android 14, 320 dp wide screen | ATD | 157 | 0 | yes |
 
-These are the figures of a run in which nothing failed (957e309, 2027-01-01). In the run before it (e7e175d) one test
+These are the figures of a run in which nothing failed (e934e11, 2027-01-01). In an earlier run that day (e7e175d) one test
 failed on every emulator and was right to (`CoverPictureTest`: a small cover picture was enlarged; fixed, section 4), and on
 Android 16 `MusicEndToEndTest` failed, where three presses of Back left the queue's sheet open (the open question in
-section 4; the same test passed there in the run before and the run after). The 38 skipped on Android 9 are the ones that put a file into the
+section 4; the same test passed there in the run before and in the runs after). The 41 skipped on Android 9 are the ones that put a file into the
 phone's media library and play, edit or export it: the tests add files the Android 10 way.
 On Android 8.0 four more are skipped: three that need a FLAC decoder in the player (there from
 Android 8.1) and the fade at a project's end, where that Android gives the test no frame to measure.
@@ -121,6 +121,9 @@ encoded with the emulator's H.264 encoder.
 | `LoudnessTagsTest` | 3 | Two FLAC files made in the test hold the same tone; one is tagged as 12 dB too loud. Played one after the other through the music player's own sound path, with "every track equally loud" the tagged one is heard at a quarter of the level (within 0.012 of 0.092) and the untagged one after it as recorded (0.366); with the setting off both are heard as recorded. Third: the same figures written as an ID3 tag in front of the file (the kind MP3 files carry, names in lower case) turn the track down to the same quarter. Skipped on Android 8.0, where the player has no FLAC decoder |
 | `WidgetRenderTest` | 3 | The widget draws its controls at the smallest, wide and largest sizes in a test host |
 | `LargeTextWithMediaTest` | 2 | At 200 % font size, with a sound open: Now Playing, the queue, the equalizer (switched on), the lyrics and the sound editor; with a video open: the video player paused, its speed, subtitle and sleep-timer sheets, the Video Editor with a clip selected and each of its six panels. Each is scrolled through without touches; none of Drifter's own text may be cut off (a track's artist line and the test's file names may), and every screen must have been reached |
+| `LargeTextDialogsTest` | 3 | At 200 % font size, what opens over a screen: a track's details to edit, a track's details, the playlists to add a track to, the bookmarks' sheet with a bookmark in it, the dialog that names a bookmark and the question before one is removed, the lyrics to write, the sound editor's export dialog (with its cover row), its tempo dialog and its equalizer dialog, and the name for a saved look. In each, none of Drifter's own words is shortened or cut off, and every control can be brought on screen with at least a touch target of it showing (1 to 16 controls in each; a dialog in which none was found fails). Only the dialog's own window is moved and read. The export setup, a screen, is read all the way down for its words |
+| `EqualizerSoundTest` | 3 | A 1 kHz tone played through the player's own sound path with the equalizer's settings, its level read where the visualizers listen. Switched off, and switched on with everything at nought, it is as recorded; the 1 kHz band at -12 dB makes it a quarter as loud, the 62 Hz band at -12 dB leaves it alone, and the 1 kHz band with the equalizer switched off leaves it alone; the preamp at -6 dB halves it; the balance full to the left leaves only the left side's share of the mix, full to the right only the right's. On every version |
+| `EqualizerScreenTest` | 1 | The equalizer from Now Playing: switched on and Reset, every band says nought; a band's slider set as a screen reader sets it says its decibels and unmarks the ready-made settings; Bass boost puts three bands where it says and is marked; the preamp is set; the screen left and opened again says the same; the bands are saved under a name, which is then in the row and marked, with a button that deletes it; Flat and then the saved setting bring their bands; deleting asks first, says the sound stays, takes the setting out of the row and leaves the bands |
 | `LargeTextTest` | 3 | At 200 % font size none of Drifter's own text is cut off: on the four first screens; and, scrolled through from top to bottom, on Settings and on the exports list; and on the voice recorder, text-to-speech and the screen recorder, each opened from its mode's home |
 | `ShuffleEndToEndTest` | 1 | Seven sounds are put on the phone; four are queued and played with shuffle on; three times a sound is added after the playing one, as "Play next" does, and the player told to go on: each time it goes to the added sound (left to chance, about one time in five) |
 | `MoreScreensTest` | 8 | From Now Playing the equalizer opens with its switch and curve, and lyrics typed with time stamps are saved and shown as lines without the stamps. In the Video Editor: a project is made from a library video, its clip split at the playhead, the split undone and redone, and the project is listed after closing; the preview plays (its clock leaves zero and no failure is shown); and the clip tools are used through the screen (double speed halves the project's length; turn, mirror, crop and reset; half volume), the preview plays the changed clip, and the export arrives as a new file of three seconds with the original untouched; and a transition is chosen for a clip (through black, a length, through white at that length), the preview plays the project with it, and a cut takes it away; and words are typed onto a clip, placed at the top, coloured, changed to other words, played in the preview and removed; and a message (Split pressed with the playhead at the very start) is closed with its own button, the clip uncut; and a project of four clips at the largest zoom draws the first clip and not the last with the playhead at the start, the last and not the first with it at the end, and the first again when it comes back |
@@ -169,6 +172,8 @@ log, under `===== INSTRUMENTATION TEST RESULTS =====`.
 |---|---|---|
 | `ExportEstimateTest`, Android 11 (2026-12-31) | The export engine's figures reached the end after 19 s and the export ended 20 s later; every export test there takes 21 or 42 s, whatever the clip's length. Not so on the other ten emulators | **Explained**, by the system log the test now records: that emulator's H.264 decoder does not hand over its last four frames, and Media3 waits for promised frames, half a second on a phone and twenty seconds on what it takes for an emulator, then ends the export without them (`CLAUDE.md` §22). Nothing to change in Drifter; a running export now says "Finishing the file" for that time instead of "Exporting, 100%" |
 | `MusicEndToEndTest`, Android 16 (2026-12-31) | Three presses of Back, five seconds apart, left the queue's sheet open and the test failed, in a run that did not touch the player; the same step had lost a single press three times before, always on Android 16 and always after the full-screen visualizer had been opened and closed | **Open.** Not explained: the harness or the app. The test now records which window Android says has the focus when it happens. It happened a fifth time on 2027-01-01 (Android 16, run of 9456758; the only failure of that run): the focus was in the sheet's own window, so Back reached the sheet and the sheet stayed. The test now also tries a Back key through Android's own input and a press outside the sheet before it fails, and says which closed it. A sixth time (2027-01-01, Android 16, run of e7e175d), with that answer: a Back key through Android's own input did nothing either, and a press outside the sheet closed it. Material's own source says the sheet takes Back only while it lies nearer its open place than its hidden one, and that a press outside closes it wherever it lies: what fits is a sheet that was composed and had not come up, which a test cannot tell from one that has. Not yet seen directly. The test now waits until the sheet's heading is on the screen, fails saying so if it is not there after ten seconds, and writes where the heading lay beside every press that does nothing |
+| `LargeTextDialogsTest`, 320 dp screen (2027-01-01) | At the largest font size a bookmark's row in the bookmarks' sheet left its name a strip 38 points wide beside its Rename and Remove buttons: "At 0:00" was cut off. On screens of ordinary width it fitted | **Fixed**: the row's buttons lie beside the name where both fit whole and under it where they do not, by measuring (`NameAndActions`). Passes on all eleven (run of e934e11) |
+| `LargeTextDialogsTest`, ten emulators (2027-01-01) | The dialog that asks for a saved look's name was gone before it was looked at | **The test's doing, mended**: the check scrolled every list, the Settings list under the dialog too, and the dialog belongs to a row of that list; no finger can do that. A dialog's check now moves and reads the dialog's own window only |
 | `CoverPictureTest`, every emulator (2027-01-01) | A picture of 200 by 100 points chosen as a cover came back 1000 by 500: enlarged, against the rule that a cover is never made larger | **Fixed**: the image loader's default is the size asked for exactly; the cover maker now asks for it as the most a picture may be. Passes on all eleven (run of 957e309) |
 | `LargeTextWithMediaTest`, 320 dp screen (2026-12-30) | At the largest font size the Video Editor's controls were taller than the screen: the tools' row and the panels below it were off the screen and nothing scrolled, so a clip's tools could not be reached at all | The controls scroll where they would leave the picture less than 96 dp; on other screens nothing changes |
 | `LargeTextWithMediaTest`, Android 10 to 14 (2026-12-30) | An eight-second clip's label "0:08" did not fit its block in the timeline at the largest font size and lost its end | A label that does not fit its block is left out; the length is in the block's spoken description and the selected clip's line |

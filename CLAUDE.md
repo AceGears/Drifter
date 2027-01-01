@@ -256,6 +256,18 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   It handles 16-bit mono/stereo; anything else passes through unprocessed.
   `AudioEffectsController` holds the settings: the UI writes, the audio thread reads a
   volatile snapshot, and changes are saved 400 ms after the last one.
+  Measured on every emulator (run of e934e11). `EqualizerSoundTest` plays a 1 kHz
+  tone through `DrifterRenderers` with a controller of its own and reads the level
+  where the visualizers listen: switched off, or on with everything at nought, the
+  sound is as recorded; the 1 kHz band at -12 dB makes it a quarter as loud, the
+  62 Hz band leaves it alone, and so does the same band with the equalizer
+  switched off; the preamp at -6 dB halves it; the balance full to one side
+  silences the other. `EqualizerScreenTest` goes through the screen: a band's
+  slider, a ready-made setting and which one is marked, Reset, leaving and coming
+  back, and a setting of one's own saved under a name, chosen again and deleted
+  after its question. Not measured: bass and treble, width and mono (the mix the
+  visualizers hear does not show them), the limiter, and the app's own player
+  with the screen's settings in one go (the two tests meet at the controller).
 - **Fade between tracks.** `TrackFades` and `JoinFader` (pure, `:media:dsp`, tested): a
   track played to its end goes down over its last seconds (0 to 12, never more than a
   quarter of the track) and the one that follows comes up over its first; a track chosen,
@@ -339,7 +351,15 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   Not built: bookmarks for videos, moving to the
   next or previous one from the player's own buttons.
 - Lyrics found in a file's tags are stored when the track first plays; imported and typed
-  lyrics live in the `lyrics` table. Audio files are never written.
+  lyrics live in the `lyrics` table. Audio files are never written. **Removing lyrics
+  asks first** (until 2027-01-01 one press in the screen's menu removed what had been
+  typed or imported, against §8; found by reading the screen for its test), and says
+  that lyrics inside the file come back when it is next played. The line being sung
+  is shown by colour and weight and told to a screen reader (`selected`).
+  `LyricsScreenTest` (written, **not yet run**): the sung line follows the player's
+  place, Earlier and Later move the timing by half seconds and say so, a press on a
+  line plays from it, edited lyrics take the old ones' place, removing asks and can
+  be called off.
 
 ## 11. Video playback architecture
 
@@ -1415,10 +1435,12 @@ Rules learnt in the phase 13 audit:
   row left its name a strip 38 points wide beside Rename and Remove ("At 0:00" cut
   off).** The row is now a `NameAndActions` (`:core:designsystem`): the buttons lie
   beside the name where both fit whole and under it where they do not, by
-  measuring, not by the screen or the font. **Not yet run with that change**, nor
-  with two mends to the test itself (below, §22). Not checked at large sizes: the
-  other dialogs, the video recorder, the music library's inner pages, the widget's
-  settings.
+  measuring, not by the screen or the font. With it, and with two mends to the
+  test itself (below, §22), the run of e934e11 found nothing cut off and nothing
+  out of reach in any of them on any emulator, the 320 dp screen included (1 to 16
+  controls tried in each; the export dialog's sixteen among them). Not checked at
+  large sizes: the other dialogs, the video recorder, the music library's inner
+  pages, the widget's settings.
 - High contrast is a setting (`UserPreferences.highContrast`): `ThemeSpec.highContrast()`
   applies `HighContrast.of` (pure, tested for any colours: text pure white or black,
   surfaces and accents moved apart to seven to one) last, after a chosen or artwork
@@ -1463,8 +1485,8 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 150 tests; on Android 8.0
-  and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 157 tests; on Android 8.0
+  and 9 forty-one are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
   "MINIFIED BUILD:"). **The tests themselves cannot run against the minified app**: they
@@ -1829,8 +1851,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (684 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 150
-instrumentation tests pass (112 on Android 9 and 108 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 157
+instrumentation tests pass (116 on Android 9 and 112 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -2054,9 +2076,9 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    choices, thread counts); 48 dp buttons in the small widget layouts (needs a launcher);
    voice search (lint's
    `MissingIntentFilterForMediaSearch` is switched off until it exists).
-13. Phase 14 leftovers: tests for picture in picture and for more of what the equalizer,
-   lyrics, subtitle options and Video Editor do; the largest-font-size check on dialogs,
-   export setup and the pages no test reaches; the four library tests on Android 8.0 and 9;
+13. Phase 14 leftovers: tests for picture in picture and for more of what the
+   lyrics, subtitle options and Video Editor do (the equalizer is measured, §10); the largest-font-size check on the dialogs
+   `LargeTextDialogsTest` does not open and on the pages no test reaches (eleven dialogs, sheets and the export setup are checked, §21); the four library tests on Android 8.0 and 9;
    making the emulator jobs blocking once they have shown themselves steady; everything in spec §21 that needs hardware or
    a person (Bluetooth, headphones, recorders, speech, HDR, real codecs, launchers, Android
    Auto, TalkBack, and every measurement).

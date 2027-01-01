@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.acegears.drifter.core.common.LrcParser
 import com.acegears.drifter.core.common.Lyrics
 import com.acegears.drifter.core.datastore.UserPreferencesRepository
+import com.acegears.drifter.core.designsystem.ConfirmDialog
 import com.acegears.drifter.core.designsystem.DrifterIconButton
 import com.acegears.drifter.core.designsystem.DrifterIcons
 import com.acegears.drifter.core.designsystem.MessagePanel
@@ -175,6 +178,7 @@ fun LyricsScreen(onBack: () -> Unit, onMessage: (String) -> Unit, modifier: Modi
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val scale by viewModel.textScale.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.import(uri)
@@ -202,7 +206,7 @@ fun LyricsScreen(onBack: () -> Unit, onMessage: (String) -> Unit, modifier: Modi
                                 MenuItem("Larger text", DrifterIcons.Add) { viewModel.changeTextScale(0.1f) }
                                 MenuItem("Smaller text", DrifterIcons.ChevronDown) { viewModel.changeTextScale(-0.1f) }
                                 if (ui.hasLyrics) {
-                                    MenuItem("Remove lyrics", DrifterIcons.Delete) { menuOpen = false; viewModel.remove() }
+                                    MenuItem("Remove lyrics", DrifterIcons.Delete) { menuOpen = false; removing = true }
                                 }
                             }
                         }
@@ -234,6 +238,21 @@ fun LyricsScreen(onBack: () -> Unit, onMessage: (String) -> Unit, modifier: Modi
                 OffsetBar(offsetMs = ui.userOffsetMs, onNudge = viewModel::nudgeOffset)
             }
         }
+    }
+
+    // Lyrics that were typed or imported are the user's own work: one press in a menu must not lose them.
+    if (removing) {
+        ConfirmDialog(
+            title = "Remove these lyrics?",
+            body = "The lyrics Drifter keeps for this track are removed, with their timing, and cannot be brought back. " +
+                "The music file is not changed: lyrics stored inside it are shown again the next time it is played.",
+            confirmLabel = "Remove",
+            onConfirm = {
+                removing = false
+                viewModel.remove()
+            },
+            onDismiss = { removing = false },
+        )
     }
 
     if (editing) {
@@ -282,6 +301,8 @@ private fun SyncedLyrics(ui: LyricsUi, scale: Float, viewModel: LyricsViewModel)
                 color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Which line is being sung is shown by colour and weight; a screen reader is told too.
+                    .semantics { selected = isActive }
                     .clickable(onClickLabel = "Play from this line") { viewModel.seekToLine(line.timeMs) }
                     .heightIn(min = Spacing.touchTarget)
                     .padding(vertical = Spacing.xs),
