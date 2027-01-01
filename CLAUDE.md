@@ -661,10 +661,31 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   stereo at 44.1 kHz, one in mono at 48 kHz), that the last burst lies where the
   sound's length puts it and that no more than the silence and two blocks follow:
   passed on all eleven emulators (run of 3d257d6). The exports list and
-  the project still say the sound's own length. Video exports' sound goes through
-  Media3's Transformer, not this, and has not been asked the same question. Not
-  built: saying in the file where the sound begins and ends (an edit list in its
-  index, which `M4aDetails` could write), so that players skip both silences.
+  the project still say the sound's own length.
+  **A Video Editor export's sound loses its end the same way, and that is not
+  mended yet.** Its sound goes to the same encoder through Media3's Transformer,
+  not through `writeM4a`. Asked of every emulator with the same bursts as a
+  project's sound (`VideoSoundEndsTest`, a question; run of 0c595cb): on Android
+  8.0 to 15 the last burst did not come back, from one clip of either length and
+  from two clips joined; on 16 and 17 it did. (From Android 11 such a file says
+  1600 frames of the start are the encoder's, and a decoder drops them.) The
+  remedy is the same silence, and where it can go is read in Media3 1.11.2's
+  source: the sound of a whole composition passes through the composition's own
+  audio processors last, and the graph ends only when they have ended
+  (`AudioGraph`), so a processor there that gives silence when the end is
+  signalled reaches the encoder. A single clip that Transformer copies without
+  encoding must not be given one (any processor makes it encode).
+  **Saying in the file where the sound is: built as rules, not used yet.**
+  `Mp4Details.trimmed` (pure, tested) gives a file's one track a list of edits
+  (leave out so many frames, then so long) and sets the lengths the index states
+  to the sound's; `M4aDetails.trim` does it to a file. ffmpeg then begins at the
+  very frame (and ends with the block the sound's end lies in) and ffprobe says
+  the sound's length (`tools/check-mp3.sh`). What Android's extractor, its
+  library's reader and a decoder make of such a file is being asked of every
+  emulator (`M4aEditsTest`, a question). **It is wired in only after that, and
+  only where the encoder is one whose lateness is known** (Android's own software
+  encoder: 2048 frames, measured on every emulator): a wrong figure would cut
+  real sound.
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to
   the mean level with a line at the peak, on a scale of even steps in decibels from
   -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
@@ -1518,6 +1539,12 @@ Rules learnt in the phase 13 audit:
     margin round a widget, so a test finds where the widget is drawn before it looks
     at its corners (`WidgetCornersTest`). The rounded corners are in that picture on
     every version, Android's own rounding from Android 12 included.
+  - Once (Android 15, a run that added one test elsewhere) `BookmarkEndToEndTest` found
+    the bookmark's name field empty and the list unchanged twenty seconds after the
+    name was typed and the button pressed: neither had taken, or what was typed was
+    lost before the press. It passed on the ten other emulators and in every run
+    before. The test now waits to see the name in its field before it presses, so a
+    next failure says which of the two it was. Cause not established.
   - A hosted widget's button is pressed with `HostedWidget.press`, which tries for ten
     seconds: once (Android 14, a run that changed only documents) the Play button the
     test had just read was not there to press; a widget is drawn again whenever its
@@ -1665,7 +1692,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (673 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 140
 instrumentation tests pass (102 on Android 9 and 98 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.

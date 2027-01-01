@@ -292,8 +292,9 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   any AAC file does, and ends with up to 0.12 s of it: Drifter feeds the phone's
   encoder silence after the sound, because before Android 16 that encoder keeps the sound's last
   23 to 70 ms to itself otherwise (they were missing from every M4A file until 2027-01-01). The
-  file does not say where the sound begins and ends, so a player plays the silences. Whether a
-  video export's sound loses its end the same way has not been measured. FLAC is measured on every emulator from Android 8.0 to 17.
+  file does not say where the sound begins and ends, so a player plays the silences. **A video export's
+  sound still loses its last 23 to 70 ms on Android 8.0 to 15** (the same encoder, through another
+  path; measured on every emulator on 2027-01-01, the remedy is known and not built yet). FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears (that is built

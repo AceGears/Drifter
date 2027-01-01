@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (669 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (673 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |

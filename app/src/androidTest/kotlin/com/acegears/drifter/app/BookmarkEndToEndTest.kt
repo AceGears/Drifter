@@ -116,6 +116,9 @@ class BookmarkEndToEndTest {
         compose.waitFor("the button to say where the player is") { shows("Bookmark this place, 0:12") }
         assertTrue(compose.screenText(), compose.onAllNodes(hasText("No place in this track is kept yet", substring = true)).fetchSemanticsNodes().isNotEmpty())
         compose.onNode(hasSetTextAction() and hasText("Name (optional)")).performTextReplacement("  The   solo ")
+        // Seen before it is used, as a person would: once (Android 15) the field was empty and the list
+        // unchanged twenty seconds after this step, and what was on screen could not say which was lost.
+        compose.waitFor("the name in its field") { shows("  The   solo ") }
         keepThisPlace()
         compose.waitFor("the bookmark in the list, named and placed") { says("The solo, at 0:12") }
         // The same place again is refused, with the reason, and nothing is added.

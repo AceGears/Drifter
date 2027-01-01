@@ -30,9 +30,22 @@ internal object M4aDetails {
     /** True when the file now carries [tags] (or there was nothing to say); false when it was left as it was. */
     fun write(file: File, tags: SoundTags): Boolean {
         if (SoundTagWriter.tidy(tags).isEmpty) return true
+        return change(file) { index, soundFollows -> Mp4Details.index(index, tags, soundFollows) }
+    }
+
+    /**
+     * Tells the file where its sound begins and ends ([Mp4Details.trimmed]): [skipFrames] the
+     * encoder put before the sound, then [soundFrames] of it. True when the file now says so;
+     * false when it was left as it was. Measured on every emulator before anything uses it.
+     */
+    fun trim(file: File, skipFrames: Int, soundFrames: Long, sampleRate: Int): Boolean =
+        change(file) { index, soundFollows -> Mp4Details.trimmed(index, skipFrames, soundFrames, sampleRate, soundFollows) }
+
+    /** Writes the file anew with its index as [how] makes it from the old one and whether sound lies behind it. */
+    private fun change(file: File, how: (ByteArray, Boolean) -> ByteArray?): Boolean {
         val tagged = File(file.parentFile, file.name + ".details")
         return try {
-            rewrite(file, tagged, tags)
+            rewrite(file, tagged, how)
         } catch (_: IOException) {
             false
         } finally {
@@ -40,7 +53,7 @@ internal object M4aDetails {
         }
     }
 
-    private fun rewrite(file: File, tagged: File, tags: SoundTags): Boolean {
+    private fun rewrite(file: File, tagged: File, how: (ByteArray, Boolean) -> ByteArray?): Boolean {
         val length = file.length()
         val (place, index) = RandomAccessFile(file, "r").use { access ->
             val top = ArrayList<Mp4Box>()
@@ -58,7 +71,7 @@ internal object M4aDetails {
             val old = ByteArray(plan.index.size.toInt())
             access.seek(plan.index.at)
             access.readFully(old)
-            plan.index to (Mp4Details.index(old, tags, plan.soundFollows) ?: return false)
+            plan.index to (how(old, plan.soundFollows) ?: return false)
         }
         BufferedOutputStream(FileOutputStream(tagged), 1 shl 16).use { out ->
             FileInputStream(file).use { input ->

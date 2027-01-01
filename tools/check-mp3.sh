@@ -122,5 +122,33 @@ if [ -z "${ONLY:-}" ] || [ "${ONLY:-}" = "details" ]; then
       echo "FAILED details in an m4a file with its index $place: read back \"$read_back\" $complaint"; failed=1
     fi
   done
+  # The same two files told where their sound begins and ends (2048 frames in, for 22 050 frames): ffmpeg, which
+  # goes by such edits, gives exactly that stretch of what it gives when told to take no notice of them.
+  for place in last first; do
+    file="$WORK/details/trimmed-$place.m4a"
+    ffmpeg -v error -nostdin -y -i "$file" -f s16le -acodec pcm_s16le "$WORK/details/trimmed-$place.dec"
+    ffmpeg -v error -nostdin -y -ignore_editlist 1 -i "$file" -f s16le -acodec pcm_s16le "$WORK/details/trimmed-$place-all.dec"
+    said="$(ffprobe -v error -show_entries format=duration:format_tags=title -of default=noprint_wrappers=1 "$file" 2>&1 | tr '\n' ';')"
+    verdict="$(python3 - "$WORK/details/trimmed-$place.dec" "$WORK/details/trimmed-$place-all.dec" <<'PY'
+import sys
+import numpy as np
+cut = np.fromfile(sys.argv[1], dtype='<i2')
+whole = np.fromfile(sys.argv[2], dtype='<i2')
+# ffmpeg begins at the very frame and ends with the block the sound's end lies in: up to 1023 frames more.
+if not 22050 <= len(cut) < 22050 + 1024:
+    print(f"{len(cut)} frames, not 22050 to 23073")
+elif len(whole) < 2048 + len(cut):
+    print(f"only {len(whole)} frames without the edits")
+else:
+    worst = int(np.abs(cut.astype(int) - whole[2048:2048 + len(cut)].astype(int)).max())
+    print("same" if worst == 0 else f"differs by up to {worst}")
+PY
+)"
+    if [ "$verdict" = "same" ] && [ "$said" = "duration=0.500000;TAG:title=Morning song;" ]; then
+      echo "ok     an m4a file with its index $place, told where its sound begins and ends: said to be half a second, begun at the very frame"
+    else
+      echo "FAILED an m4a file with its index $place, told where its sound begins and ends: $verdict; $said"; failed=1
+    fi
+  done
 fi
 exit $failed
