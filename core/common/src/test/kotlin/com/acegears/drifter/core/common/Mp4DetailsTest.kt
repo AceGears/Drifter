@@ -108,6 +108,32 @@ class Mp4DetailsTest {
         assertEquals(listOf("Morning song", "Ana Café", "夜の歌"), words)
     }
 
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xC0.toByte(), 0, 17, 8, 1, 0x90.toByte(), 2, 0x58, 3) +
+        ByteArray(9) + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+
+    private fun items(details: ByteArray): List<Pair<String, ByteArray>> {
+        val meta = inside(inside(details, 0).single().second).single().second
+        return inside(inside(meta, 12).single { it.first == "ilst" }.second)
+    }
+
+    @Test fun aCoverIsKeptAsAJpegAfterTheWords() {
+        val items = items(Mp4Details.details(SoundTags("Morning song"), SoundCovers.of(jpeg)))
+        assertEquals(listOf("\u00A9nam", "covr"), items.map { it.first })
+        val (dataKind, data) = inside(items[1].second).single()
+        assertEquals("data", dataKind)
+        // The kind of value: thirteen, a JPEG. Then a language: none. Then the file.
+        assertEquals(13L, data.big(8))
+        assertEquals(0L, data.big(12))
+        assertArrayEquals(jpeg, data.copyOfRange(16, data.size))
+    }
+
+    @Test fun aCoverWithoutWordsIsDetailsToo() {
+        assertEquals(listOf("covr"), items(Mp4Details.details(SoundTags(), SoundCovers.of(jpeg))).map { it.first })
+        val index = box("moov", description + track(places(1_000)))
+        val made = Mp4Details.index(index, SoundTags(), soundFollows = false, cover = SoundCovers.of(jpeg))!!
+        assertTrue(made.size > index.size + jpeg.size)
+    }
+
     @Test fun onlyWhatIsGivenIsWrittenAndNothingIsNoBytes() {
         val artistOnly = Mp4Details.details(SoundTags(artist = "Ana"))
         val list = inside(inside(inside(artistOnly, 0).single().second).single().second, 12)[1].second

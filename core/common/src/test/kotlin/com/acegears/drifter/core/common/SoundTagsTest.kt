@@ -113,6 +113,47 @@ class SoundTagsTest {
         }
     }
 
+    // ---- a cover picture in an MP3's tag
+
+    /** The least a JPEG can be and still say its size: its start, the heading with the size, its end. */
+    private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xC0.toByte(), 0, 17, 8, 1, 0x90.toByte(), 2, 0x58, 3) +
+        ByteArray(9) + byteArrayOf(0xFF.toByte(), 0xD9.toByte())
+    private val cover = SoundCovers.of(jpeg)!!
+
+    private fun assertPictureFrame(frame: ByteArray, lettersAs: Int) {
+        // How its words are written, what kind of file it is, which picture (3: the front cover), no words about it, then the file.
+        assertEquals(lettersAs, frame[0].toInt())
+        assertEquals("image/jpeg", frame.text(1, 10))
+        assertEquals(0, frame.at(11))
+        assertEquals(3, frame.at(12))
+        assertEquals(0, frame.at(13))
+        assertArrayEquals(jpeg, frame.copyOfRange(14, frame.size))
+    }
+
+    @Test fun theCoverSaysItsOwnSize() {
+        assertEquals(600 to 400, cover.width to cover.height)
+    }
+
+    @Test fun anMp3sCoverIsAPictureFrameAfterItsWords() {
+        val frames = frames(SoundTagWriter.id3(SoundTags("Morning"), cover), version = 3)
+        assertEquals(listOf("TIT2", "APIC"), frames.keys.toList())
+        assertPictureFrame(frames.getValue("APIC"), lettersAs = 0)
+    }
+
+    @Test fun inATagOfTheNewerKindThePictureIsSaidTheSameWay() {
+        val frames = frames(SoundTagWriter.id3(SoundTags("夜"), cover), version = 4)
+        assertEquals(listOf("TIT2", "APIC"), frames.keys.toList())
+        assertPictureFrame(frames.getValue("APIC"), lettersAs = 3)
+    }
+
+    @Test fun aCoverWithoutWordsIsATagToo() {
+        val frames = frames(SoundTagWriter.id3(SoundTags(), cover), version = 3)
+        assertEquals(listOf("APIC"), frames.keys.toList())
+        assertPictureFrame(frames.getValue("APIC"), lettersAs = 0)
+        // And without a cover nothing has changed: no words, no tag.
+        assertEquals(0, SoundTagWriter.id3(SoundTags(), null).size)
+    }
+
     // ---- FLAC: a block of comments after the stream's description
 
     private class Block(val kind: Int, val last: Boolean, val body: ByteArray)
@@ -164,6 +205,49 @@ class SoundTagsTest {
         assertEquals(listOf("TITLE=Morning", "ARTIST=Ana Café", "ALBUM=夜"), list)
         // The first eight bytes are what Android 8.0 knows a FLAC file by: the description is not the last block.
         assertArrayEquals(opening.copyOfRange(0, 8), tagged.copyOfRange(0, 8))
+    }
+
+    private fun assertPictureBlock(block: ByteArray) {
+        // Which picture (3: the front cover), the kind of file, no words about it, its size and bits a point, no palette, then the file.
+        assertEquals(3, block.big(0, 4))
+        assertEquals(10, block.big(4, 4))
+        assertEquals("image/jpeg", block.text(8, 10))
+        assertEquals(0, block.big(18, 4))
+        assertEquals(600, block.big(22, 4))
+        assertEquals(400, block.big(26, 4))
+        assertEquals(24, block.big(30, 4))
+        assertEquals(0, block.big(34, 4))
+        assertEquals(jpeg.size, block.big(38, 4))
+        assertArrayEquals(jpeg, block.copyOfRange(42, block.size))
+    }
+
+    private fun opening(vararg blocks: Pair<Int, ByteArray>): ByteArray {
+        var bytes = "fLaC".toByteArray(Charsets.ISO_8859_1)
+        blocks.forEachIndexed { index, (kind, body) ->
+            val heading = kind or if (index == blocks.lastIndex) 0x80 else 0
+            bytes += byteArrayOf(heading.toByte(), (body.size shr 16).toByte(), (body.size shr 8).toByte(), body.size.toByte()) + body
+        }
+        return bytes
+    }
+
+    @Test fun aFlacsCoverIsAPictureBlockAfterItsComments() {
+        val tagged = SoundTagWriter.flacOpening(Flac.wrap(description)!!, SoundTags("Morning"), cover)!!
+        val blocks = blocks(tagged)
+        assertEquals(listOf(0, 4, 6, 1), blocks.map { it.kind })
+        assertArrayEquals(description, blocks[0].body)
+        assertEquals(listOf("TITLE=Morning"), comments(blocks[1].body).second)
+        assertPictureBlock(blocks[2].body)
+    }
+
+    @Test fun aCoverWithoutWordsLeavesTheCommentsAloneAndTakesThePlaceOfAPictureThatWasThere() {
+        val own = byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0)
+        val before = opening(0 to description, 4 to own, 6 to ByteArray(50) { 7 }, 1 to ByteArray(12))
+        val blocks = blocks(SoundTagWriter.flacOpening(before, SoundTags(), cover)!!)
+        assertEquals(listOf(0, 6, 4, 1), blocks.map { it.kind })
+        assertPictureBlock(blocks[1].body)
+        assertArrayEquals(own, blocks[2].body)
+        // Without a cover and without words the opening is the very one handed in.
+        assertTrue(SoundTagWriter.flacOpening(before, SoundTags(), null) === before)
     }
 
     @Test fun anOpeningOfTheDescriptionAloneAndOneWithCommentsOfItsOwn() {

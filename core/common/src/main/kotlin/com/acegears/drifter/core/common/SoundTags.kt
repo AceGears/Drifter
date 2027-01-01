@@ -48,10 +48,10 @@ object SoundTagWriter {
      * emulator from Android 8.0 to 17, "Björk" alone came back as "Bj" and a Chinese letter on
      * all of them, and UTF-8 in a 2.4 tag came back right for every set of words tried.
      */
-    fun id3(tags: SoundTags): ByteArray {
+    fun id3(tags: SoundTags, cover: SoundCover? = null): ByteArray {
         val tidy = tidy(tags)
         val details = listOf("TIT2" to tidy.title, "TPE1" to tidy.artist, "TALB" to tidy.album).filter { it.second.isNotEmpty() }
-        if (details.isEmpty()) return ByteArray(0)
+        if (details.isEmpty() && cover == null) return ByteArray(0)
         val plain = details.all { (_, text) -> text.all { it.code < 0x80 } }
         val frames = ByteArrayOutputStream()
         for ((name, text) in details) {
@@ -63,8 +63,18 @@ object SoundTagWriter {
             frames.write(byteArrayOf(0, 0, if (plain) 0 else 3))
             frames.write(letters)
         }
+        if (cover != null) {
+            // A picture frame: how its words are written, the kind of file (ended by a nothing byte), which
+            // picture it is (3: the front cover), no words about it (a nothing byte), then the file as it is.
+            val picture = byteArrayOf(if (plain) 0 else 3) + "image/jpeg".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 3, 0) + cover.jpeg
+            frames.write("APIC".toByteArray(Charsets.US_ASCII))
+            frames.write(if (plain) bigEndian(picture.size, 4) else sevens(picture.size))
+            frames.write(byteArrayOf(0, 0))
+            frames.write(picture)
+        }
         // The tag's own length is seven bits to a byte in both versions, so that no byte of it can be
-        // taken for the start of sound. Neither can a letter: UTF-8 has no byte of all ones.
+        // taken for the start of sound. Neither can a letter: UTF-8 has no byte of all ones. (A picture
+        // has such bytes; a player steps over the tag by its length and does not look inside for sound.)
         val heading = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), if (plain) 3 else 4, 0, 0)
         return heading + sevens(frames.size()) + frames.toByteArray()
     }
@@ -94,10 +104,13 @@ object SoundTagWriter {
      * stream's description, in the place of any the encoder wrote itself; its other blocks
      * stay as they are. [opening] is exactly the bytes [flacOpeningLength] counts. Null when
      * it is not a whole opening; [opening] itself when there is nothing to say.
+     *
+     * A [cover] is a picture block straight after the comments, in the place of any picture
+     * the opening had. A cover without words leaves the comments that were there alone.
      */
-    fun flacOpening(opening: ByteArray, tags: SoundTags): ByteArray? {
+    fun flacOpening(opening: ByteArray, tags: SoundTags, cover: SoundCover? = null): ByteArray? {
         val tidy = tidy(tags)
-        if (tidy.isEmpty) return opening
+        if (tidy.isEmpty && cover == null) return opening
         if (flacOpeningLength(opening) != opening.size) return null
         // The blocks: what kind each is, and what it holds.
         val blocks = ArrayList<Pair<Int, ByteArray>>()
@@ -120,7 +133,18 @@ object SoundTagWriter {
             comments.write(littleEndian(line.size))
             comments.write(line)
         }
-        val ordered = listOf(blocks[0], FLAC_COMMENTS to comments.toByteArray()) + blocks.drop(1).filter { it.first != FLAC_COMMENTS }
+        val ordered = ArrayList<Pair<Int, ByteArray>>()
+        ordered += blocks[0]
+        if (!tidy.isEmpty) ordered += FLAC_COMMENTS to comments.toByteArray()
+        if (cover != null) {
+            // Which picture (3: the front cover), the kind of file, no words about it, its size, the bits a
+            // point, no palette, then the file as it is.
+            val kind = "image/jpeg".toByteArray(Charsets.US_ASCII)
+            ordered += FLAC_PICTURE to bigEndian(3, 4) + bigEndian(kind.size, 4) + kind + bigEndian(0, 4) +
+                bigEndian(cover.width, 4) + bigEndian(cover.height, 4) + bigEndian(cover.depth, 4) + bigEndian(0, 4) +
+                bigEndian(cover.jpeg.size, 4) + cover.jpeg
+        }
+        ordered += blocks.drop(1).filter { (kind, _) -> !(kind == FLAC_COMMENTS && !tidy.isEmpty) && !(kind == FLAC_PICTURE && cover != null) }
         val out = ByteArrayOutputStream()
         out.write(opening, 0, 4)
         for ((index, block) in ordered.withIndex()) {
@@ -151,6 +175,7 @@ object SoundTagWriter {
 
     private const val FLAC_DESCRIPTION = 0
     private const val FLAC_COMMENTS = 4
+    private const val FLAC_PICTURE = 6
 
     private fun bigEndian(value: Int, bytes: Int) = ByteArray(bytes) { (value shr (8 * (bytes - 1 - it))).toByte() }
 

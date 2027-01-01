@@ -71,8 +71,8 @@ object Mp4Details {
         return Mp4Plan(index, soundFollows = top.any { it.kind == "mdat" && it.at > index.at })
     }
 
-    /** The box that carries [tags] in a file's index; no bytes when there is nothing to say. */
-    fun details(tags: SoundTags): ByteArray {
+    /** The box that carries [tags], and a [cover] after them, in a file's index; no bytes when there is nothing to say. */
+    fun details(tags: SoundTags, cover: SoundCover? = null): ByteArray {
         val tidy = SoundTagWriter.tidy(tags)
         val list = ByteArrayOutputStream()
         for ((kind, text) in listOf("\u00A9nam" to tidy.title, "\u00A9ART" to tidy.artist, "\u00A9alb" to tidy.album)) {
@@ -80,6 +80,8 @@ object Mp4Details {
             // The kind of value (one: text in UTF-8), a language (none), then the words.
             list.write(box(kind, box("data", big(1, 4) + big(0, 4) + text.toByteArray(Charsets.UTF_8))))
         }
+        // The kind of value: thirteen, a JPEG. Then a language (none) and the file as it is.
+        if (cover != null) list.write(box("covr", box("data", big(13, 4) + big(0, 4) + cover.jpeg)))
         if (list.size() == 0) return ByteArray(0)
         // Who looks after the list: a version of nothing, then "mdir" "appl" as iTunes writes it, and an empty name.
         val handler = box("hdlr", ByteArray(8) + "mdirappl".toByteArray(Charsets.ISO_8859_1) + ByteArray(9))
@@ -93,8 +95,8 @@ object Mp4Details {
      * moved by what the index grew. With nothing to say the index is given back as it is.
      * Null when [moov] is not an index that can be read, or a place would no longer fit.
      */
-    fun index(moov: ByteArray, tags: SoundTags, soundFollows: Boolean): ByteArray? {
-        val added = details(tags)
+    fun index(moov: ByteArray, tags: SoundTags, soundFollows: Boolean, cover: SoundCover? = null): ByteArray? {
+        val added = details(tags, cover)
         if (added.isEmpty()) return moov
         val whole = heading(moov, moov.size.toLong()) ?: return null
         if (whole.kind != "moov" || whole.size != moov.size.toLong() || whole.heading != 8) return null

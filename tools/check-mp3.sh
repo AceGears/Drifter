@@ -122,5 +122,22 @@ if [ -z "${ONLY:-}" ] || [ "${ONLY:-}" = "details" ]; then
       echo "FAILED details in an m4a file with its index $place: read back \"$read_back\" $complaint"; failed=1
     fi
   done
+  # A cover picture beside the details: ffprobe finds one picture of the cover's size, marked as a cover, the
+  # words are still read, what ffmpeg takes out is the very file that went in, and the sound is what it was.
+  for pair in "covered.mp3:mp3.dec" "covered.flac:in.dec" "covered-last.m4a:m4a-last-in.dec" "covered-first.m4a:m4a-first-in.dec"; do
+    name="${pair%%:*}"; plain="${pair##*:}"
+    file="$WORK/details/$name"
+    seen="$(ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height:stream_disposition=attached_pic -of default=noprint_wrappers=1 "$file" 2>&1 | tr '\n' ';')"
+    # (A FLAC file's comments are named in capitals.)
+    words="$(ffprobe -v error -show_entries format_tags=title,artist,album -of default=noprint_wrappers=1 "$file" 2>&1 | sed 's/^TAG:\([A-Za-z]*\)=/TAG:\L\1=/' | sort | tr '\n' ';')"
+    ffmpeg -v error -nostdin -y -i "$file" -map 0:v -c copy -f image2 "$WORK/details/$name.jpg" 2>/dev/null || true
+    ffmpeg -v error -nostdin -y -i "$file" -vn -f s16le -acodec pcm_s16le "$WORK/details/$name.dec" 2>/dev/null || true
+    if [ "$seen" = "codec_name=mjpeg;width=40;height=24;DISPOSITION:attached_pic=1;" ] && [ "$words" = "TAG:album=夜の歌;TAG:artist=Ana Café;TAG:title=Morning song;" ] \
+        && cmp -s "$WORK/details/$name.jpg" "$WORK/details/cover.jpg" && cmp -s "$WORK/details/$name.dec" "$WORK/details/$plain" && [ -s "$WORK/details/$name.dec" ]; then
+      echo "ok     a cover in $name: one picture of 40 x 24 marked as the cover, taken out byte for byte; words and sound as without it"
+    else
+      echo "FAILED a cover in $name: saw \"$seen\", words \"$words\", picture $(cmp -s "$WORK/details/$name.jpg" "$WORK/details/cover.jpg" && echo same || echo differs), sound $(cmp -s "$WORK/details/$name.dec" "$WORK/details/$plain" && echo same || echo differs)"; failed=1
+    fi
+  done
 fi
 exit $failed
