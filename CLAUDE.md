@@ -637,7 +637,6 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   note** (no emulator's writer makes a file `M4aDetails` refuses; that it is
   stored is tested in `DatabaseTest`).
   Android does not read a WAV file's details; other programs do. Not built: a cover
-  Android does not read a WAV file's details; other programs do. Not built: a cover
   picture, year, genre or track number in any.
 - **The end of an M4A file.** `writeM4a` (the Music Editor's M4A export and the voice
   recorder's) feeds the phone's AAC encoder `M4A_TAIL_FRAMES` (4096) of silence after
@@ -658,9 +657,10 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   silence at its end (least on Android 11 to 15, most on 16 and 17), on top of the
   46 ms before its start that any AAC file has. **Do not take the silence away
   because a newer Android does not need it**: which encoder a phone has is not
-  known beforehand. `M4aEndsTest` now asserts, for three sounds, that the last
-  burst lies where the sound's length puts it and that no more than the silence
-  and two blocks follow; in that form it has not run yet. The exports list and
+  known beforehand. `M4aEndsTest` asserts, for three sounds (two lengths in
+  stereo at 44.1 kHz, one in mono at 48 kHz), that the last burst lies where the
+  sound's length puts it and that no more than the silence and two blocks follow:
+  passed on all eleven emulators (run of 3d257d6). The exports list and
   the project still say the sound's own length. Video exports' sound goes through
   Media3's Transformer, not this, and has not been asked the same question. Not
   built: saying in the file where the sound begins and ends (an edit list in its
@@ -1356,7 +1356,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 139 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 140 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1666,8 +1666,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 139
-instrumentation tests pass (101 on Android 9 and 97 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 140
+instrumentation tests pass (102 on Android 9 and 98 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
