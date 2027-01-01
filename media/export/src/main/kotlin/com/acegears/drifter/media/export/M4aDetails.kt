@@ -33,14 +33,6 @@ internal object M4aDetails {
         return change(file) { index, soundFollows -> Mp4Details.index(index, tags, soundFollows) }
     }
 
-    /**
-     * Tells the file where its sound begins and ends ([Mp4Details.trimmed]): [skipFrames] the
-     * encoder put before the sound, then [soundFrames] of it. True when the file now says so;
-     * false when it was left as it was. Measured on every emulator before anything uses it.
-     */
-    fun trim(file: File, skipFrames: Int, soundFrames: Long, sampleRate: Int): Boolean =
-        change(file) { index, soundFollows -> Mp4Details.trimmed(index, skipFrames, soundFrames, sampleRate, soundFollows) }
-
     /** Writes the file anew with its index as [how] makes it from the old one and whether sound lies behind it. */
     private fun change(file: File, how: (ByteArray, Boolean) -> ByteArray?): Boolean {
         val tagged = File(file.parentFile, file.name + ".details")

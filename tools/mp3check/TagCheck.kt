@@ -12,8 +12,7 @@ import kotlin.math.sin
  * album in them, as Drifter's exports carry them, for another program to read back.
  * Arguments: a folder, and in it in.flac (any FLAC file), which is given the details as tagged.flac,
  * and last.m4a and first.m4a (M4A files with their index behind and ahead of the sound), which are
- * given them as tagged-last.m4a and tagged-first.m4a, and then also told where their sound begins
- * and ends (trimmed-last.m4a and trimmed-first.m4a).
+ * given them as tagged-last.m4a and tagged-first.m4a.
  */
 fun main(args: Array<String>) {
     val folder = File(args[0])
@@ -68,13 +67,6 @@ fun main(args: Array<String>) {
         File(folder, "tagged-$name.m4a").outputStream().use { out ->
             out.write(m4a, 0, from)
             out.write(index)
-            out.write(m4a, to, m4a.size - to)
-        }
-        // The same file told where its sound begins and ends: 2048 frames in, for half a second.
-        val trimmed = Mp4Details.trimmed(index, 2_048, 22_050, 44_100, plan.soundFollows) ?: error("$name.m4a's index could not be given its edits")
-        File(folder, "trimmed-$name.m4a").outputStream().use { out ->
-            out.write(m4a, 0, from)
-            out.write(trimmed)
             out.write(m4a, to, m4a.size - to)
         }
     }

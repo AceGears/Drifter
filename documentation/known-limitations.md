@@ -292,9 +292,12 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   any AAC file does, and ends with up to 0.12 s of it: Drifter feeds the phone's
   encoder silence after the sound, because before Android 16 that encoder keeps the sound's last
   23 to 70 ms to itself otherwise (they were missing from every M4A file until 2027-01-01). The
-  file does not say where the sound begins and ends, so a player plays the silences. **A video export's
-  sound still loses its last 23 to 70 ms on Android 8.0 to 15** (the same encoder, through another
-  path; measured on every emulator on 2027-01-01, the remedy is known and not built yet). FLAC is measured on every emulator from Android 8.0 to 17.
+  file does not say where the sound begins and ends, so a player plays the silences (saying so in the
+  file was tried: Android 16 then cuts the sound's last 12 ms off again and on Android 9 no sound
+  came out of such a file, so it is left out). A video export's sound lost its last 23 to 70 ms on
+  Android 8.0 to 15 in the same way (measured on every emulator on 2027-01-01) and is now followed by
+  the same silence, so a video file's sound is up to 0.1 s longer than its picture; the test of that
+  on every emulator has not run yet. FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
   with the reason). It does not weigh the bits by what the ear hears (that is built
@@ -553,8 +556,10 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   several clips are joined in the Video Editor.
 - Output is MP4 (H.264 or H.265 with AAC sound), M4A (AAC) or, from the Music Editor, WAV, FLAC or MP3.
   No OGG, MKV or WebM output.
-- Trimming re-encodes the video. A video is copied without re-encoding only when its
-  length, size and format are all left as they are.
+- Every export encodes picture and sound anew, also when nothing was changed: nothing is
+  copied as it is in the source (a bit rate is always asked for, which makes the encoder
+  library encode). This list said until 2027-01-01 that an unchanged video is copied; that
+  had never been measured and is not so.
 - In the export setup for one video, the part to keep is chosen with a slider and
   one-second buttons, without a preview of the picture. The Video Editor trims with a
   preview and tenth-of-a-second steps.

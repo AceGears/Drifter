@@ -39,7 +39,8 @@ internal object ProjectComposition {
      * keeps its own. [forPlayer] adds the source's length, which a player must be told and
      * an export reads from the file. [fade] is what the transitions round the clip do to its
      * picture, and [startMs] where the clip starts on the timeline, which is the clock the
-     * fade is drawn by.
+     * fade is drawn by. [soundTail] puts silence after the clip's sound for the encoder's sake
+     * ([TailSilenceProcessor]): for a clip that is exported by itself, never for the preview.
      */
     fun edited(
         clip: Clip,
@@ -50,9 +51,10 @@ internal object ProjectComposition {
         forPlayer: Boolean = false,
         fade: PictureFade = PictureFade.NONE,
         startMs: Long = 0,
+        soundTail: Boolean = false,
     ): EditedMediaItem {
         val media = MediaItem.Builder().setUri(clip.sourceUri)
-        // Only a clip that is really cut gets a cut; an untouched clip can then be copied as it is.
+        // Only a clip that is really cut gets a cut.
         if (clip.startMs > 0 || clip.endMs < clip.sourceDurationMs) {
             media.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
@@ -66,7 +68,12 @@ internal object ProjectComposition {
         // The sound's speed changes with the picture's; its pitch rises and falls with it.
         if (clip.speed != 1f) edited.setSpeed(ConstantSpeed(clip.speed))
         val silent = clip.muted || (!audioOnly && silenceAll)
-        val sound: List<AudioProcessor> = if (silent || ClipSound.isUntouched(clip)) emptyList() else listOf(ClipGainProcessor(clip))
+        val sound = ArrayList<AudioProcessor>()
+        if (!silent) {
+            if (!ClipSound.isUntouched(clip)) sound += ClipGainProcessor(clip)
+            // Last: the silence follows the sound as it leaves the clip.
+            if (soundTail) sound += TailSilenceProcessor()
+        }
         val picture = ArrayList<Effect>()
         if (audioOnly) {
             edited.setRemoveVideo(true)

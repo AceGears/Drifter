@@ -162,7 +162,8 @@ class ClipToolsExportTest {
         assertTrue("half speed: $slowLength", slowLength in 2_700_000L..3_300_000L)
         val sound = export(soundProject { ProjectEditor.setSpeed(it, "a", 2f) }, "fast.m4a", expectPicture = false)
         val soundLength = lengthUs(sound, "audio/")
-        assertTrue("sound at double speed: $soundLength", soundLength in 850_000L..1_200_000L)
+        // Half of two seconds, and after it the encoder's own start and the silence fed to it (up to 0.2 s).
+        assertTrue("sound at double speed: $soundLength", soundLength in 850_000L..1_300_000L)
     }
 
     @Test

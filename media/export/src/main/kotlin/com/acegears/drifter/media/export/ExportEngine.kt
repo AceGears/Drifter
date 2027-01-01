@@ -9,6 +9,7 @@ import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -51,8 +52,13 @@ sealed interface ExportOutcome {
  * opened for reading only; the result goes to the path it is given. Nothing is added to the
  * picture or the sound: no logo, no watermark.
  *
- * Where a track needs no change (same codec, same size, no cut), Transformer copies it
- * without re-encoding.
+ * Picture and sound are always encoded anew, also where nothing was changed: a bit rate is
+ * asked for in every export, and that alone makes Transformer encode (read in Media3 1.11.2:
+ * `DefaultEncoderFactory.audioNeedsEncoding` and `videoNeedsEncoding`). Nothing is copied
+ * as it is in the source.
+ *
+ * The sound is followed by a little silence ([TailSilenceProcessor]), because before Android
+ * 16 the phone's AAC encoder keeps the last of what it was given to itself.
  */
 class ExportEngine @Inject constructor(@param:ApplicationContext private val context: Context) {
 
@@ -118,9 +124,15 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
 
     /**
      * Hands the project to Transformer. One clip is given as it is: its own tracks decide
-     * what the file holds, and an untouched clip can be copied without re-encoding.
-     * Several clips are a sequence whose tracks are stated, so that a clip without sound
-     * (muted, or a file that has none) becomes silence instead of failing the join.
+     * what the file holds. Several clips are a sequence whose tracks are stated, so that a
+     * clip without sound (muted, or a file that has none) becomes silence instead of failing
+     * the join.
+     *
+     * Where the silence after the sound goes (read in Media3 1.11.2): one clip carries it
+     * among its own sound processors, whose last output is taken up before the clip counts as
+     * ended (`AudioGraphInput`); joined clips get it once, after all of them, through the
+     * composition's processors, which the mixed sound passes last and whose end is the
+     * sound's end (`AudioGraph`).
      */
     private fun begin(transformer: Transformer, project: Project, audioOnly: Boolean, path: String) {
         val silenceAll = !audioOnly && !project.video.includeAudio
@@ -130,7 +142,7 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
         val starts = Timeline.starts(project)
         val single = project.clips.singleOrNull()
         if (single != null) {
-            transformer.start(ProjectComposition.edited(single, project, audioOnly, silenceAll, canvas, fade = fades[0]), path)
+            transformer.start(ProjectComposition.edited(single, project, audioOnly, silenceAll, canvas, fade = fades[0], soundTail = true), path)
             return
         }
         val carriesSound = !silenceAll && project.clips.any { !it.muted }
@@ -149,6 +161,7 @@ class ExportEngine @Inject constructor(@param:ApplicationContext private val con
             }
         }
         val composition = Composition.Builder(sequence.build())
+        if (C.TRACK_TYPE_AUDIO in tracks) composition.setEffects(Effects(listOf(TailSilenceProcessor()), emptyList()))
         // Joined clips must share one colour format. Bright (HDR) pictures are brought to the
         // standard range so that they can sit beside ordinary ones.
         if (!audioOnly && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

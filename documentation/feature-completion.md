@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (673 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (669 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -324,7 +324,7 @@ Everything is **implemented, builds** and unverified on a device unless it says 
 | Exporting in the background with a progress notification and a completion notice | Implemented, builds (foreground service, wake lock) | Device-dependent. Emulator: two exports through the service | The export service ran two exports end to end on an emulator; the background and the notification are device-dependent |
 | Output is always a new file: Movies/Drifter or Music/Drifter, or a place you choose | Implemented, builds. Android 8–9 always ask where to save | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14) for Movies/Drifter and Music/Drifter, originals unchanged; a chosen document unverified |
 | Estimated output size | Implemented, builds: a rough figure, labelled as such | Unit tests | That logic verified; on screen unverified |
-| Copy without re-encoding when nothing needs changing | Transformer does this itself when the format, size and length are unchanged | Device-dependent | Device-dependent |
+| Copy without re-encoding when nothing needs changing | Pending. Every export encodes picture and sound anew: a bit rate is always asked for, and that alone makes Transformer encode (read in Media3 1.11.2's source on 2027-01-01; this row said until then that Transformer copies by itself, which was never measured) | — | — |
 | Hardware encoding with fallback to the nearest supported settings | Transformer's default encoder selection with fallback | Device-dependent | Device-dependent |
 | Export history; run an export again; exports cut short are marked interrupted | Implemented, builds | Emulator: DatabaseTest; the list shows a saved export | Marking rules and the saved entry verified on an emulator; "export again" unverified |
 | Play an exported file in its player | Implemented, builds. Sound files only when saved to Music/Drifter | None | Unverified |

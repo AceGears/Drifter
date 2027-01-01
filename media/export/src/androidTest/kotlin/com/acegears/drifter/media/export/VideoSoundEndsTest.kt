@@ -1,7 +1,6 @@
 package com.acegears.drifter.media.export
 
 import android.content.Context
-import android.media.MediaFormat
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,18 +16,21 @@ import kotlin.math.sin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A question, not yet a test: where the sound of a Video Editor export begins and ends when
- * Android decodes it again. The Music Editor's M4A export lost its last 23 to 70 ms on Android
- * 8.0 to 15, because the phone's AAC encoder keeps what is inside it when the sound ends
- * ([M4aEndsTest]). A video project's sound goes to the same kind of encoder through Media3's
- * Transformer, which may or may not see to that itself. Here a sound with a short loud burst at
- * its very start and very end is exported as a project's sound: one clip of a length that is no
- * whole number of the encoder's blocks, one of a length that is, and two clips joined.
+ * The end of a Video Editor export's sound is in the file. A video project's sound goes to the
+ * phone's AAC encoder through Media3's Transformer, and before Android 16 that encoder keeps
+ * what is still inside it when the sound ends: asked of every emulator with the sounds below,
+ * the burst at a sound's very end did not come back on Android 8.0 to 15, from one clip and
+ * from two joined. The remedy is the Music Editor's ([M4aEndsTest]): silence after the sound
+ * ([TailSilenceProcessor]).
+ *
+ * A sound with a short loud burst at its very start and very end is exported as a project's
+ * sound: one clip of a length that is no whole number of the encoder's blocks, one of a
+ * length that is, two clips joined, and a clip whose loudness was changed (which has a second
+ * processor before the silence).
  */
 @RunWith(AndroidJUnit4::class)
 class VideoSoundEndsTest {
@@ -36,6 +38,8 @@ class VideoSoundEndsTest {
     private val engine = ExportEngine(context)
     private val pcm = PcmStore(context)
     private val burst = 441
+
+    private class Case(val name: String, val clips: List<Clip>, val frames: Int)
 
     /** A sound that is silent but for a burst at its very start and very end. */
     private fun bursts(name: String, frames: Int, rate: Int): File {
@@ -50,30 +54,33 @@ class VideoSoundEndsTest {
     }
 
     @Test
-    fun whereAVideoExportsSoundBeginsAndEnds() = runBlocking {
+    fun theLastOfAVideoExportsSoundIsInTheFile() = runBlocking {
         pcm.clear()
         // Lengths that are whole milliseconds, so that a clip is the whole file to the frame.
         val odd = bursts("video-ends-odd.wav", 22_050, 44_100)
         val even = bursts("video-ends-even.wav", 24_576, 48_000)
         fun clip(id: String, file: File, ms: Long) = Clip(id, Uri.fromFile(file).toString(), file.name, ms, 0, ms)
         val cases = listOf(
-            Triple("one", listOf(clip("a", odd, 500)), 22_050),
-            Triple("even", listOf(clip("a", even, 512)), 24_576),
-            Triple("joined", listOf(clip("a", odd, 500), clip("b", odd, 500)), 44_100),
+            Case("one", listOf(clip("a", odd, 500)), 22_050),
+            Case("even", listOf(clip("a", even, 512)), 24_576),
+            Case("joined", listOf(clip("a", odd, 500), clip("b", odd, 500)), 44_100),
+            // Half as loud is still well over the mark a burst is known by.
+            Case("quieter", listOf(clip("a", odd, 500).copy(volume = 0.5f)), 22_050),
         )
-        val said = mutableListOf<String>()
-        for ((name, clips, frames) in cases) {
-            val project = Project("video-ends-test", "Ends", ProjectKind.VIDEO, 0, 0, clips = clips, output = ExportOutput.AUDIO_ONLY)
-            val output = TestMedia.scratch(context, "video-ends-$name.m4a")
+        // Every case is looked at before anything is said, so that one run says all of it.
+        val found = mutableListOf<String>()
+        val wrong = mutableListOf<String>()
+        for (case in cases) {
+            val project = Project("video-ends-test", "Ends", ProjectKind.VIDEO, 0, 0, clips = case.clips, output = ExportOutput.AUDIO_ONLY)
+            val output = TestMedia.scratch(context, "video-ends-${case.name}.m4a")
             val began = System.currentTimeMillis()
             val outcome = withTimeout(180_000) { engine.run(project, output) {} }
-            ExportEvidence.note(context, "video-ends-$name", outcome, began)
-            assertTrue("$name export: $outcome", outcome is ExportOutcome.Done)
-            val stated = TestMedia.describe(output).format("audio/")?.getLong(MediaFormat.KEY_DURATION)
+            ExportEvidence.note(context, "video-ends-${case.name}", outcome, began)
+            assertTrue("${case.name} export: $outcome", outcome is ExportOutcome.Done)
 
             val back = when (val result = pcm.open(Uri.fromFile(output).toString())) {
                 is DecodeResult.Ok -> result.audio
-                is DecodeResult.Failed -> throw AssertionError("$name: the export was not decoded: ${result.message}")
+                is DecodeResult.Failed -> throw AssertionError("${case.name}: the export was not decoded: ${result.message}")
             }
             val all = ShortArray((back.frames * back.channels).toInt())
             back.openSource().use { it.read(0, back.frames.toInt(), all) }
@@ -86,10 +93,21 @@ class VideoSoundEndsTest {
                 if (lastStart - at > 200) break
                 lastStart = at
             }
-            said += "$name in $frames at ${back.sampleRate}: out ${back.frames}, file says ${stated}us, loud from $first, last burst $lastStart..$last (whole: ${first + frames - burst}..${first + frames - 1})"
+            found += "${case.name} in ${case.frames}: out ${back.frames}, loud from $first, last burst $lastStart..$last"
+
+            // The start is late by what the encoder holds back at most (a file may say to leave that out).
+            if (first !in 0..2_048 + 64) wrong += "${case.name}: the sound begins at $first"
+            // The last burst begins and ends where the sound's length puts it, counted from the first one.
+            val wantedStart = first + case.frames - burst
+            val wantedEnd = first + case.frames - 1
+            if (lastStart !in wantedStart - 48..wantedStart + 48) wrong += "${case.name}: the last burst begins at $lastStart, not $wantedStart"
+            // A burst rings on a little in what an encoder makes of it.
+            if (last !in wantedEnd - 48..wantedEnd + 256) wrong += "${case.name}: the last burst ends at $last, not $wantedEnd"
+            // After the sound no more than the silence that was fed and what the encoder adds.
+            val after = back.frames - (first + case.frames)
+            if (after !in -64..M4A_TAIL_FRAMES + 2_048) wrong += "${case.name}: $after frames follow the sound's end"
         }
-        TestMedia.writeReport(context, "video-sound-ends.txt", said.joinToString("\n"))
-        // Not a judgement: the line is the finding, and a skipped test's reason is in every job's log.
-        assumeTrue("VIDEO SOUND ENDS " + said.joinToString(" | "), false)
+        TestMedia.writeReport(context, "video-sound-ends.txt", found.joinToString("\n"))
+        assertTrue("$wrong; $found", wrong.isEmpty())
     }
 }

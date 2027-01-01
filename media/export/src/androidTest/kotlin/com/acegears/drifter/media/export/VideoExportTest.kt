@@ -79,6 +79,8 @@ class VideoExportTest {
         // 700 ms was asked for; a cut lands on a frame, and a frame here is 33 ms.
         val length = picture.getLong(MediaFormat.KEY_DURATION)
         assertTrue("length $length", length in 600_000L..800_000L)
+        // The source has no sound, and the silence put after an export's sound must not make one.
+        assertNull("a video without sound got a sound track", TestMedia.describe(output).format("audio/"))
     }
 
     @Test

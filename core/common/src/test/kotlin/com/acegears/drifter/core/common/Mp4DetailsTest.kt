@@ -11,7 +11,6 @@ import org.junit.Test
 class Mp4DetailsTest {
     private fun ByteArray.at(index: Int) = this[index].toInt() and 0xFF
     private fun ByteArray.big(index: Int): Long = (0 until 4).fold(0L) { sum, i -> (sum shl 8) or at(index + i).toLong() }
-    private fun ByteArray.big8(index: Int): Long = (0 until 8).fold(0L) { sum, i -> (sum shl 8) or at(index + i).toLong() }
     private fun ByteArray.text(from: Int, length: Int) = String(this, from, length, Charsets.ISO_8859_1)
 
     private fun number(value: Long, bytes: Int = 4) = ByteArray(bytes) { (value shr (8 * (bytes - 1 - it))).toByte() }
@@ -167,95 +166,6 @@ class Mp4DetailsTest {
     @Test fun withNothingToSayTheIndexIsLeftAsItIs() {
         val index = box("moov", description + track(places(1_000)))
         assertSame(index, Mp4Details.index(index, SoundTags(), soundFollows = true))
-    }
-
-    // ---- where the sound begins and ends
-
-    /** A heading with its times in four bytes (version 0) or eight (version 1): made, changed, then [fields]. */
-    private fun timed(kind: String, version: Int, fields: (wide: Boolean) -> ByteArray): ByteArray {
-        val wide = version == 1
-        return box(kind, byteArrayOf(version.toByte(), 0, 0, 0) + ByteArray(if (wide) 16 else 8) + fields(wide))
-    }
-
-    private fun film(version: Int, timescale: Long, length: Long) =
-        timed("mvhd", version) { wide -> number(timescale) + number(length, if (wide) 8 else 4) + ByteArray(80) }
-
-    private fun trackHeading(version: Int, length: Long) =
-        timed("tkhd", version) { wide -> number(1) + number(0) + number(length, if (wide) 8 else 4) + ByteArray(60) }
-
-    private fun media(version: Int, timescale: Long, length: Long) =
-        timed("mdhd", version) { wide -> number(timescale) + number(length, if (wide) 8 else 4) + ByteArray(4) }
-
-    private fun soundTrack(version: Int, table: ByteArray, edits: ByteArray = ByteArray(0)) = box(
-        "trak",
-        trackHeading(version, 700) + edits + box("mdia", media(version, 44_100, 30_720) + box("minf", box("stbl", table))),
-    )
-
-    @Test fun aSoundTracksEditsSayWhereTheSoundBeginsAndHowLongItIs() {
-        for (version in 0..1) {
-            val other = box("meta", ByteArray(20) { 7 })
-            val index = box("moov", film(version, 1_000, 700) + other + soundTrack(version, places(100, 2_000)))
-            val made = Mp4Details.trimmed(index, skipFrames = 2_048, soundFrames = 22_050, sampleRate = 44_100, soundFollows = false)!!
-            val parts = inside(made)
-            assertEquals(listOf("mvhd", "meta", "trak"), parts.map { it.first })
-            // The whole is as long as the sound: half a second in the index's thousandths.
-            assertArrayEquals(film(version, 1_000, 500), parts[0].second)
-            assertArrayEquals(other, parts[1].second)
-            val track = inside(parts[2].second)
-            assertEquals(listOf("tkhd", "edts", "mdia"), track.map { it.first })
-            assertArrayEquals(trackHeading(version, 500), track[0].second)
-            // The sound itself is not touched: its own length still counts everything the encoder made.
-            assertArrayEquals(box("mdia", media(version, 44_100, 30_720) + box("minf", box("stbl", places(100, 2_000)))), track[2].second)
-            val (kind, list) = inside(track[1].second).single()
-            assertEquals("elst", kind)
-            // One stretch: so long (in the index's units), from there (in the sound's), at its own speed.
-            assertArrayEquals(number(0) + number(1) + number(500) + number(2_048) + number(1, 2) + number(0, 2), list.copyOfRange(8, list.size))
-        }
-    }
-
-    @Test fun editsThatWereThereAreReplacedAndAnIndexAheadOfItsSoundMovesItsPlaces() {
-        val old = box("edts", box("elst", ByteArray(40)))
-        val index = box("moov", film(0, 1_000, 700) + soundTrack(0, places(1_000), old))
-        val made = Mp4Details.trimmed(index, 2_048, 22_050, 44_100, soundFollows = true)!!
-        val track = inside(inside(made)[1].second)
-        assertEquals(listOf("tkhd", "edts", "mdia"), track.map { it.first })
-        assertEquals(36, track[1].second.size)
-        val moved = 1_000L + made.size - index.size
-        assertArrayEquals(box("mdia", media(0, 44_100, 30_720) + box("minf", box("stbl", places(moved)))), track[2].second)
-        // Behind its sound nothing is moved.
-        val behind = Mp4Details.trimmed(index, 2_048, 22_050, 44_100, soundFollows = false)!!
-        assertArrayEquals(box("mdia", media(0, 44_100, 30_720) + box("minf", box("stbl", places(1_000)))), inside(inside(behind)[1].second)[2].second)
-    }
-
-    @Test fun aLengthIsSaidToTheNearestOfTheIndexsUnitsAndAStartOnlyExactly() {
-        // 22 051 frames are 500.02 thousandths: 500. At the sound's own count of frames a start is always exact.
-        val index = box("moov", film(0, 1_000, 700) + soundTrack(0, places(1)))
-        val list = inside(inside(inside(Mp4Details.trimmed(index, 2_048, 22_051, 44_100, false)!!)[1].second)[1].second).single().second
-        assertArrayEquals(number(500) + number(2_048), list.copyOfRange(16, 24))
-        // A sound counted in other units than its frames: a start that is no whole number of them is refused.
-        val coarse = box("moov", film(0, 1_000, 700) + box("trak", trackHeading(0, 700) + box("mdia", media(0, 1_000, 700) + box("minf", box("stbl", places(1))))))
-        assertNull(Mp4Details.trimmed(coarse, 2_048, 22_050, 44_100, false))
-        // 441 frames are exactly ten of its thousandths.
-        assertNotNull(Mp4Details.trimmed(coarse, 441, 22_050, 44_100, false))
-    }
-
-    @Test fun anIndexThatIsNotOneSoundsIsNotTrimmed() {
-        val track = soundTrack(0, places(1))
-        assertNotNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + track), 2_048, 22_050, 44_100, false))
-        // No track, two tracks, no description of the whole, a track without its headings, and nonsense.
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700)), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + track + track), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", track), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + box("trak", box("mdia", media(0, 44_100, 1)))), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + box("trak", trackHeading(0, 700))), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 0, 700) + track), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(2, 1_000, 700) + track), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("free", film(0, 1_000, 700) + track), 2_048, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(ByteArray(5), 2_048, 22_050, 44_100, false))
-        // Nothing to skip and nothing to say, or figures that cannot be.
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + track), -1, 22_050, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + track), 2_048, 0, 44_100, false))
-        assertNull(Mp4Details.trimmed(box("moov", film(0, 1_000, 700) + track), 2_048, 22_050, 0, false))
     }
 
     @Test fun anIndexThatCannotBeReadIsRefused() {

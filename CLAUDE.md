@@ -97,7 +97,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion`, `LevelMeter` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `BookmarkRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `PauseFadePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `FlacDetails`, `M4aDetails`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `TailSilenceProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `FlacDetails`, `M4aDetails`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, bookmarks, equalizer, lyrics, `TrackEditDialog` |
 | `:feature:settings` | Android lib | Settings screen, its rows put together with the words each is found by (`SettingsList`), its search |
@@ -662,30 +662,46 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   sound's length puts it and that no more than the silence and two blocks follow:
   passed on all eleven emulators (run of 3d257d6). The exports list and
   the project still say the sound's own length.
-  **A Video Editor export's sound loses its end the same way, and that is not
-  mended yet.** Its sound goes to the same encoder through Media3's Transformer,
+  **A Video Editor export's sound lost its end the same way, and is mended the
+  same way.** Its sound goes to the same encoder through Media3's Transformer,
   not through `writeM4a`. Asked of every emulator with the same bursts as a
-  project's sound (`VideoSoundEndsTest`, a question; run of 0c595cb): on Android
-  8.0 to 15 the last burst did not come back, from one clip of either length and
-  from two clips joined; on 16 and 17 it did. (From Android 11 such a file says
-  1600 frames of the start are the encoder's, and a decoder drops them.) The
-  remedy is the same silence, and where it can go is read in Media3 1.11.2's
-  source: the sound of a whole composition passes through the composition's own
-  audio processors last, and the graph ends only when they have ended
-  (`AudioGraph`), so a processor there that gives silence when the end is
-  signalled reaches the encoder. A single clip that Transformer copies without
-  encoding must not be given one (any processor makes it encode).
-  **Saying in the file where the sound is: built as rules, not used yet.**
-  `Mp4Details.trimmed` (pure, tested) gives a file's one track a list of edits
-  (leave out so many frames, then so long) and sets the lengths the index states
-  to the sound's; `M4aDetails.trim` does it to a file. ffmpeg then begins at the
-  very frame (and ends with the block the sound's end lies in) and ffprobe says
-  the sound's length (`tools/check-mp3.sh`). What Android's extractor, its
-  library's reader and a decoder make of such a file is being asked of every
-  emulator (`M4aEditsTest`, a question). **It is wired in only after that, and
-  only where the encoder is one whose lateness is known** (Android's own software
-  encoder: 2048 frames, measured on every emulator): a wrong figure would cut
-  real sound.
+  project's sound (run of 0c595cb): on Android 8.0 to 15 the last burst did not
+  come back, from one clip of either length and from two clips joined; on 16
+  and 17 it did. (From Android 11 such a file says 1600 frames of the start are
+  the encoder's, and a decoder drops them.) `TailSilenceProcessor` hands on the
+  sound it is given and, when that has ended, `M4A_TAIL_FRAMES` of silence.
+  Where it goes was read in Media3 1.11.2's source: joined clips get it once,
+  through the composition's own audio processors, which the mixed sound passes
+  last and whose end is the sound's end (`AudioGraph`); one clip, which is
+  handed to Transformer by itself and so has no composition of ours, carries it
+  last among its own processors, whose last output is taken up before the clip
+  counts as ended (`AudioGraphInput`). **Two things Media3's pipeline does that
+  the processor is written for:** it says "the end" on every pass, not once;
+  and it may say it while the last sound handed out has not been read yet, and
+  the base class would write the silence into that very buffer. The silence is
+  therefore a buffer of its own, given once (`TailSilenceProcessorTest`). Never
+  in the preview, and a clip without sound gets no sound track from it. The
+  price: a video file's sound is up to 0.1 s longer than its picture.
+  `VideoSoundEndsTest` asserts, for one clip of each length, two joined and one
+  made quieter (a second processor before the silence), that the last burst
+  lies where the sound's length puts it: **in that form it has not run yet.**
+  **A file does not say where its sound is, and must not.** Rules and a writer
+  for a list of edits in the track (leave out so many frames, then so long; in
+  the history at 2b6cb95: `Mp4Details.trimmed`, `M4aDetails.trim`) were built
+  and asked of every emulator before anything used them (`M4aEditsTest`, a
+  question; run of 2b6cb95). ffmpeg and ffprobe read such a file rightly. On
+  Android 10 to 15 and 17 the extractor then names the encoder's 2048 frames
+  and the padding, and a decoder gives exactly the sound (22 050 frames of
+  22 050; 30 000 of 30 001); Android 8.0 takes no notice of the edits. **On
+  Android 16 the extractor names too much padding, by the sound's last part
+  block (546 of 22 050 frames, 12 ms; 305 of 30 001), and the sound's end is
+  cut off again; on Android 9 Drifter's decoder got no sound at all** (almost
+  certainly out of the file with the edits: the same export without them
+  decodes there in the same run). A file is played on other phones than the
+  one that made it, so there is no Android on which writing the edits is safe.
+  **Do not write a list of edits into an M4A file.** The code was taken out
+  again. The price: a player plays the silences (46 ms before the sound, up to
+  0.12 s after it).
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to
   the mean level with a line at the peak, on a scale of even steps in decibels from
   -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
@@ -823,7 +839,12 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
 - Export: `ExportEngine` gives every clip of a joined project (or of one with a chosen
   shape) `Presentation.createForWidthAndHeight(canvas, LAYOUT_SCALE_TO_FIT)`. One clip is
   handed to Transformer by itself (`start(EditedMediaItem, path)`): its own tracks decide
-  what the file holds and, untouched, it can be copied without re-encoding. Several clips
+  what the file holds. **Every export encodes picture and sound anew, also where
+  nothing was changed:** a bit rate is always asked for, and that alone makes
+  Transformer encode (read in Media3 1.11.2: `DefaultEncoderFactory.audioNeedsEncoding`,
+  `videoNeedsEncoding`). Until 2027-01-01 comments and documents said an untouched clip
+  is copied without re-encoding; that was never measured and the source says
+  otherwise. The sound is followed by silence for the encoder's sake (§12). Several clips
   are an `EditedMediaItemSequence` whose track types are stated (sound and picture, or one
   of them), which is what makes a muted clip or a file without sound into silence; a
   muted clip in a sound-only export is a gap; HDR is tone-mapped to SDR when joining (API
@@ -1692,7 +1713,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (673 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 140
 instrumentation tests pass (102 on Android 9 and 98 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
@@ -1783,6 +1804,8 @@ See `documentation/known-limitations.md`.
 | An MP3's details in plain English letters are an ID3 tag of version 2.3, a byte a letter; any other letter makes the tag version 2.4 in UTF-8 | Android is where these files are first listed, and its reader guesses at the alphabet of a 2.3 tag: two bytes a letter, the valid form, came back wrong on every Android from 8.0 to 17 for a single accented word, and UTF-8 in a 2.4 tag right for every set of words tried. Plain letters stay in the oldest form because nothing in them can be guessed wrong. The price: two forms, and a player that knows only 2.3 shows nothing for the second |
 | Details are put into an M4A file's index after the phone's writer has finished, and a file that is not understood is left alone | The writer has no place for them, and its file is the sound that was asked for: a title must never cost the export. The index is small and the rest is copied as it is. The price: the working file is written once more, and on a phone whose writer lays files out another way the details are missing, which the export's row says |
 | Silence is fed to the AAC encoder after a sound's end, always | Before Android 16 the phone's encoder keeps the last 23 to 70 ms of a sound to itself, and a sound's end matters more than a file that is exact in length. Always, not by Android version: the encoder is the phone's, and a test on every emulator says the silence harms none. The price: up to 0.12 s of silence at the end of an M4A file |
+| No list of edits in an M4A file, though it would let players skip the encoder's silences | Measured on every emulator: Android 16 cuts the sound's last part block of such a file, and on Android 9 no sound came out of one at all; a file is played on other phones than the one that made it, so no Android is safe to write it on. The price: 46 ms of silence before the sound and up to 0.12 s after it are played |
+| The silence after a video export's sound is one processor in two places: last among one clip's own processors, and among the composition's for joined clips | One clip is handed to Transformer by itself, so that its own tracks decide what the file holds, which leaves no composition of ours to carry the silence; joined clips must get it once, after the last. The price: two places to keep in step with how Transformer is started, and a video file whose sound is up to 0.1 s longer than its picture |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1891,10 +1914,11 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    partial media access on Android 14+.
 7. Phase 8 leftovers: project thumbnails; multi-clip projects on screen; audio-file
    conversion and more output formats (with phase 9); exact bitrate/frame-rate fields;
-   resuming an interrupted export.
+   resuming an interrupted export; copying a clip without re-encoding where nothing
+   is changed (every export encodes anew, §13).
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); an M4A file that says where its sound begins and ends, so that players skip the encoder's silences (the sound's end itself is now in the file, §12); M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); (an M4A file that says where its sound begins and ends was tried and dropped: Android 16 and 9 mishandle one, §12); M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,
