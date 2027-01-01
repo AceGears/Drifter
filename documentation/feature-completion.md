@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (657 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (669 tests)` on 2027-01-01 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -382,8 +382,9 @@ gaps are named below.
 | Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests. Emulator: SoundExportTest; WAV through the screen | Verified on an emulator: WAV sample-exact, M4A reopened as AAC with the right rate, channels and length |
 | Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14); Android 8–9 unverified |
 | Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — | Unverified |
-| A title, an artist and an album written into an exported MP3, FLAC or WAV file, asked for in the export dialog and kept with the project | Implemented, builds | 8 unit tests; ffprobe reads them back from all three kinds (`tools/check-mp3.sh`). An emulator test is written (SoundExportTest: Android's own reader, and the sound to the sample) and has not run yet | Verified as bytes and by another program's reader; on Android not yet. Not in M4A files |
-| OGG output; sample-rate or channel conversion; bit depth; a cover picture, year, genre or track number in the output; details in M4A files | Pending (FLAC and MP3: stage C2 below) | — | — |
+| A title, an artist and an album written into an exported MP3, FLAC or WAV file, asked for in the export dialog and kept with the project | Implemented, builds. An MP3's tag is ID3 2.3 for plain English letters and 2.4 in UTF-8 for any other: the first form (2.3, two bytes a letter) was read wrongly by Android itself, "Björk" alone on every version from 8.0 to 17 | 9 unit tests; ffprobe reads them back from all three kinds (`tools/check-mp3.sh`). Emulator: SoundExportTest passed on Android 9 to 17 with the first form and failed on 8.0; the form now written came back right for six sets of words on all eleven emulators when the test made it itself. SoundDetailsReadTest (seven sets of words through the export, MP3 and FLAC) is written and has not run yet | Verified as bytes and by another program's reader; on Android the form is verified, the export of it not yet. Not in M4A files |
+| OGG output; sample-rate or channel conversion; bit depth; a cover picture, year, genre or track number in the output | Pending (FLAC and MP3: stage C2 below) | — | — |
+| A title, an artist and an album in an exported M4A file | Partial: the rules (`Mp4Details`) and the writer (`M4aDetails`) exist; the export does not use them yet and the dialog still says an M4A file carries none | 11 unit tests; ffprobe reads them from both layouts the phone's writer uses, sound unchanged. An emulator test is written and has not run yet | Unverified on Android |
 
 ### Voice recorder (spec §6.4)
 

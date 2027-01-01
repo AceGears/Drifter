@@ -79,6 +79,10 @@ if [ -z "${ONLY:-}" ] || [ "${ONLY:-}" = "details" ]; then
     -cp "$STDLIB:$OUT/main" -d "$WORK/classes" "$ROOT/tools/mp3check/TagCheck.kt" 2>&1 | grep -v -e '^Picked up' -e 'warning: unable to find kotlin-' || true
   mkdir -p "$WORK/details"
   ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=440:duration=1" -metadata title="ffmpeg's own" "$WORK/details/in.flac"
+  # Two M4A files of ffmpeg's, as the phone's writer leaves one (the index behind the sound) and as one made
+  # for the web is (the index ahead): Drifter's code puts the details into each one's index.
+  ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=440:duration=1" -c:a aac -b:a 128k -movflags -faststart -f mp4 "$WORK/details/last.m4a"
+  ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=440:duration=1" -c:a aac -b:a 128k -movflags +faststart -f mp4 "$WORK/details/first.m4a"
   java -cp "$STDLIB:$OUT/main:$WORK/classes" TagCheckKt "$WORK/details" 2>&1 | grep -v '^Picked up' || true
   for kind in mp3 wav flac; do
     file="$WORK/details/tagged.$kind"
@@ -90,8 +94,33 @@ if [ -z "${ONLY:-}" ] || [ "${ONLY:-}" = "details" ]; then
       echo "FAILED details in a $kind file: read back \"$read_back\" $complaint"; failed=1
     fi
   done
+  # An MP3's tag in plain letters (version 2.3) and one whose title is as long as a detail can be.
+  long_title="$(printf '歌%.0s' $(seq 1 120))"
+  for pair in "plain|TAG:album=First;TAG:artist=Ana;TAG:title=Morning song;" "long|TAG:title=$long_title;"; do
+    which="${pair%%|*}"; wanted="${pair#*|}"
+    file="$WORK/details/tagged-$which.mp3"
+    read_back="$(ffprobe -v error -show_entries format_tags=title,artist,album -of default=noprint_wrappers=1 "$file" 2>&1 | sort | tr '\n' ';')"
+    complaint="$(ffmpeg -v warning -nostdin -y -i "$file" -f s16le -acodec pcm_s16le "$WORK/details/mp3-$which.dec" 2>&1 | grep -v -e 'Estimating duration' || true)"
+    version="$(head -c 4 "$file" | tail -c 1 | od -An -tu1 | tr -d ' ')"
+    if [ "$read_back" = "$wanted" ] && [ -z "$complaint" ] && cmp -s "$WORK/details/mp3-$which.dec" "$WORK/details/mp3.dec"; then
+      echo "ok     details in an mp3 file, $which (ID3 2.$version): read back rightly; the sound is the same"
+    else
+      echo "FAILED details in an mp3 file, $which (ID3 2.$version): read back \"$read_back\" $complaint"; failed=1
+    fi
+  done
   # The FLAC file's sound is what it was before it was given its details.
   ffmpeg -v error -nostdin -y -i "$WORK/details/in.flac" -f s16le -acodec pcm_s16le "$WORK/details/in.dec"
   if cmp -s "$WORK/details/in.dec" "$WORK/details/flac.dec"; then echo "ok     the FLAC file's sound is unchanged"; else echo "FAILED the FLAC file's sound changed"; failed=1; fi
+  for place in last first; do
+    file="$WORK/details/tagged-$place.m4a"
+    read_back="$(ffprobe -v error -show_entries format_tags=title,artist,album -of default=noprint_wrappers=1 "$file" 2>&1 | sort | tr '\n' ';')"
+    complaint="$(ffmpeg -v warning -nostdin -y -i "$file" -f s16le -acodec pcm_s16le "$WORK/details/m4a-$place.dec" 2>&1 || true)"
+    ffmpeg -v error -nostdin -y -i "$WORK/details/$place.m4a" -f s16le -acodec pcm_s16le "$WORK/details/m4a-$place-in.dec"
+    if [ "$read_back" = "TAG:album=夜の歌;TAG:artist=Ana Café;TAG:title=Morning song;" ] && [ -z "$complaint" ] && cmp -s "$WORK/details/m4a-$place.dec" "$WORK/details/m4a-$place-in.dec" && [ -s "$WORK/details/m4a-$place.dec" ]; then
+      echo "ok     details in an m4a file with its index $place: $read_back; the sound is unchanged"
+    else
+      echo "FAILED details in an m4a file with its index $place: read back \"$read_back\" $complaint"; failed=1
+    fi
+  done
 fi
 exit $failed

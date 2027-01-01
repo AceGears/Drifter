@@ -1,0 +1,84 @@
+package com.acegears.drifter.media.export
+
+import com.acegears.drifter.core.common.Mp4Box
+import com.acegears.drifter.core.common.Mp4Details
+import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundTags
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.RandomAccessFile
+
+/**
+ * Puts a sound's details into an M4A file Drifter has just written. The phone's own writer
+ * of such files has no place for them, so they go in afterwards: the file's outermost boxes
+ * are read, its index is given the details ([Mp4Details.index]), and the file is written
+ * anew with the new index where the old one was and everything else as it is. Only ever a
+ * file of Drifter's own making, in its working folder.
+ *
+ * A file laid out in a way this does not understand is left exactly as the writer made it:
+ * the sound matters more than its title.
+ */
+internal object M4aDetails {
+    /** An index longer than this is not read into memory: half an hour of sound has one of a third of a megabyte. */
+    private const val MOST_INDEX = 32L shl 20
+
+    /** True when the file now carries [tags] (or there was nothing to say); false when it was left as it was. */
+    fun write(file: File, tags: SoundTags): Boolean {
+        if (SoundTagWriter.tidy(tags).isEmpty) return true
+        val length = file.length()
+        val (place, index) = RandomAccessFile(file, "r").use { access ->
+            val top = ArrayList<Mp4Box>()
+            var at = 0L
+            while (at < length) {
+                val sixteen = ByteArray(minOf(16L, length - at).toInt())
+                access.seek(at)
+                access.readFully(sixteen)
+                val box = Mp4Details.heading(sixteen, length - at, at) ?: return false
+                top += box
+                at += box.size
+            }
+            val plan = Mp4Details.plan(top) ?: return false
+            if (plan.index.size > MOST_INDEX) return false
+            val old = ByteArray(plan.index.size.toInt())
+            access.seek(plan.index.at)
+            access.readFully(old)
+            plan.index to (Mp4Details.index(old, tags, plan.soundFollows) ?: return false)
+        }
+        val tagged = File(file.parentFile, file.name + ".details")
+        try {
+            BufferedOutputStream(FileOutputStream(tagged), 1 shl 16).use { out ->
+                FileInputStream(file).use { input ->
+                    copy(input, out, place.at)
+                    out.write(index)
+                    var skipped = 0L
+                    while (skipped < place.size) {
+                        val step = input.skip(place.size - skipped)
+                        if (step <= 0) throw IOException("The M4A file ended inside its index")
+                        skipped += step
+                    }
+                    input.copyTo(out, 1 shl 16)
+                }
+            }
+            if (!file.delete() || !tagged.renameTo(file)) throw IOException("The M4A file with its details could not take the place of the one without")
+        } finally {
+            tagged.delete()
+        }
+        return true
+    }
+
+    private fun copy(input: InputStream, out: OutputStream, bytes: Long) {
+        val buffer = ByteArray(1 shl 16)
+        var left = bytes
+        while (left > 0) {
+            val got = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+            if (got < 0) throw IOException("The M4A file ended before its index")
+            out.write(buffer, 0, got)
+            left -= got
+        }
+    }
+}

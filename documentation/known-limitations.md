@@ -284,7 +284,9 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   an artist and an album are written into MP3, FLAC and WAV files; an M4A file carries none
   (Android's own writer of such files has no place for them), and no file is given a cover
   picture, a year, a genre or a track number. Android does not read a WAV file's details;
-  other programs do. If the phone's encoder refuses a sound, the export fails and
+  other programs do. An MP3 whose details have any letter beyond plain English carries
+  them as an ID3 tag of version 2.4, because Android misreads the older form; a player
+  that knows only version 2.3 shows no details for such a file. If the phone's encoder refuses a sound, the export fails and
   suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused

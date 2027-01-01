@@ -12,7 +12,7 @@ data class SoundTags(val title: String = "", val artist: String = "", val album:
 
 /**
  * The bytes that carry [SoundTags] in each kind of file Drifter writes itself: a tag in front
- * of an MP3's sound (ID3, version 2.3, the one every player reads), a block of comments in a
+ * of an MP3's sound (ID3), a block of comments in a
  * FLAC file's opening, and a list of facts after a WAV file's sound. An M4A file is put
  * together by the phone's own writer, which has no place for them.
  */
@@ -39,28 +39,39 @@ object SoundTagWriter {
     /** Whether a file of this kind is written with its details in it. */
     fun carries(format: AudioFormat): Boolean = format != AudioFormat.M4A
 
-    /** The tag that goes in front of an MP3 file's sound; nothing when there is nothing to say. */
+    /**
+     * The tag that goes in front of an MP3 file's sound; nothing when there is nothing to say.
+     *
+     * Details in plain English letters make a tag of version 2.3 with a byte a letter: the form
+     * the oldest players read, with nothing in it to guess at. Any other letter makes the whole
+     * tag one of version 2.4 in UTF-8. Version 2.3 has a valid form for such letters too (two
+     * bytes each), and Android reads it wrongly: it narrows a detail whose letters each fit a
+     * byte and then guesses one alphabet for title, artist and album together. Asked on every
+     * emulator from Android 8.0 to 17, "Björk" alone came back as "Bj" and a Chinese letter on
+     * all of them, and UTF-8 in a 2.4 tag came back right for every set of words tried.
+     */
     fun id3(tags: SoundTags): ByteArray {
         val tidy = tidy(tags)
+        val details = listOf("TIT2" to tidy.title, "TPE1" to tidy.artist, "TALB" to tidy.album).filter { it.second.isNotEmpty() }
+        if (details.isEmpty()) return ByteArray(0)
+        val plain = details.all { (_, text) -> text.all { it.code < 0x80 } }
         val frames = ByteArrayOutputStream()
-        for ((name, text) in listOf("TIT2" to tidy.title, "TPE1" to tidy.artist, "TALB" to tidy.album)) {
-            if (text.isEmpty()) continue
-            // One byte a letter for plain English letters and signs; otherwise two, after a mark that says which
-            // byte comes first. Accented letters could be said in one byte too, but players guess at which
-            // alphabet such bytes are in, and two bytes leave nothing to guess.
-            val plain = text.all { it.code < 0x80 }
-            val letters = if (plain) text.toByteArray(Charsets.ISO_8859_1) else byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+        for ((name, text) in details) {
+            // A byte that says how the letters are written (0: a byte each; 3: UTF-8), then the letters.
+            val letters = if (plain) text.toByteArray(Charsets.ISO_8859_1) else text.toByteArray(Charsets.UTF_8)
             frames.write(name.toByteArray(Charsets.US_ASCII))
-            frames.write(bigEndian(letters.size + 1, 4))
-            frames.write(byteArrayOf(0, 0, if (plain) 0 else 1))
+            // Version 2.3 says a frame's length plainly; 2.4 seven bits to a byte.
+            frames.write(if (plain) bigEndian(letters.size + 1, 4) else sevens(letters.size + 1))
+            frames.write(byteArrayOf(0, 0, if (plain) 0 else 3))
             frames.write(letters)
         }
-        if (frames.size() == 0) return ByteArray(0)
-        val size = frames.size()
-        // The length is written seven bits to a byte, so that no byte of it can be taken for the start of sound.
-        val heading = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), 3, 0, 0, (size shr 21 and 0x7F).toByte(), (size shr 14 and 0x7F).toByte(), (size shr 7 and 0x7F).toByte(), (size and 0x7F).toByte())
-        return heading + frames.toByteArray()
+        // The tag's own length is seven bits to a byte in both versions, so that no byte of it can be
+        // taken for the start of sound. Neither can a letter: UTF-8 has no byte of all ones.
+        val heading = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte(), if (plain) 3 else 4, 0, 0)
+        return heading + sevens(frames.size()) + frames.toByteArray()
     }
+
+    private fun sevens(value: Int) = ByteArray(4) { (value shr (7 * (3 - it)) and 0x7F).toByte() }
 
     /**
      * How many bytes at the front of a FLAC file are its opening: the four letters and the

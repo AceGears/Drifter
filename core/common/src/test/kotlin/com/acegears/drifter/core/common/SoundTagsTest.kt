@@ -30,10 +30,10 @@ class SoundTagsTest {
 
     // ---- MP3: an ID3 tag in front of the sound
 
-    /** The frames of a tag as name to bytes, after checking its heading. */
-    private fun frames(tag: ByteArray): Map<String, ByteArray> {
+    /** The frames of a tag of [version] as name to bytes, after checking its heading. */
+    private fun frames(tag: ByteArray, version: Int): Map<String, ByteArray> {
         assertEquals("ID3", tag.text(0, 3))
-        assertEquals(3, tag.at(3))
+        assertEquals(version, tag.at(3))
         assertEquals(0, tag.at(4))
         assertEquals(0, tag.at(5))
         // The length after the heading, seven bits to a byte so that no byte looks like the start of sound.
@@ -44,7 +44,13 @@ class SoundTagsTest {
         var at = 10
         while (at < tag.size) {
             val name = tag.text(at, 4)
-            val size = tag.big(at + 4, 4)
+            // Version 2.3 says a frame's length plainly; 2.4 seven bits to a byte, like the tag's own.
+            val size = if (version == 3) {
+                tag.big(at + 4, 4)
+            } else {
+                for (i in 4..7) assertTrue(tag.at(at + i) < 0x80)
+                (tag.at(at + 4) shl 21) or (tag.at(at + 5) shl 14) or (tag.at(at + 6) shl 7) or tag.at(at + 7)
+            }
             assertEquals(0, tag.big(at + 8, 2))
             found[name] = tag.copyOfRange(at + 10, at + 10 + size)
             at += 10 + size
@@ -53,8 +59,9 @@ class SoundTagsTest {
         return found
     }
 
-    @Test fun anMp3sDetailsAreAnId3TagOfPlainLetters() {
-        val frames = frames(SoundTagWriter.id3(SoundTags("Morning", "Ana Cafe", "First")))
+    @Test fun anMp3sDetailsInPlainLettersAreATagOfTheKindEveryPlayerReads() {
+        // Version 2.3, a byte a letter: the oldest form still in use, and nothing in it for a player to guess at.
+        val frames = frames(SoundTagWriter.id3(SoundTags("Morning", "Ana Cafe", "First")), version = 3)
         assertEquals(listOf("TIT2", "TPE1", "TALB"), frames.keys.toList())
         // A byte that says "one byte a letter", then the letters.
         assertEquals(0, frames.getValue("TIT2")[0].toInt())
@@ -63,28 +70,49 @@ class SoundTagsTest {
         assertEquals("First", frames.getValue("TALB").text(1, 5))
     }
 
-    @Test fun lettersOutsideThePlainOnesAreWrittenTwoBytesEach() {
-        val frames = frames(SoundTagWriter.id3(SoundTags(title = "夜の歌 ♪", artist = "Ana Café")))
-        assertEquals(listOf("TIT2", "TPE1"), frames.keys.toList())
-        // Also a letter with an accent, which one byte could say: players guess at which alphabet such bytes are in.
-        val artist = frames.getValue("TPE1")
-        assertEquals(1, artist[0].toInt())
-        assertEquals("Ana Café", String(artist, 3, artist.size - 3, Charsets.UTF_16LE))
-        val title = frames.getValue("TIT2")
-        // A byte that says "two bytes a letter", the mark that says which byte comes first, then the letters.
-        assertEquals(1, title[0].toInt())
-        assertEquals(0xFF, title.at(1))
-        assertEquals(0xFE, title.at(2))
-        assertEquals("夜の歌 ♪", String(title, 3, title.size - 3, Charsets.UTF_16LE))
+    @Test fun anyLetterOutsideThePlainOnesMakesTheTagOneOfTheNewerKindInUtf8() {
+        // Version 2.4 with UTF-8 is what Android reads rightly. Two bytes a letter in a 2.3 tag, which is as
+        // valid, it narrows to one byte where it can and then guesses an alphabet for all details together:
+        // "Björk" alone came back as "Bj" and a Chinese letter on every Android from 8.0 to 17.
+        for (tags in listOf(
+            SoundTags(title = "夜の歌 ♪", artist = "Ana Café", album = "Plain"),
+            SoundTags(title = "Björk"),
+            SoundTags(title = "Plain", album = "José"),
+        )) {
+            val frames = frames(SoundTagWriter.id3(tags), version = 4)
+            val given = listOf("TIT2" to tags.title, "TPE1" to tags.artist, "TALB" to tags.album).filter { it.second.isNotEmpty() }
+            assertEquals(given.map { it.first }, frames.keys.toList())
+            for ((name, text) in given) {
+                val frame = frames.getValue(name)
+                // A byte that says "UTF-8", then the letters and nothing after them; also for a detail in plain letters.
+                assertEquals(3, frame[0].toInt())
+                assertEquals(text, String(frame, 1, frame.size - 1, Charsets.UTF_8))
+            }
+        }
+    }
+
+    @Test fun aLongDetailsLengthIsSaidSevenBitsToAByte() {
+        val long = "歌".repeat(SoundTagWriter.MAX_LENGTH)
+        val tag = SoundTagWriter.id3(SoundTags(title = long))
+        // 361 bytes: 0, 0, 2, 105 in sevens. Said plainly (0, 0, 1, 105) a player would take it for 233.
+        assertArrayEquals(byteArrayOf(0, 0, 2, 105), tag.copyOfRange(14, 18))
+        val frame = frames(tag, version = 4).getValue("TIT2")
+        assertEquals(1 + 3 * SoundTagWriter.MAX_LENGTH, frame.size)
+        assertEquals(long, String(frame, 1, frame.size - 1, Charsets.UTF_8))
     }
 
     @Test fun nothingToSayIsNoTagAndWhatIsEmptyIsLeftOut() {
         assertEquals(0, SoundTagWriter.id3(SoundTags()).size)
         assertEquals(0, SoundTagWriter.id3(SoundTags("  ", "\n", "")).size)
-        assertEquals(listOf("TPE1"), frames(SoundTagWriter.id3(SoundTags(artist = "Someone"))).keys.toList())
-        // Nothing in a tag can be taken for the start of an MP3 frame: no byte of all ones.
-        val tag = SoundTagWriter.id3(SoundTags("Title", "Artist", "Album"))
-        assertFalse(tag.any { it == 0xFF.toByte() })
+        assertEquals(listOf("TPE1"), frames(SoundTagWriter.id3(SoundTags(artist = "Someone")), version = 3).keys.toList())
+        // Nothing in a tag can be taken for the start of an MP3 frame: no byte of all ones, whatever the letters.
+        for (tags in listOf(
+            SoundTags("Title", "Artist", "Album"),
+            SoundTags("ÿ \u00FF", "夜の歌", "\uD83C\uDFB5 Łódź"),
+            SoundTags(title = "ÿ".repeat(SoundTagWriter.MAX_LENGTH)),
+        )) {
+            assertFalse(SoundTagWriter.id3(tags).any { it == 0xFF.toByte() })
+        }
     }
 
     // ---- FLAC: a block of comments after the stream's description
