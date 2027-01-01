@@ -31,7 +31,7 @@ there asserts it, on Android's own software codecs and a generic device, not on 
 
 ## Verified by tests
 
-`tools/verify-pure.sh` → `OK (649 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
+`tools/verify-pure.sh` → `OK (657 tests)` on 2026-12-31 (Kotlin 2.0.21); the same tests run
 under Gradle with Kotlin 2.2.20 in CI on every push.
 
 | Logic | Tests |
@@ -382,7 +382,8 @@ gaps are named below.
 | Export the edit as M4A (AAC, 96–320 kbit/s) or WAV (16-bit) | Implemented, builds: runs in the export queue and service, with progress, cancel and history | WAV header and exact size: unit tests. Emulator: SoundExportTest; WAV through the screen | Verified on an emulator: WAV sample-exact, M4A reopened as AAC with the right rate, channels and length |
 | Saved as a new file in Music/Drifter; on Android 8–9 you choose the place | Implemented, builds | Emulator: EditAndExportEndToEndTest | Verified on an emulator (Android 14); Android 8–9 unverified |
 | Converting a file without editing | Works by opening it and exporting; there is no separate converter or batch conversion | — | Unverified |
-| OGG output; sample-rate or channel conversion; bit depth; tags and artwork in the output | Pending (FLAC and MP3: stage C2 below) | — | — |
+| A title, an artist and an album written into an exported MP3, FLAC or WAV file, asked for in the export dialog and kept with the project | Implemented, builds | 8 unit tests; ffprobe reads them back from all three kinds (`tools/check-mp3.sh`). An emulator test is written (SoundExportTest: Android's own reader, and the sound to the sample) and has not run yet | Verified as bytes and by another program's reader; on Android not yet. Not in M4A files |
+| OGG output; sample-rate or channel conversion; bit depth; a cover picture, year, genre or track number in the output; details in M4A files | Pending (FLAC and MP3: stage C2 below) | — | — |
 
 ### Voice recorder (spec §6.4)
 

@@ -12,6 +12,8 @@ import com.acegears.drifter.core.common.Flac
 import com.acegears.drifter.core.common.FlacInfo
 import com.acegears.drifter.core.common.Project
 import com.acegears.drifter.core.common.SoundStream
+import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.common.Wav
 import com.acegears.drifter.core.common.mp3.Mp3Encoder
 import java.io.BufferedOutputStream
@@ -58,10 +60,14 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 val renderer = EditOutput(edit, source, source.under)
                 try {
                     when (project.audio.format) {
-                        AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, output, onProgress)
+                        // A sound's details (title, artist, album) go into the kinds of file Drifter writes itself.
+                        AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, project.audio.tags, output, onProgress)
                         AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
-                        AudioFormat.FLAC -> writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
-                        AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), output, onProgress)
+                        AudioFormat.FLAC -> {
+                            writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
+                            FlacDetails.write(output, project.audio.tags)
+                        }
+                        AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), project.audio.tags, output, onProgress)
                     }
                     ExportOutcome.Done(output.length(), edit.outputDurationMs)
                 } catch (cancelled: CancellationException) {
@@ -79,12 +85,14 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
     }
 
     /** Saves rendered sound as a plain 16-bit WAV file. */
-    suspend fun writeWav(renderer: SoundStream, sampleRate: Int, channels: Int, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeWav(renderer: SoundStream, sampleRate: Int, channels: Int, tags: SoundTags, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val block = ShortArray(BLOCK_FRAMES * channels)
         val bytes = ByteArray(block.size * 2)
+        // The sound's details follow the sound, as a list the file's heading counts in.
+        val details = SoundTagWriter.wavInfo(tags)
         BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
-            out.write(Wav.header(sampleRate, channels, total * channels * 2))
+            out.write(Wav.header(sampleRate, channels, total * channels * 2, details.size))
             var position = 0L
             while (position < total) {
                 currentCoroutineContext().ensureActive()
@@ -98,6 +106,7 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 position += got
                 onProgress((position * 100 / total).toInt())
             }
+            out.write(details)
         }
     }
 
@@ -107,11 +116,13 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
      * longer than the sound: a decoder gives it [Mp3Encoder.DELAY] samples late, and it ends
      * on a whole frame.
      */
-    suspend fun writeMp3(renderer: SoundStream, sampleRate: Int, channels: Int, bitrateKbps: Int, output: File, onProgress: (Int) -> Unit) {
+    suspend fun writeMp3(renderer: SoundStream, sampleRate: Int, channels: Int, bitrateKbps: Int, tags: SoundTags, output: File, onProgress: (Int) -> Unit) {
         val total = renderer.frames
         val encoder = Mp3Encoder(sampleRate, channels, bitrateKbps)
         val block = ShortArray(BLOCK_FRAMES * channels)
         BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
+            // The sound's details come first, as a tag every player skips or reads.
+            out.write(SoundTagWriter.id3(tags))
             val write: (ByteArray, Int) -> Unit = { bytes, count -> out.write(bytes, 0, count) }
             var position = 0L
             while (position < total) {

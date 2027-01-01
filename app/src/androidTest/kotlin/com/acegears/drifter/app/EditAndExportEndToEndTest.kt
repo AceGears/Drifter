@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.database.DrifterDatabase
 import com.acegears.drifter.core.designsystem.shortLabel
 import com.acegears.drifter.core.model.AppMode
@@ -49,6 +51,12 @@ class EditAndExportEndToEndTest {
     private var scenario: ActivityScenario<MainActivity>? = null
 
     private val soundTitle = "Drifter test edit tone"
+
+    /**
+     * What the title adds to an exported WAV file: the export dialog offers the project's name,
+     * which is the song's, as the file's title, and the file carries it after its sound.
+     */
+    private val titleInTheFile = SoundTagWriter.wavInfo(SoundTags(title = soundTitle)).size
     private val soundFolder = "Music/DrifterTest"
     private val videoTitle = "Drifter test convert clip"
     private val videoFolder = "Movies/DrifterTest"
@@ -133,7 +141,7 @@ class EditAndExportEndToEndTest {
         compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
         assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 2_000L - 100)..(seconds * 2_000L + 100))
-        assertEquals(44L + seconds * 2 * 44_100 * 4, made.sizeBytes)
+        assertEquals(44L + seconds * 2 * 44_100 * 4 + titleInTheFile, made.sizeBytes)
         // The original is as it was.
         val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
@@ -178,7 +186,7 @@ class EditAndExportEndToEndTest {
         compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
         assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 500L - 100)..(seconds * 500L + 100))
-        assertEquals(44L + seconds * 44_100 / 2 * 4, made.sizeBytes)
+        assertEquals(44L + seconds * 44_100 / 2 * 4 + titleInTheFile, made.sizeBytes)
         val original = TestMedia.findInLibrary(appContext, "audio/x-wav", soundFolder, soundTitle)
         assertEquals(listOf(file.length()), original.map { it.sizeBytes })
     }
@@ -235,7 +243,7 @@ class EditAndExportEndToEndTest {
         val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
         // The equalizer changes how it sounds, not how long it is.
         assertTrue("length ${made.durationMs} ms", made.durationMs in (seconds * 1_000L - 100)..(seconds * 1_000L + 100))
-        assertEquals(44L + seconds * 44_100 * 4, made.sizeBytes)
+        assertEquals(44L + seconds * 44_100 * 4 + titleInTheFile, made.sizeBytes)
     }
 
     @Test
@@ -281,7 +289,7 @@ class EditAndExportEndToEndTest {
         val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
         assertTrue("length ${made.durationMs} ms", made.durationMs in 4_900L..5_100L)
         // Five seconds at the first sound's rate and channels.
-        assertEquals(44L + 5 * 44_100 * 4, made.sizeBytes)
+        assertEquals(44L + 5 * 44_100 * 4 + titleInTheFile, made.sizeBytes)
     }
 
     @Test
@@ -338,7 +346,7 @@ class EditAndExportEndToEndTest {
         compose.onNode(hasText("Export") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         val made = waitForExportedFile("audio/x-wav", "Music/Drifter", soundTitle)
         assertTrue("length ${made.durationMs} ms", made.durationMs in 2_900L..3_100L)
-        assertEquals(44L + 3 * 44_100 * 4, made.sizeBytes)
+        assertEquals(44L + 3 * 44_100 * 4 + titleInTheFile, made.sizeBytes)
     }
 
     @Test

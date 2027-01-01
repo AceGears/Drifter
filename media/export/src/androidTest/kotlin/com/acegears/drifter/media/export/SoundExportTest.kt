@@ -2,12 +2,15 @@ package com.acegears.drifter.media.export
 
 import android.content.Context
 import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
 import com.acegears.drifter.core.common.AudioFormat
+import com.acegears.drifter.core.common.SoundTags
+import com.acegears.drifter.core.common.SoundTagWriter
 import com.acegears.drifter.core.common.AudioPart
 import com.acegears.drifter.core.common.Clip
 import com.acegears.drifter.core.common.Flac
@@ -241,6 +244,56 @@ class SoundExportTest {
     }
 
     /** The pitch of a plain tone, counted from where it crosses upwards through nothing; the ends are left out. */
+    @Test
+    fun theDetailsGivenAtExportAreInTheFileAndTheSoundIsWhatItWas() = runBlocking {
+        decoded()
+        val tags = SoundTags("Morning song", "Ana Café", "夜の歌")
+        for (format in listOf(AudioFormat.MP3, AudioFormat.FLAC, AudioFormat.WAV)) {
+            val output = TestMedia.scratch(context, "details.${format.extension}")
+            val project = secondHalf(format).copy(audio = AudioExportSettings(192, format, tags))
+            val outcome = AudioEditExporter(pcm).run(project, output) {}
+            assertTrue("$format export: $outcome", outcome is ExportOutcome.Done)
+            assertNull("$format", ExportCheck.problem(output, expectPicture = false))
+
+            // The sound is what it is without details: Android's decoder reads the half second, FLAC and WAV to the sample.
+            val back = when (val result = pcm.open(Uri.fromFile(output).toString())) {
+                is DecodeResult.Ok -> result.audio
+                is DecodeResult.Failed -> throw AssertionError("$format decode failed: ${result.message}")
+            }
+            assertEquals("$format", rate, back.sampleRate)
+            assertEquals("$format", channels, back.channels)
+            if (format == AudioFormat.MP3) {
+                assertTrue("$format decoded ${back.frames} frames", back.frames >= frames / 2L)
+            } else {
+                assertEquals("$format", frames / 2L, back.frames)
+                val read = ShortArray(frames / 2 * channels)
+                back.openSource().use { it.read(0, frames / 2, read) }
+                assertArrayEquals("$format", samples.copyOfRange(frames / 2 * channels, samples.size), read)
+            }
+
+            if (format == AudioFormat.WAV) {
+                // Android does not read a WAV file's details; they are there as the format has them,
+                // after the sound, and the file's own length counts them in.
+                val bytes = output.readBytes()
+                val details = SoundTagWriter.wavInfo(tags)
+                assertArrayEquals(details, bytes.copyOfRange(bytes.size - details.size, bytes.size))
+                val said = (0 until 4).fold(0L) { sum, i -> sum or ((bytes[4 + i].toLong() and 0xFF) shl (8 * i)) }
+                assertEquals(bytes.size - 8L, said)
+            } else {
+                // Android's own reader of a file's details, which its media library and other players go by.
+                val reader = MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(output.path)
+                    assertEquals("$format title", tags.title, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE))
+                    assertEquals("$format artist", tags.artist, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST))
+                    assertEquals("$format album", tags.album, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM))
+                } finally {
+                    reader.release()
+                }
+            }
+        }
+    }
+
     private fun hertz(sound: ShortArray): Double {
         val from = sound.size / 8
         val to = sound.size - sound.size / 8

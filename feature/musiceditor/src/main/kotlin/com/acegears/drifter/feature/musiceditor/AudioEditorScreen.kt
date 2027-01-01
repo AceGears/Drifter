@@ -52,6 +52,7 @@ import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.ExportPlan
 import com.acegears.drifter.core.common.FileNames
 import com.acegears.drifter.core.common.SoundSpeed
+import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.common.TimeFormat
 import com.acegears.drifter.core.common.UnderTrack
 import com.acegears.drifter.core.common.UnderTracks
@@ -89,12 +90,12 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
     // Before Android 10 an app cannot add to the Music folder by itself, so the user picks the place.
-    var pending by remember { mutableStateOf<Triple<String, AudioFormat, Int>?>(null) }
+    var pending by remember { mutableStateOf<ExportChoice?>(null) }
     val finishExport: (android.net.Uri?) -> Unit = { destination ->
         val request = pending
         pending = null
         if (request != null && (destination != null || viewModel.canExportToMusicFolder)) {
-            viewModel.export(request.first, request.second, request.third, destination) { currentOnExportStarted() }
+            viewModel.export(request.name, request.format, request.bitrateKbps, request.tags, destination) { currentOnExportStarted() }
         }
     }
     val saveM4a = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(AudioFormat.M4A.mimeType)) { finishExport(it) }
@@ -214,11 +215,15 @@ fun AudioEditorScreen(onClose: () -> Unit, onExportStarted: () -> Unit, onMessag
             suggestedName = FileNames.sanitize(project.name),
             estimate = { format, bitrate -> ExportPlan.estimateBytes(project.copy(audio = project.audio.copy(format = format, bitrateKbps = bitrate))) },
             refusal = { format -> ExportPlan.audioRefusal(project.copy(audio = project.audio.copy(format = format))) },
+            // The title offered is the one kept from the last export, or else the project's name.
+            details = if (project.audio.tags.isEmpty) SoundTags(title = project.name) else project.audio.tags,
             toMusicFolder = viewModel.canExportToMusicFolder,
             onDismiss = { exporting = false },
-            onExport = { name, format, bitrate ->
+            onExport = { choice ->
                 exporting = false
-                pending = Triple(name, format, bitrate)
+                pending = choice
+                val name = choice.name
+                val format = choice.format
                 when {
                     viewModel.canExportToMusicFolder -> finishExport(null)
                     format == AudioFormat.WAV -> saveWav.launch("$name.${format.extension}")

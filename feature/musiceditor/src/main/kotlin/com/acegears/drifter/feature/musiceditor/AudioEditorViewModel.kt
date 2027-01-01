@@ -6,6 +6,8 @@ import com.acegears.drifter.core.common.AudioAnalysis
 import com.acegears.drifter.core.common.AudioEdit
 import com.acegears.drifter.core.common.AudioEditor
 import com.acegears.drifter.core.common.AudioExportSettings
+import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.AudioPart
 import com.acegears.drifter.core.common.AudioRenderer
@@ -426,13 +428,14 @@ class AudioEditorViewModel @Inject constructor(
      * this view model's scope, not the screen's, so that an export asked for is queued also
      * when the screen is left at that moment.
      */
-    fun export(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?, onStarted: () -> Unit) {
-        viewModelScope.launch { if (queue(fileName, format, bitrateKbps, destination)) onStarted() }
+    fun export(fileName: String, format: AudioFormat, bitrateKbps: Int, tags: SoundTags, destination: android.net.Uri?, onStarted: () -> Unit) {
+        viewModelScope.launch { if (queue(fileName, format, bitrateKbps, tags, destination)) onStarted() }
     }
 
     /** Queues the edited sound for export. False when there is nothing to export. */
-    private suspend fun queue(fileName: String, format: AudioFormat, bitrateKbps: Int, destination: android.net.Uri?): Boolean {
-        val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format)) ?: return false
+    private suspend fun queue(fileName: String, format: AudioFormat, bitrateKbps: Int, tags: SoundTags, destination: android.net.Uri?): Boolean {
+        // The details are kept with the project, so that the next export offers them again.
+        val project = _ui.value.project?.copy(audio = AudioExportSettings(bitrateKbps, format, SoundTagWriter.tidy(tags))) ?: return false
         if (!project.isExportable) return false
         player.pause()
         store.flush()

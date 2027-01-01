@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.stateDescription
 import com.acegears.drifter.core.common.AudioFormat
 import com.acegears.drifter.core.common.EditTone
 import com.acegears.drifter.core.common.ExportPlan
+import com.acegears.drifter.core.common.SoundTagWriter
+import com.acegears.drifter.core.common.SoundTags
 import com.acegears.drifter.core.common.VideoLabels
 import com.acegears.drifter.core.designsystem.Slider
 import com.acegears.drifter.core.designsystem.Spacing
@@ -135,18 +137,23 @@ internal fun ExportDialog(
     suggestedName: String,
     estimate: (AudioFormat, Int) -> Long,
     refusal: (AudioFormat) -> String?,
+    details: SoundTags,
     toMusicFolder: Boolean,
     onDismiss: () -> Unit,
-    onExport: (String, AudioFormat, Int) -> Unit,
+    onExport: (ExportChoice) -> Unit,
 ) {
     var name by remember { mutableStateOf(suggestedName) }
     var format by remember { mutableStateOf(AudioFormat.M4A) }
     var bitrate by remember { mutableIntStateOf(192) }
+    var title by remember { mutableStateOf(details.title) }
+    var artist by remember { mutableStateOf(details.artist) }
+    var album by remember { mutableStateOf(details.album) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Export the edited sound") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // Taller than a small screen once the details are shown: it scrolls.
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(100) },
@@ -176,6 +183,16 @@ internal fun ExportDialog(
                         }
                     }
                 }
+                // What the file says of itself to a player. An M4A file is put together by the phone's
+                // own writer, which has no place for them, so there they are not asked for.
+                if (SoundTagWriter.carries(format)) {
+                    Text("Details written into the file (each may be left empty)", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = title, onValueChange = { title = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Title") }, singleLine = true)
+                    OutlinedTextField(value = artist, onValueChange = { artist = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Artist") }, singleLine = true)
+                    OutlinedTextField(value = album, onValueChange = { album = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Album") }, singleLine = true)
+                } else {
+                    Text("An M4A file is written without a title, artist or album. MP3, FLAC and WAV files carry them.", style = MaterialTheme.typography.bodySmall)
+                }
                 val refused = refusal(format)
                 if (refused != null) {
                     Text(text = refused, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -190,8 +207,17 @@ internal fun ExportDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(name, format, bitrate) }, enabled = name.isNotBlank() && refusal(format) == null) { Text("Export") }
+            TextButton(
+                onClick = {
+                    // Details are kept for the next export also when this file cannot carry them.
+                    onExport(ExportChoice(name, format, bitrate, SoundTagWriter.tidy(SoundTags(title, artist, album))))
+                },
+                enabled = name.isNotBlank() && refusal(format) == null,
+            ) { Text("Export") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+/** What the export dialog was left with: the file's name and kind, its bit rate where it has one, and its details. */
+internal data class ExportChoice(val name: String, val format: AudioFormat, val bitrateKbps: Int, val tags: SoundTags)

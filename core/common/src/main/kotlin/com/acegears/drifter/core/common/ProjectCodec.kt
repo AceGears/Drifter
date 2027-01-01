@@ -36,7 +36,12 @@ object ProjectCodec {
                 "shape" to project.video.shape.name,
                 "audio" to project.video.includeAudio,
             ),
-            "audio" to linkedMapOf("bitrate" to project.audio.bitrateKbps.toLong(), "format" to project.audio.format.name),
+            // The details written into an exported sound file; each is left out where there is none.
+            "audio" to linkedMapOf<String, Any?>("bitrate" to project.audio.bitrateKbps.toLong(), "format" to project.audio.format.name).apply {
+                if (project.audio.tags.title.isNotEmpty()) put("title", project.audio.tags.title)
+                if (project.audio.tags.artist.isNotEmpty()) put("artist", project.audio.tags.artist)
+                if (project.audio.tags.album.isNotEmpty()) put("album", project.audio.tags.album)
+            },
             "audioEdit" to project.audioEdit?.let { edit ->
                 linkedMapOf(
                     "rate" to edit.sampleRate.toLong(),
@@ -168,6 +173,7 @@ object ProjectCodec {
                 audio = AudioExportSettings(
                     bitrateKbps = (audio.long("bitrate")?.toInt() ?: 192).coerceIn(32, 512),
                     format = enumOr(audio.string("format"), AudioFormat.M4A),
+                    tags = SoundTagWriter.tidy(SoundTags(audio.string("title").orEmpty(), audio.string("artist").orEmpty(), audio.string("album").orEmpty())),
                 ),
                 audioEdit = when (val raw = root["audioEdit"]) {
                     null -> null

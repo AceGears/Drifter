@@ -89,7 +89,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 |---|---|---|
 | `:app` | Android app | Application, `MainActivity`, `DrifterRoot` (pager, bottom bar, overlays), `HeavyWorkWatcher` |
 | `:core:model` | Kotlin/JVM | `Track`, `Album`, `AppMode`, … |
-| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
+| `:core:common` | Kotlin/JVM | `PerformancePolicy`, `LibraryDiffer`, `FolderFilter`, `SortKeys`, `TrackEdits`, `DuplicateFinder`, `TimeFormat`, `M3u`, `PlaylistMatcher`, `LrcParser`, `EmbeddedLyrics`, `DominantColor`, `AccentColors`, `QueueSnapshot`, `NowPlayingSnapshot`, `BrowseIds`, `VideoResume`, `VideoLibrary`, `VideoPlaylists`, `VideoFrame`, `VideoGestures`, `SubtitleParser`, `SubtitleTrack`, `SubtitleText`, `Project`, `ProjectEditor`, `EditHistory`, `Timeline`, `TimelineLayout`, `ProjectCodec`, `MiniJson`, `ExportPlan`, `Transitions`, `ClipText`, `FileNames`, `AudioEdit`, `AudioEditor`, `AudioRenderer`, `AudioSources`, `CutSmoothing`, `EditOutput`, `EditTone`, `AudioAnalysis`, `PeakBuilder`, `EditedWaveform`, `Wav`, `Flac`, `SoundTags`, `SoundSpeed`, `UnderTrack`, `SpeechText`, `SpeechVoices`, `CapturePlan`, `RecordingClock`, `SleepTimer`, `FrameStep`, `ShuffleOrders`, `TextFit`, `MediaAccess`, `HighContrast`, `AmbienceMotion`, `BackdropShade`, `TextSize`, `SavedLooks`, `SettingsSearch`, `TrackArtwork`, `DragOrder`, `ProjectPictures`, `WidgetPlate`, `Bookmarks`, `Markers`, `TimelineFrames`, `ExportEta`, `mp3/` (`Mp3Encoder` and its parts: Drifter's own MP3 encoder) + tests |
 | `:core:designsystem` | Android lib | `ThemeSpec`, `ThemeCatalog` (12 themes), `DrifterTheme`, `DrifterIcons`, `Artwork`, `ArtworkSource` (a track's cover read from its file, and the image loader told of it), `BackStack`, `ProjectThumbnail` (the small picture beside a saved project), `AmbienceLayer` (a theme's moving background), `Backdrop` (a picture of the user's as the background), shared components |
 | `:core:database` | Android lib | Room database, DAOs, entity ↔ model mappers |
 | `:core:datastore` | Android lib | `UserPreferences`, `UserPreferencesRepository`, `PerformanceMonitor` |
@@ -97,7 +97,7 @@ UI (Compose screens)  →  ViewModel (StateFlow)  →  Repository / PlayerConnec
 | `:media:dsp` | Kotlin/JVM | `BiquadDesign`, `EffectChain`, `EffectSettings`, `EqPresets`, `TrackFades`, `JoinFader`, `PlayFade`, `ReplayGain`, `GainRamp`, `Fft`, `AudioAnalyzer`, `VisualizerSmoother`, `VisualizerStyle`, `VisualizerMotion`, `LevelMeter` + tests |
 | `:media:library` | Android lib | `MediaStoreAudioSource`, `LibrarySyncer`, `MusicRepository`, `LyricsRepository`, `BookmarkRepository`, `VideoRepository`, `VideoPlaylistRepository`, `VideoStills` |
 | `:media:playback` | Android lib | `PlaybackService`, `DrifterRenderers` (the player's sound path), `ShuffleAwarePlayer`, `PauseFadePlayer`, `QueueStore`, `PlayerConnection`, `AudioEffectsController`, `EffectsAudioProcessor`, `VisualizerTap`, `NowPlayingStore`, `LibraryBrowser`, `VideoPlayerController` |
-| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
+| `:media:export` | Android lib | `ProjectStore`, `ExportEngine` (Transformer), `ProjectComposition`, `ClipGainProcessor`, `ClipTextOverlay`, `ProjectPreview` (CompositionPlayer), `ExportCoordinator`, `ExportService`, `ExportRepository`, `MediaOutput`, `ExportCheck`, `PcmStore` (decoder and cache), `EditSound`, `EditPlayer`, `AudioEditExporter`, `FlacDetails`, `VoiceRecorder`, `RecorderService`, `RecordingSaver` |
 | `:media:capture` | Android lib | `SpeechMaker` (text-to-speech), `ScreenRecorder`, `ScreenRecorderService` |
 | `:feature:musicplayer` | Android lib | Carousel home, library, search, mini player, Now Playing, queue, bookmarks, equalizer, lyrics, `TrackEditDialog` |
 | `:feature:settings` | Android lib | Settings screen, its rows put together with the words each is found by (`SettingsList`), its search |
@@ -569,11 +569,35 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   samples, thirty seconds of noise, drum rolls and a lone click decoded without
   complaint, the two decoders within one step of each other) and
   `SoundExportTest` on the emulators
-  (Android's decoder gives the tone back at its pitch and level on each side; the
-  file begins with short windows, and the test asserts that most of its frames
-  are sum and difference). **Nobody has
+  (Android's decoder gives the tone back at its pitch and level on each side, on
+  every emulator from Android 8.0 to 17; the file begins with short windows, and
+  the test asserts that most of its frames are sum and difference). **Nobody has
   listened to one.** Its speed on a phone is not measured (four seconds of stereo in
   0.3 s on the build machine).
+- **Details in an exported file.** A title, an artist and an album (`SoundTags`) are
+  asked for in the export dialog and written into the new file, where its kind has a
+  place for them: an MP3 gets an ID3 tag in front of its sound (version 2.3; plain
+  English letters one byte each, anything else two bytes after a byte-order mark,
+  because players guess at the alphabet of single bytes with accents), a FLAC file a
+  block of comments straight after its description, a WAV file a list after its
+  sound that the file's own length counts in. `SoundTagWriter` (pure, tested) makes
+  the bytes and tidies the words (no line breaks, 120 letters at most). For FLAC the
+  phone's encoder hands its opening over in three ways and none has a place for
+  details, so `FlacDetails` puts them in afterwards: the finished working file's
+  opening is read, the comments go in the place of any the encoder wrote, the
+  description is never marked as the last block (Android 8.0), and the file is
+  written anew with the sound untouched. **An M4A file carries none**: it is put
+  together by Android's `MediaMuxer`, which has no place for them; the dialog says
+  so and does not ask. The details are kept in the project (`audio` in the project
+  file: optional fields, no new format number) and offered again at the next
+  export; the title offered first is the project's name. They are the user's
+  words: saved in the project and the file, never logged. Only ever written into
+  a new file of Drifter's own making, never into a file of the user's. Read back
+  by ffprobe from all three kinds (`tools/check-mp3.sh`, its last lines: also
+  accented and Japanese letters, and the FLAC file's sound unchanged); an emulator
+  test (`SoundExportTest`: Android's own reader of a file's details, and the sound
+  to the sample) is written and has not run yet. Not built: details in M4A files,
+  a cover picture, year, genre or track number in any.
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to
   the mean level with a line at the peak, on a scale of even steps in decibels from
   -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
@@ -1562,7 +1586,7 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 (`documentation/roadmap.md` is the plan now being worked through; its stage D sorts every
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
-is verified (649 tests); Android Lint reports no errors; the app runs in CI on emulators
+is verified (657 tests); Android Lint reports no errors; the app runs in CI on emulators
 of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
 instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
@@ -1649,6 +1673,8 @@ See `documentation/known-limitations.md`.
 | What lies before a sharp start is said finer than the start, a little short of its own loudness | Nothing hides an error that comes before its sound, and one step for the frame made the quiet before a burst as wrong as the burst. Short of its own loudness, and in whole units for the short windows, because said as exactly as the burst it took a third of the burst's bits. The price: 2 dB of the burst's own exactness, where it hides its error best |
 | The beginning of a sound that is there at once counts as a sharp start | What a player gives before the first sample is heard by players that do not trim it. The price: the first frame of a steady sound is said a little less exactly (a tone at 128 kbit/s 64.5 dB above its error over the file, 66.5 before) |
 | An MP3 frame is said as sum and difference when that takes fewer bits at the step it would get, tried on the frame itself | The sides' error for a step is the same either way, so the bits say which way is better, and trying both needs no guess at how alike two sides must be. The price: each two-channel frame is quantised once more (twice where side by side wins), and a frame whose sides have different windows cannot be joined |
+| A FLAC file's details are put in after the encoder has finished, by writing the file anew | The phone's encoder gives its opening in three ways; one step on the finished file is the same for all three and leaves that code alone. The price: the working file is copied once more when there are details to write |
+| In an MP3's tag only plain English letters are written one byte each | A byte with an accent is read by some players in whatever alphabet they guess; two bytes a letter with a byte-order mark leave nothing to guess. The price: a few more bytes |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1737,7 +1763,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike.
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into exported MP3, FLAC and WAV files (§12).
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1760,7 +1786,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; tags and artwork; M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; details in M4A files, a cover picture, year, genre and track number in exported files (title, artist and album in MP3, FLAC and WAV are done); M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

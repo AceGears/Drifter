@@ -280,8 +280,11 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   before the file moved fails with the reason: the project has to be opened once to
   choose the file (from the Music Editor's list or from Exports, which open it the
   same way).
-- Export is M4A (AAC), FLAC (exact, about half the size of WAV) or 16-bit WAV. No tags or
-  artwork are written. If the phone's encoder refuses a sound, the export fails and
+- Export is M4A (AAC), MP3, FLAC (exact, about half the size of WAV) or 16-bit WAV. A title,
+  an artist and an album are written into MP3, FLAC and WAV files; an M4A file carries none
+  (Android's own writer of such files has no place for them), and no file is given a cover
+  picture, a year, a genre or a track number. Android does not read a WAV file's details;
+  other programs do. If the phone's encoder refuses a sound, the export fails and
   suggests WAV. FLAC is measured on every emulator from Android 8.0 to 17.
 - **MP3 files are made by Drifter's own encoder, and it is a first one.** Constant bit
   rate, 128 to 320 kbit/s, from sound at 32, 44.1 or 48 kHz (another rate is refused
@@ -298,7 +301,7 @@ fixed from here, what needs a phone or a person, and what waits for a decision.
   listened to one.** The file has no Info frame: a player works its length out from
   its size, the sound begins about a fortieth of a second in and up to as much
   silence follows it; a sound shorter than a tenth of a second is given silence up to
-  four frames, so that players know the file for an MP3. No tags or artwork are written. Its speed on a phone is not
+  four frames, so that players know the file for an MP3. No cover picture is written. Its speed on a phone is not
   measured. Whether MP3 may be sold everywhere without a licence is a lawyer's
   question (the best-known licensing programme ended in 2017).
   No OGG output yet.

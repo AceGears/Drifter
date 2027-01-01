@@ -71,4 +71,27 @@ check tone   48000 1 320 45 0.02 1057 0.7
 # At 32 kbit/s nothing above 11 kHz is said: the chord comes back without its highest tone, so quieter.
 check chord  44100 1 32 5 0.06
 grep -hs "encoded" "$WORK"/noise-44100-2ch-320k.time || true
+
+# The details an exported file carries (title, artist, album): written by Drifter's code into an MP3, a WAV
+# and a FLAC file (one ffmpeg made, given the details afterwards as an export is), read back by ffprobe.
+if [ -z "${ONLY:-}" ] || [ "${ONLY:-}" = "details" ]; then
+  java -Xmx1g -cp "$COMPILER_CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
+    -cp "$STDLIB:$OUT/main" -d "$WORK/classes" "$ROOT/tools/mp3check/TagCheck.kt" 2>&1 | grep -v -e '^Picked up' -e 'warning: unable to find kotlin-' || true
+  mkdir -p "$WORK/details"
+  ffmpeg -v error -nostdin -y -f lavfi -i "sine=frequency=440:duration=1" -metadata title="ffmpeg's own" "$WORK/details/in.flac"
+  java -cp "$STDLIB:$OUT/main:$WORK/classes" TagCheckKt "$WORK/details" 2>&1 | grep -v '^Picked up' || true
+  for kind in mp3 wav flac; do
+    file="$WORK/details/tagged.$kind"
+    read_back="$(ffprobe -v error -show_entries format_tags=title,artist,album -of default=noprint_wrappers=1 "$file" 2>&1 | sed 's/^TAG:ALBUM=/TAG:album=/; s/^TAG:ARTIST=/TAG:artist=/; s/^TAG:TITLE=/TAG:title=/' | sort | tr '\n' ';')"
+    complaint="$(ffmpeg -v warning -nostdin -y -i "$file" -f s16le -acodec pcm_s16le "$WORK/details/$kind.dec" 2>&1 | grep -v -e 'Estimating duration' -e 'Guessed Channel Layout' || true)"
+    if [ "$read_back" = "TAG:album=夜の歌;TAG:artist=Ana Café;TAG:title=Morning song;" ] && [ -z "$complaint" ]; then
+      echo "ok     details in a $kind file: $read_back"
+    else
+      echo "FAILED details in a $kind file: read back \"$read_back\" $complaint"; failed=1
+    fi
+  done
+  # The FLAC file's sound is what it was before it was given its details.
+  ffmpeg -v error -nostdin -y -i "$WORK/details/in.flac" -f s16le -acodec pcm_s16le "$WORK/details/in.dec"
+  if cmp -s "$WORK/details/in.dec" "$WORK/details/flac.dec"; then echo "ok     the FLAC file's sound is unchanged"; else echo "FAILED the FLAC file's sound changed"; failed=1; fi
+fi
 exit $failed

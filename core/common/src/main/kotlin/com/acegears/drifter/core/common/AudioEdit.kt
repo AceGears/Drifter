@@ -490,12 +490,13 @@ object Wav {
     const val HEADER_BYTES = 44
     private const val MAX_UINT = 0xFFFFFFFFL
 
-    fun header(sampleRate: Int, channels: Int, dataBytes: Long): ByteArray {
+    /** [afterBytes] is what follows the sound in the file (a list of its details), which the file's own length counts too. */
+    fun header(sampleRate: Int, channels: Int, dataBytes: Long, afterBytes: Int = 0): ByteArray {
         // WAV counts its length in 32 bits; anything longer is written as the largest it can say.
-        val data = min(dataBytes, MAX_UINT - 36)
+        val data = min(dataBytes, MAX_UINT - 36 - afterBytes)
         val header = ByteArray(HEADER_BYTES)
         ascii(header, 0, "RIFF")
-        int32(header, 4, data + 36)
+        int32(header, 4, data + 36 + afterBytes)
         ascii(header, 8, "WAVE")
         ascii(header, 12, "fmt ")
         int32(header, 16, 16)

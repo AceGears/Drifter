@@ -51,7 +51,7 @@ enum class AudioFormat(val label: String, val extension: String, val mimeType: S
     MP3("MP3 (plays almost anywhere)", "mp3", "audio/mpeg"),
 }
 
-data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A)
+data class AudioExportSettings(val bitrateKbps: Int = 192, val format: AudioFormat = AudioFormat.M4A, val tags: SoundTags = SoundTags())
 
 /**
  * The part of a clip's picture that is kept, as fractions of the source picture measured
