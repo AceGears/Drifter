@@ -630,10 +630,22 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   letters) from MP3 and FLAC exports; details put into a half-second and a
   thirty-second M4A (the two layouts, met on every version) are read, replaced by
   others and read again, with the sound the same to the sample and the length
-  unchanged (`SoundDetailsReadTest`, `SoundExportTest`). Written and not run yet:
-  the same seven sets through an M4A **export**, and files that are not understood
-  left as they are. **Not reached by a test: the note** (no emulator's writer makes
-  a file `M4aDetails` refuses; that it is stored is tested in `DatabaseTest`).
+  unchanged (`SoundDetailsReadTest`, `SoundExportTest`). In the run of ba6eda5, on
+  all eleven: the same seven sets through an M4A **export** are read rightly, and
+  a file cut short, one that is no MP4 and one with two indexes are left byte for
+  byte as they were, with nothing left beside them. **Not reached by a test: the
+  note** (no emulator's writer makes a file `M4aDetails` refuses; that it is
+  stored is tested in `DatabaseTest`).
+  **Open: the end of an M4A export.** Half a second (22 050 frames) exported as
+  M4A and decoded again by Android came back as 21 504 frames on Android 11 to 15
+  and as at least 22 050 on 8.0 to 10, 16 and 17 (found by an expectation of the
+  details test that was wrong for AAC; with and without details alike, and as old
+  as the M4A export). 21 504 is twenty-one of the encoder's blocks of 1024: the
+  sound's last part block, or more, is not in what comes back. Whether it is the
+  encoder that leaves it out or the decoder, and how late the start is, is not
+  known: `M4aEndsTest` asks every version (a burst at the very start and the very
+  end of three lengths; its answer is a skipped test's reason). **Nothing about
+  the export's end is changed before that is read.**
   Android does not read a WAV file's details; other programs do. Not built: a cover
   picture, year, genre or track number in any.
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to

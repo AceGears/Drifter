@@ -47,7 +47,8 @@ internal object FlacDetails {
                     input.copyTo(out, 1 shl 16)
                 }
             }
-            if (!file.delete() || !tagged.renameTo(file)) throw IOException("The FLAC file with its details could not take the place of the one without")
+            // One step, so that there is a whole file at every moment.
+            if (!tagged.renameTo(file)) throw IOException("The FLAC file with its details could not take the place of the one without")
         } finally {
             tagged.delete()
         }

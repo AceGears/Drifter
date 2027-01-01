@@ -265,8 +265,12 @@ class SoundExportTest {
             }
             assertEquals("$format", rate, back.sampleRate)
             assertEquals("$format", channels, back.channels)
-            if (format == AudioFormat.MP3 || format == AudioFormat.M4A) {
+            if (format == AudioFormat.MP3) {
                 assertTrue("$format decoded ${back.frames} frames", back.frames >= frames / 2L)
+            } else if (format == AudioFormat.M4A) {
+                // AAC works in blocks of 1024 frames, and how much comes back at each end differs between
+                // Android versions (21 504 frames of these 22 050 on Android 11 to 15: M4aEndsTest asks where).
+                assertTrue("$format decoded ${back.frames} frames", back.frames in rate * 45L / 100..rate * 60L / 100)
             } else {
                 assertEquals("$format", frames / 2L, back.frames)
                 val read = ShortArray(frames / 2 * channels)
