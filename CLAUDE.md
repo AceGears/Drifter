@@ -575,26 +575,16 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   listened to one.** Its speed on a phone is not measured (four seconds of stereo in
   0.3 s on the build machine).
 - **Details in an exported file.** A title, an artist and an album (`SoundTags`) are
-  asked for in the export dialog and written into the new file, where its kind has a
-  place for them: an MP3 gets an ID3 tag in front of its sound (see below), a FLAC file a
-  block of comments straight after its description, a WAV file a list after its
-  sound that the file's own length counts in. `SoundTagWriter` (pure, tested) makes
-  the bytes and tidies the words (no line breaks, 120 letters at most). For FLAC the
-  phone's encoder hands its opening over in three ways and none has a place for
-  details, so `FlacDetails` puts them in afterwards: the finished working file's
-  opening is read, the comments go in the place of any the encoder wrote, the
-  description is never marked as the last block (Android 8.0), and the file is
-  written anew with the sound untouched. **An M4A file carries none**: it is put
-  together by Android's `MediaMuxer`, which has no place for them; the dialog says
-  so and does not ask (see the end of this point: that is about to change). The details are kept in the project (`audio` in the project
-  file: optional fields, no new format number) and offered again at the next
-  export; the title offered first is the project's name. They are the user's
-  words: saved in the project and the file, never logged. Only ever written into
-  a new file of Drifter's own making, never into a file of the user's. Read back
-  by ffprobe from all three kinds (`tools/check-mp3.sh`, its last lines: also
-  accented and Japanese letters, a tag in plain letters, a title as long as one
-  can be, and the FLAC file's sound unchanged). Not built: a cover picture, year,
-  genre or track number in any.
+  asked for in the export dialog and written into the new file, whatever its kind:
+  an MP3 gets an ID3 tag in front of its sound, a FLAC file a block of comments
+  straight after its description, a WAV file a list after its sound that the file's
+  own length counts in, an M4A file a box in its index as iTunes keeps them.
+  `SoundTagWriter` and `Mp4Details` (pure, tested) make the bytes and tidy the words
+  (no line breaks, 120 letters at most). The details are kept in the project
+  (`audio` in the project file: optional fields, no new format number) and offered
+  again at the next export; the title offered first is the project's name. They are
+  the user's words: saved in the project and the file, never logged. Only ever
+  written into a new file of Drifter's own making, never into a file of the user's.
   **Which ID3 tag, and why.** Details in plain English letters make a tag of
   version 2.3 with a byte a letter: the form the oldest players read, and nothing
   in it to guess at. **Any other letter makes the whole tag one of version 2.4 in
@@ -610,25 +600,42 @@ runner 1.7.0, core 1.7.0), Espresso 3.7.0, Compose UI test.
   beside "Łódź" wrong on all of them; in the 2.4 form every set came back right
   on all eleven, and so did FLAC's comments. **Do not go back to two bytes a
   letter.** The price: a player that knows only version 2.3 shows no details for
-  a file whose details have other letters. `SoundDetailsReadTest` now exports
-  seven sets of words (those that went wrong, and a title of 120 letters) as MP3
-  and FLAC and asks Android's reader for each; written, not run yet.
-  **M4A: built and measured, not yet used.** `Mp4Details` (pure, tested): a file's
-  boxes, where its index (`moov`) lies, the details as iTunes keeps them (a box of
-  the user's data in the index), and the index with them in it; when the index
-  lies ahead of the sound, every place it names (`stco`, `co64`) is moved by what
-  the index grew. `M4aDetails` (`:media:export`) does it to a finished file,
-  written anew; a file laid out in a way it does not understand is left as it is,
-  and its caller is told. **The phone's writer lays a file out two ways** (asked of every
-  emulator): a short file (its index fits the three kilobytes the writer keeps
-  free at the front) has the index ahead of the sound and padding after it; a
-  longer one has it at the end; from Android 11 the sound's box states its
-  length in eight bytes. ffprobe reads the details from both layouts and the
-  sound is unchanged (`tools/check-mp3.sh`); the emulator test
-  (`SoundDetailsReadTest`: both layouts, Android's reader, the sound to the
-  sample, details replaced) is written and has not run. **The export does not
-  call it yet and the dialog still says an M4A file carries none**: it is wired
-  in when that test has passed on every version.
+  a file whose details have other letters.
+  **FLAC and M4A get theirs after the phone's own code has finished the file.** For
+  FLAC the phone's encoder hands its opening over in three ways and none has a place
+  for details, so `FlacDetails` reads the finished working file's opening, puts the
+  comments in the place of any the encoder wrote (the description is never marked as
+  the last block: Android 8.0) and writes the file anew with the sound untouched. An
+  M4A file is put together by Android's `MediaMuxer`, which has no place for them
+  either: `M4aDetails` reads the file's outermost boxes, gives its index (`moov`)
+  the details (`Mp4Details.index`: what was there is kept in order, details that
+  were there are replaced, the new ones stand last) and writes the file anew.
+  **The phone's writer lays a file out two ways** (asked of every emulator): a
+  short file, whose index fits the three kilobytes the writer keeps free at the
+  front, has the index ahead of the sound; a longer one has it at the end; from
+  Android 11 the sound's box states its length in eight bytes. Behind the sound a
+  longer index moves nothing; ahead of it, every place the index names (`stco`,
+  `co64`) is moved by what the index grew. **A title never costs the export:** a
+  file laid out in a way that is not understood (no index, two, one in pieces, or
+  boxes that do not add up), or whose new copy cannot be written, is kept exactly as
+  the writer made it, and the export is done with a note (`ExportOutcome.Done.note`,
+  kept in the row's `message` and shown after "Saved" on the Exports screen): "Its
+  title, artist and album could not be put into the file." The new copy takes the
+  old one's place in one step (a rename), so there is a whole file at every moment.
+  Read back by ffprobe from all four kinds (`tools/check-mp3.sh`, its last lines:
+  accented and Japanese letters, a tag in plain letters, a title as long as one can
+  be, M4A files with the index first and last, FLAC and M4A sound unchanged).
+  Measured on every emulator from Android 8.0 to 17 (run of 4afc9c4): Android's own
+  reader gives back seven sets of words (those that went wrong, and a title of 120
+  letters) from MP3 and FLAC exports; details put into a half-second and a
+  thirty-second M4A (the two layouts, met on every version) are read, replaced by
+  others and read again, with the sound the same to the sample and the length
+  unchanged (`SoundDetailsReadTest`, `SoundExportTest`). Written and not run yet:
+  the same seven sets through an M4A **export**, and files that are not understood
+  left as they are. **Not reached by a test: the note** (no emulator's writer makes
+  a file `M4aDetails` refuses; that it is stored is tested in `DatabaseTest`).
+  Android does not read a WAV file's details; other programs do. Not built: a cover
+  picture, year, genre or track number in any.
 - **Level meter.** Under the transport, the preview's level: a bar a side filled to
   the mean level with a line at the peak, on a scale of even steps in decibels from
   -60 to full scale, and under it the louder side's peak in figures. `LevelMeter`
@@ -1320,7 +1327,7 @@ Rules learnt in the phase 13 audit:
   `tools/run-emulator-tests.sh` in CI's `emulator` jobs: one per Android version (8.0, 9,
   10, 11, 12, 13, 14, 15, 16, 17; `EMULATOR_API`) and one on a 320 dp screen (`EMULATOR_DEVICE=none`).
   Each is allowed to fail without failing the run: **read each job's log**
-  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 135 tests; on Android 8.0
+  ("INSTRUMENTATION TEST RESULTS"), do not trust the run's tick. 138 tests; on Android 8.0
   and 9 thirty-eight are skipped, and on 8.0 four more (one gives no frame to measure, three need a FLAC decoder the player has from Android 8.1) (`canAddToLibrary`: the tests put files into the media library
   the Android 10 way). What each asserts is in `documentation/testing-report.md`. After them the same script installs the minified build
   and walks through it ("MINIFIED BUILD: DOES IT START"; its one line of result begins
@@ -1459,6 +1466,18 @@ Rules learnt in the phase 13 audit:
   - A job can fail before any test runs because a download failed (Gradle, the emulator):
     the wrapper's timeout is 60 s and the script retries the emulator's install, but
     "passed 0" in a job means read why, then re-run that job.
+  - What Android makes of a file's details is asked of its own reader
+    (`MediaMetadataRetriever`), which the media library and other players go by and
+    which guesses at alphabets: ffprobe reading a tag rightly says nothing about
+    Android (§12). A wrong answer is printed letter by letter as numbers; a log
+    garbles the letters themselves.
+  - **A finding wanted from every version, before anything is changed, is carried out
+    of the emulator in a skipped test's reason** (`assumeTrue(finding, false)`): the
+    report files exist only from Android 10, a skipped test's first three lines of
+    reason are in every job's log. Keep it to one line. Such a test is a question,
+    not a test: it is turned into one that asserts once the answer is read (the
+    details' first `SoundDetailsReadTest` asked what each Android reads from two
+    forms of tag and how it lays out an M4A file).
   - A picture file for a test is made with `Bitmap.compress` into the app's cache
     folder and handed over as a `file:` address (`BackdropTest`): Coil reads it like a
     chosen document, on every Android version, without the media library.
@@ -1618,8 +1637,8 @@ As of 2026-12-31 (UTC), after the fifteen phases and the first round of gap fixe
 known problem and limitation into fixable from here, needing a phone, and waiting for a decision): every phase is done
 **as a first version**. The project builds in CI, debug and minified release; pure logic
 is verified (669 tests); Android Lint reports no errors; the app runs in CI on emulators
-of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 135
-instrumentation tests pass (97 on Android 9 and 93 on 8.0, the rest skipped) and the minified build
+of Android 8.0, 9, 10, 11, 12, 13, 14, 15, 16 and 17 and on a small screen, where the 138
+instrumentation tests pass (100 on Android 9 and 96 on 8.0, the rest skipped) and the minified build
 is walked through from outside (on all eleven emulator jobs, Android 8.0 to 17 and the small screen). The toolchain is current (§5); there are no compiler warnings.
 **The owner has run a build on a phone and sent one report from it (2026-12-31: every
 song of a folder showed one cover; fixed, §3). That is all that is known from a phone:
@@ -1706,7 +1725,7 @@ See `documentation/known-limitations.md`.
 | An MP3 frame is said as sum and difference when that takes fewer bits at the step it would get, tried on the frame itself | The sides' error for a step is the same either way, so the bits say which way is better, and trying both needs no guess at how alike two sides must be. The price: each two-channel frame is quantised once more (twice where side by side wins), and a frame whose sides have different windows cannot be joined |
 | A FLAC file's details are put in after the encoder has finished, by writing the file anew | The phone's encoder gives its opening in three ways; one step on the finished file is the same for all three and leaves that code alone. The price: the working file is copied once more when there are details to write |
 | An MP3's details in plain English letters are an ID3 tag of version 2.3, a byte a letter; any other letter makes the tag version 2.4 in UTF-8 | Android is where these files are first listed, and its reader guesses at the alphabet of a 2.3 tag: two bytes a letter, the valid form, came back wrong on every Android from 8.0 to 17 for a single accented word, and UTF-8 in a 2.4 tag right for every set of words tried. Plain letters stay in the oldest form because nothing in them can be guessed wrong. The price: two forms, and a player that knows only 2.3 shows nothing for the second |
-| Details are put into an M4A file's index after the phone's writer has finished, and a file that is not understood is left alone | The writer has no place for them, and its file is the sound that was asked for: a title must never cost the export. The index is small and the rest is copied as it is. The price: the working file is written once more, and on a phone whose writer lays files out another way the details are missing, which the export's row is to say once this is wired in |
+| Details are put into an M4A file's index after the phone's writer has finished, and a file that is not understood is left alone | The writer has no place for them, and its file is the sound that was asked for: a title must never cost the export. The index is small and the rest is copied as it is. The price: the working file is written once more, and on a phone whose writer lays files out another way the details are missing, which the export's row says |
 | No Info frame in an MP3 for now | Its delay figures are read by two conventions (Media3 takes them as written unless the file names LAME or Lavf as its maker; Android's own decoder also drops its 529 samples), and under a name of our own no figure is right for both. The price: a player works the length out from the size, and the sound is a fortieth of a second late, as in any plain MP3 |
 | The level meter shows the block being heard, found by the sound card's own count | Sound is handed over a few blocks before it is heard; a meter of what was just written would run ahead of the ear. The price: it moves once a block (about twenty times a second), not with every screen frame |
 | Clipping is three samples in a row at full scale, and stays said after the preview | A normalised sound touches full scale without being cut off, and a flash during a short preview is easily missed. The price: a single cut-off sample is not called clipping |
@@ -1795,7 +1814,7 @@ held that could be done from here is done: rounded widget corners on Android 8 t
 (D1.10) and D1.13 (a search in Settings, each track's own cover, dragging in the
 queue and a picture beside each saved project). What is left is the
 inventory below, taken in the specification's order of priority. Done from it since:
-a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into exported MP3, FLAC and WAV files (§12), with an MP3's tag in the form Android reads rightly; the same for M4A files is built and being measured (§12).
+a sound project's moved file can be chosen again (§12), a fade at pause and play and bookmarks in the music player (§10), markers in the Music Editor (§12), steps of one frame in the Video Editor (§13), the time left for a running export (§16), renaming a bookmark (§10), a level meter for the Music Editor's preview and MP3 files made by Drifter's own encoder (§12; the owner's word of 2026-12-31: build our own, everything original), and in that encoder short windows for sharp starts and two sides said as sum and difference where they are alike; a title, artist and album written into every exported sound file, M4A included (§12), with an MP3's tag in the form Android reads rightly.
 
 1. Done 2026-12-29: first CI build green (github.com/AceGears/Drifter, Actions "Build").
 2. Install on a device; walk the checklist in `documentation/feature-completion.md`.
@@ -1818,7 +1837,7 @@ a sound project's moved file can be chosen again (§12), a fade at pause and pla
    resuming an interrupted export.
 8. Phase 9 leftovers (most of spec §6.3; FLAC output, tempo and pitch and an equalizer
    for the whole sound, smoothing at cuts, joining files at the end
-   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; details in M4A files, a cover picture, year, genre and track number in exported files (title, artist and album in MP3, FLAC and WAV are done); M4A bitrate for recordings (choosing a sound project's moved
+   one sound mixed under the edit and markers are done): more tracks than that, long crossfades, other effects, compression, a meter for each track; OGG output; for MP3 files mixed blocks, intensity stereo, the lower sample rates, an Info frame, and the weighing by ear switched on once somebody has listened; a cover picture, year, genre and track number in exported files (title, artist and album are done, in all four kinds); M4A bitrate for recordings (choosing a sound project's moved
    file again is done).
 9. Phase 10 leftovers (most of spec §8): more tracks and layers, images and slideshows,
    transitions, effects, text and overlays, speed, crop/rotate/flip, clip volume and fades,

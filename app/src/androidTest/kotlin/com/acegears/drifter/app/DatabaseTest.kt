@@ -295,10 +295,14 @@ class DatabaseTest {
             assertEquals("INTERRUPTED", dao.find(first)?.status)
             assertEquals("CANCELLED", dao.find(second)?.status)
 
-            dao.setDone(first, "content://out/1", "First.mp4", 1_234, 5_000, 500)
+            // A finished export says nothing of why it had stopped before, unless there is something to know of its file.
+            dao.setDone(first, "content://out/1", "First.mp4", 1_234, 5_000, 500, "")
             val done = dao.find(first)
             assertEquals("DONE", done?.status)
             assertEquals(1_234L, done?.sizeBytes)
+            assertEquals("", done?.message)
+            dao.setDone(first, "content://out/1", "First.mp4", 1_234, 5_000, 500, "Made without its details.")
+            assertEquals("Made without its details.", dao.find(first)?.message)
             dao.deleteFinished(first)
             assertNull(dao.find(first))
             assertTrue(dao.observeAll().first().all { it.id == second })

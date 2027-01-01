@@ -59,17 +59,23 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
                 // The edit as it is heard: its pieces put together, then brought to its tempo and pitch.
                 val renderer = EditOutput(edit, source, source.under)
                 try {
+                    var note = ""
                     when (project.audio.format) {
-                        // A sound's details (title, artist, album) go into the kinds of file Drifter writes itself.
+                        // A sound's details (title, artist, album) go into every kind of file.
                         AudioFormat.WAV -> writeWav(renderer, edit.sampleRate, edit.channels, project.audio.tags, output, onProgress)
-                        AudioFormat.M4A -> writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
+                        AudioFormat.M4A -> {
+                            writeM4a(renderer, edit.sampleRate, edit.channels, project.audio.bitrateKbps * 1000, output, onProgress)
+                            // The phone's own writer has no place for details: they go into its finished file. The
+                            // sound is what was asked for, so a file they cannot be put into is kept as it is.
+                            if (!M4aDetails.write(output, project.audio.tags)) note = DETAILS_LEFT_OUT
+                        }
                         AudioFormat.FLAC -> {
                             writeFlac(renderer, edit.sampleRate, edit.channels, output, onProgress)
                             FlacDetails.write(output, project.audio.tags)
                         }
                         AudioFormat.MP3 -> writeMp3(renderer, edit.sampleRate, edit.channels, ExportPlan.fitBitrate(AudioFormat.MP3, project.audio.bitrateKbps), project.audio.tags, output, onProgress)
                     }
-                    ExportOutcome.Done(output.length(), edit.outputDurationMs)
+                    ExportOutcome.Done(output.length(), edit.outputDurationMs, note)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: IOException) {
@@ -386,5 +392,8 @@ class AudioEditExporter @Inject constructor(private val pcm: PcmStore) {
         const val TIMEOUT_US = 10_000L
         const val FLAC_LEVEL = 5
         const val CSD_0 = "csd-0"
+
+        /** Said with a finished M4A export whose file could not be given its details. */
+        const val DETAILS_LEFT_OUT = "Its title, artist and album could not be put into the file."
     }
 }

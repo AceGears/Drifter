@@ -78,11 +78,11 @@ class SoundDetailsReadTest {
     }
 
     @Test
-    fun androidReadsTheDetailsOfAnMp3AndAFlacFileInEveryAlphabet() = runBlocking {
+    fun androidReadsTheDetailsOfAnMp3AnM4aAndAFlacFileInEveryAlphabet() = runBlocking {
         // Every file is looked at before anything is said, so that one run says all of it.
         val misread = mutableListOf<String>()
         for ((name, tags) in words) {
-            for (format in listOf(AudioFormat.MP3, AudioFormat.FLAC)) {
+            for (format in listOf(AudioFormat.MP3, AudioFormat.M4A, AudioFormat.FLAC)) {
                 val file = TestMedia.scratch(context, "details-$name.${format.extension}")
                 val outcome = AudioEditExporter(pcm).run(project("short", 0.5, format, tags), file) {}
                 assertTrue("$name as $format: $outcome", outcome is ExportOutcome.Done)
@@ -96,7 +96,7 @@ class SoundDetailsReadTest {
     /**
      * Details put into an M4A file after the phone's writer has finished it: a short file, whose
      * index that writer leaves ahead of the sound, and a longer one, whose index it leaves behind.
-     * Nothing in the app does this yet; it is measured here first.
+     * This is what an M4A export does last; here it is done by itself, twice over, on both layouts.
      */
     @Test
     fun detailsPutIntoAnM4aFileAreReadAndTheSoundIsWhatItWas() = runBlocking {
@@ -130,6 +130,31 @@ class SoundDetailsReadTest {
         assertTrue("$wrong; $layouts", wrong.isEmpty())
         // Both ways of putting them in were gone: one moves the sound and renames its places, one adds at the end.
         assertTrue("$layouts", layouts.any { "ahead" in it } && layouts.any { "behind" in it })
+    }
+
+    @Test
+    fun aFileThatIsNotUnderstoodIsLeftAsItIs() = runBlocking {
+        val tags = words[0].second
+        val whole = TestMedia.scratch(context, "details-whole.m4a")
+        val outcome = AudioEditExporter(pcm).run(project("short", 0.5, AudioFormat.M4A, SoundTags()), whole) {}
+        assertTrue("M4A export: $outcome", outcome is ExportOutcome.Done)
+        val bytes = whole.readBytes()
+        val odd = listOf(
+            // Cut off inside its last box, not boxes at all, and with its index twice.
+            "cut" to bytes.copyOf(bytes.size - 5),
+            "other" to ByteArray(4_000) { (it * 7).toByte() },
+            "twice" to bytes + Mp4Details.boxes(bytes, 0, bytes.size)!!.first { it.kind == "moov" }.let { bytes.copyOfRange(it.at.toInt(), (it.at + it.size).toInt()) },
+        )
+        for ((name, content) in odd) {
+            val file = TestMedia.scratch(context, "details-$name.m4a")
+            file.writeBytes(content)
+            assertTrue("$name: details were put in", !M4aDetails.write(file, tags))
+            assertTrue("$name: the file changed", content.contentEquals(file.readBytes()))
+            assertTrue("$name: something was left beside it", file.parentFile!!.list()!!.none { it.startsWith(file.name) && it != file.name })
+        }
+        // And with nothing to say, a good file is not touched at all.
+        assertTrue(M4aDetails.write(whole, SoundTags()))
+        assertTrue(bytes.contentEquals(whole.readBytes()))
     }
 
     /** A file's sound as Android's decoder gives it. */

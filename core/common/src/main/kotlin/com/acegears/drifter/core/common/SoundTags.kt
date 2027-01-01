@@ -14,7 +14,8 @@ data class SoundTags(val title: String = "", val artist: String = "", val album:
  * The bytes that carry [SoundTags] in each kind of file Drifter writes itself: a tag in front
  * of an MP3's sound (ID3), a block of comments in a
  * FLAC file's opening, and a list of facts after a WAV file's sound. An M4A file is put
- * together by the phone's own writer, which has no place for them.
+ * together by the phone's own writer, which has no place for them: [Mp4Details] has what
+ * goes into such a file once it is finished.
  */
 object SoundTagWriter {
     /** The most letters one detail is kept to. */
@@ -35,9 +36,6 @@ object SoundTagWriter {
     }
 
     fun tidy(tags: SoundTags): SoundTags = SoundTags(tidy(tags.title), tidy(tags.artist), tidy(tags.album))
-
-    /** Whether a file of this kind is written with its details in it. */
-    fun carries(format: AudioFormat): Boolean = format != AudioFormat.M4A
 
     /**
      * The tag that goes in front of an MP3 file's sound; nothing when there is nothing to say.

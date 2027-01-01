@@ -20,8 +20,8 @@ import java.io.RandomAccessFile
  * anew with the new index where the old one was and everything else as it is. Only ever a
  * file of Drifter's own making, in its working folder.
  *
- * A file laid out in a way this does not understand is left exactly as the writer made it:
- * the sound matters more than its title.
+ * A file laid out in a way this does not understand is left exactly as the writer made it,
+ * and so is one whose new copy cannot be written: the sound matters more than its title.
  */
 internal object M4aDetails {
     /** An index longer than this is not read into memory: half an hour of sound has one of a third of a megabyte. */
@@ -30,6 +30,17 @@ internal object M4aDetails {
     /** True when the file now carries [tags] (or there was nothing to say); false when it was left as it was. */
     fun write(file: File, tags: SoundTags): Boolean {
         if (SoundTagWriter.tidy(tags).isEmpty) return true
+        val tagged = File(file.parentFile, file.name + ".details")
+        return try {
+            rewrite(file, tagged, tags)
+        } catch (_: IOException) {
+            false
+        } finally {
+            tagged.delete()
+        }
+    }
+
+    private fun rewrite(file: File, tagged: File, tags: SoundTags): Boolean {
         val length = file.length()
         val (place, index) = RandomAccessFile(file, "r").use { access ->
             val top = ArrayList<Mp4Box>()
@@ -49,26 +60,21 @@ internal object M4aDetails {
             access.readFully(old)
             plan.index to (Mp4Details.index(old, tags, plan.soundFollows) ?: return false)
         }
-        val tagged = File(file.parentFile, file.name + ".details")
-        try {
-            BufferedOutputStream(FileOutputStream(tagged), 1 shl 16).use { out ->
-                FileInputStream(file).use { input ->
-                    copy(input, out, place.at)
-                    out.write(index)
-                    var skipped = 0L
-                    while (skipped < place.size) {
-                        val step = input.skip(place.size - skipped)
-                        if (step <= 0) throw IOException("The M4A file ended inside its index")
-                        skipped += step
-                    }
-                    input.copyTo(out, 1 shl 16)
+        BufferedOutputStream(FileOutputStream(tagged), 1 shl 16).use { out ->
+            FileInputStream(file).use { input ->
+                copy(input, out, place.at)
+                out.write(index)
+                var skipped = 0L
+                while (skipped < place.size) {
+                    val step = input.skip(place.size - skipped)
+                    if (step <= 0) throw IOException("The M4A file ended inside its index")
+                    skipped += step
                 }
+                input.copyTo(out, 1 shl 16)
             }
-            if (!file.delete() || !tagged.renameTo(file)) throw IOException("The M4A file with its details could not take the place of the one without")
-        } finally {
-            tagged.delete()
         }
-        return true
+        // One step, and the file without details is there until it has been taken.
+        return tagged.renameTo(file)
     }
 
     private fun copy(input: InputStream, out: OutputStream, bytes: Long) {

@@ -230,6 +230,7 @@ private fun JobRow(
                 VideoLabels.size(job.sizeBytes),
                 if (job.durationMs > 0) TimeFormat.duration(job.durationMs) else null,
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(job.finishedAtMs)),
+                job.message.takeIf { it.isNotEmpty() },
             ).joinToString(" · ")
             ExportStatus.FAILED -> "Failed. ${job.message}"
             ExportStatus.CANCELLED -> "Cancelled"

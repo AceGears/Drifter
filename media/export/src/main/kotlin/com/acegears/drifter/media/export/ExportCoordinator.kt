@@ -163,7 +163,7 @@ class ExportCoordinator @Inject constructor(
                         fail(row.id, problem)
                     } else {
                         when (val saved = output.publish(temp, fileName, isVideo, mimeType, destination)) {
-                            is PublishResult.Saved -> dao.setDone(row.id, saved.uri, saved.name, saved.sizeBytes, outcome.durationMs, now())
+                            is PublishResult.Saved -> dao.setDone(row.id, saved.uri, saved.name, saved.sizeBytes, outcome.durationMs, now(), outcome.note)
                             is PublishResult.Failed -> fail(row.id, saved.message)
                         }
                     }

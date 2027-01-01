@@ -183,16 +183,11 @@ internal fun ExportDialog(
                         }
                     }
                 }
-                // What the file says of itself to a player. An M4A file is put together by the phone's
-                // own writer, which has no place for them, so there they are not asked for.
-                if (SoundTagWriter.carries(format)) {
-                    Text("Details written into the file (each may be left empty)", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = title, onValueChange = { title = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Title") }, singleLine = true)
-                    OutlinedTextField(value = artist, onValueChange = { artist = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Artist") }, singleLine = true)
-                    OutlinedTextField(value = album, onValueChange = { album = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Album") }, singleLine = true)
-                } else {
-                    Text("An M4A file is written without a title, artist or album. MP3, FLAC and WAV files carry them.", style = MaterialTheme.typography.bodySmall)
-                }
+                // What the file says of itself to a player; every kind of file carries it.
+                Text("Details written into the file (each may be left empty)", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = title, onValueChange = { title = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Title") }, singleLine = true)
+                OutlinedTextField(value = artist, onValueChange = { artist = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Artist") }, singleLine = true)
+                OutlinedTextField(value = album, onValueChange = { album = it.take(SoundTagWriter.MAX_LENGTH) }, label = { Text("Album") }, singleLine = true)
                 val refused = refusal(format)
                 if (refused != null) {
                     Text(text = refused, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

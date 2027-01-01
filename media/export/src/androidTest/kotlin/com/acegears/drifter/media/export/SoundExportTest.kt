@@ -249,11 +249,13 @@ class SoundExportTest {
         val tags = SoundTags("Morning song", "Ana Café", "夜の歌")
         // Every kind is looked at before anything is said, so that one run says all of it.
         val misread = mutableListOf<String>()
-        for (format in listOf(AudioFormat.MP3, AudioFormat.FLAC, AudioFormat.WAV)) {
+        for (format in listOf(AudioFormat.MP3, AudioFormat.M4A, AudioFormat.FLAC, AudioFormat.WAV)) {
             val output = TestMedia.scratch(context, "details.${format.extension}")
             val project = secondHalf(format).copy(audio = AudioExportSettings(192, format, tags))
             val outcome = AudioEditExporter(pcm).run(project, output) {}
             assertTrue("$format export: $outcome", outcome is ExportOutcome.Done)
+            // Nothing to know about the file: its details are in it.
+            assertEquals("$format", "", (outcome as ExportOutcome.Done).note)
             assertNull("$format", ExportCheck.problem(output, expectPicture = false))
 
             // The sound is what it is without details: Android's decoder reads the half second, FLAC and WAV to the sample.
@@ -263,7 +265,7 @@ class SoundExportTest {
             }
             assertEquals("$format", rate, back.sampleRate)
             assertEquals("$format", channels, back.channels)
-            if (format == AudioFormat.MP3) {
+            if (format == AudioFormat.MP3 || format == AudioFormat.M4A) {
                 assertTrue("$format decoded ${back.frames} frames", back.frames >= frames / 2L)
             } else {
                 assertEquals("$format", frames / 2L, back.frames)

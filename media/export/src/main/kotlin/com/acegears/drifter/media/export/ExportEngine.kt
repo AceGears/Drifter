@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface ExportOutcome {
-    data class Done(val sizeBytes: Long, val durationMs: Long) : ExportOutcome
+    /** [note] is something the user should know about a file that was made all the same; empty when there is nothing. */
+    data class Done(val sizeBytes: Long, val durationMs: Long, val note: String = "") : ExportOutcome
 
     /** [message] says what went wrong in words for the user. */
     /**

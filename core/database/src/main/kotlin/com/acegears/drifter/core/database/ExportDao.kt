@@ -25,10 +25,10 @@ abstract class ExportDao {
     abstract suspend fun setStatus(id: Long, status: String, message: String, finishedAtMs: Long)
 
     @Query(
-        "UPDATE exports SET status = 'DONE', message = '', output_uri = :outputUri, output_name = :outputName, " +
+        "UPDATE exports SET status = 'DONE', message = :message, output_uri = :outputUri, output_name = :outputName, " +
             "size_bytes = :sizeBytes, duration_ms = :durationMs, finished_at = :finishedAtMs WHERE id = :id",
     )
-    abstract suspend fun setDone(id: Long, outputUri: String, outputName: String, sizeBytes: Long, durationMs: Long, finishedAtMs: Long)
+    abstract suspend fun setDone(id: Long, outputUri: String, outputName: String, sizeBytes: Long, durationMs: Long, finishedAtMs: Long, message: String)
 
     /** Only an export still waiting can be cancelled this way; a running one is stopped by its runner. */
     @Query("UPDATE exports SET status = 'CANCELLED', finished_at = :finishedAtMs WHERE id = :id AND status = 'QUEUED'")

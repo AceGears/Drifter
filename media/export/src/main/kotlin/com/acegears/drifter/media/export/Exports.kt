@@ -32,7 +32,7 @@ data class ExportJob(
     val title: String,
     val isVideo: Boolean,
     val status: ExportStatus,
-    /** Why it failed or stopped; empty otherwise. */
+    /** Why it failed or stopped; for a finished one, something to know about its file; empty otherwise. */
     val message: String,
     val outputUri: String,
     val outputName: String,

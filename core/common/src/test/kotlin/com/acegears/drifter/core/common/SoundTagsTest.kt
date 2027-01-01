@@ -24,8 +24,6 @@ class SoundTagsTest {
         assertEquals(SoundTags("A", "B", "C"), tidy)
         assertTrue(SoundTags().isEmpty)
         assertFalse(SoundTags(album = "x").isEmpty)
-        // Which files can carry them: all but M4A, which the phone's own writer makes without.
-        assertEquals(listOf(AudioFormat.WAV, AudioFormat.FLAC, AudioFormat.MP3), AudioFormat.entries.filter { SoundTagWriter.carries(it) })
     }
 
     // ---- MP3: an ID3 tag in front of the sound
